@@ -248,7 +248,7 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
     return (
       <button
         type="button"
-        className={`btn-brand fixed bottom-5 z-40 grid h-14 w-14 place-items-center rounded-full shadow-panel ${locale === 'ur' ? 'left-5' : 'right-5'}`}
+        className="btn-brand fixed bottom-5 right-5 z-40 grid h-14 w-14 place-items-center rounded-full shadow-panel"
         onClick={() => onOpenChange(true)}
         aria-label={t.openChat}
       >
@@ -261,10 +261,10 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
     <section
       dir={t.dir}
       lang={locale}
-      className={`glass-panel panel-in fixed inset-0 z-40 flex h-[100dvh] flex-col overflow-hidden md:inset-auto md:bottom-5 md:h-[min(700px,calc(100dvh-2.5rem))] md:w-[400px] md:rounded-card ${locale === 'ur' ? 'md:left-5' : 'md:right-5'}`}
+      className="glass-panel panel-in fixed inset-0 z-40 flex h-[100dvh] w-full flex-col overflow-hidden md:inset-y-0 md:left-auto md:right-0 md:h-[100dvh] md:w-[480px]"
       aria-label={t.widgetTitle}
     >
-      <header className="flex items-start gap-3 bg-deep px-4 py-3 text-white md:rounded-t-card">
+      <header className="flex items-start gap-3 bg-deep px-4 py-3 text-white">
         <span className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${statusColor}`} />
         <div className="min-w-0 flex-1">
           <h2 className="font-display text-sm font-semibold">{t.widgetTitle}</h2>
@@ -397,7 +397,7 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
       ) : null}
 
       {sheet === 'end' ? (
-        <div className="absolute inset-0 grid place-items-end rounded-card bg-deep/30 p-4 backdrop-blur-sm">
+        <div className="absolute inset-0 grid place-items-end bg-deep/30 p-4 backdrop-blur-sm">
           <div className="w-full rounded-card bg-white p-4 shadow-panel" role="dialog" aria-modal="true" aria-labelledby="end-title">
             <h3 id="end-title" className="font-display text-base font-semibold">{t.endTitle}</h3>
             <p className="mt-1 text-sm text-ink">{t.endBody}</p>
