@@ -19,3 +19,6 @@ backend/logs/
 
 # Local only: names the prototype banks
 history.md
+
+# Image archives
+*.tar.gz
