@@ -16,3 +16,6 @@ __pycache__/
 # Local data
 backend/data/
 backend/logs/
+
+# Local only: names the prototype banks
+history.md
