@@ -19,16 +19,20 @@ class Settings(BaseSettings):
     SESSION_TTL_SECONDS: int = 1800
     MAX_UPLOAD_MB: int = 20
 
-    # Foundry (answer generation)
+    # Foundry (classification call, then generation call - same as the prototypes)
     FOUNDRY_PRIMARY_ENDPOINT: str = ""
     FOUNDRY_PRIMARY_API_KEY: str = ""
     FOUNDRY_SECONDARY_BACKUP_ENDPOINT_1: str = ""
     FOUNDRY_SECONDARY_BACKUP_API_KEY_1: str = ""
+    FOUNDRY_CLASSIFICATION_DEPLOYMENT_NAME: str = "DeepSeek-V4-Flash"
+    FOUNDRY_CLASSIFICATION_API_VERSION: str = "2024-10-21"
+    FOUNDRY_CLASSIFICATION_IS_REASONING: bool = False
+    FOUNDRY_CLASSIFICATION_MAX_TOKENS: int = 512
     FOUNDRY_GENERATION_DEPLOYMENT_NAME: str = "gpt-5-nano"
-    FOUNDRY_GENERATION_API_VERSION: str = ""
+    FOUNDRY_GENERATION_API_VERSION: str = "2024-10-21"
     FOUNDRY_GENERATION_IS_REASONING: bool = True
     FOUNDRY_GENERATION_REASONING_EFFORT: str = "low"
-    FOUNDRY_GENERATION_MAX_TOKENS: int = 4000
+    FOUNDRY_GENERATION_MAX_TOKENS: int = 512
 
     # Embeddings (local, fastembed)
     EMBEDDING_DENSE_MODEL: str = "sentence-transformers/all-MiniLM-L6-v2"
