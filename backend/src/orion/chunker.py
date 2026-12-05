@@ -1,9 +1,4 @@
-"""Markdown-aware chunking for the ORION knowledge base (SRS M8 FE-4: ~512 tokens, 50 overlap).
-
-Ported from the Orion-3 prototype (src/llm/rag/chunking.py). Keeps markdown headers in
-every chunk, chunks tables by rows with their header row repeated, applies token
-overlap to normal text and drops chunks without real content.
-"""
+"""Markdown-aware chunking with token overlap."""
 
 import re
 

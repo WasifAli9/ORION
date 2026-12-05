@@ -11,6 +11,8 @@ class Settings(BaseSettings):
     # Application
     APP_NAME: str = "ORION"
     BUSINESS_ID: str = "orion"
+    BUSINESS_NAME: str = "ORION"
+    BUSINESS_PHONE: str = "042 111 000 777"
     APP_PORT: int = 8000
     ALLOWED_ORIGINS: str = "http://localhost:5173"
     ADMIN_PASSWORD: str = ""
@@ -19,7 +21,6 @@ class Settings(BaseSettings):
     SESSION_TTL_SECONDS: int = 1800
     MAX_UPLOAD_MB: int = 20
 
-    # Foundry (classification call, then generation call - same as the prototypes)
     FOUNDRY_PRIMARY_ENDPOINT: str = ""
     FOUNDRY_PRIMARY_API_KEY: str = ""
     FOUNDRY_SECONDARY_BACKUP_ENDPOINT_1: str = ""
@@ -44,20 +45,20 @@ class Settings(BaseSettings):
 
     # PostgreSQL
     POSTGRES_HOST: str = "localhost"
-    POSTGRES_PORT: int = 5432
+    POSTGRES_PORT: int = 5440
     POSTGRES_DB: str = "orion"
     POSTGRES_USER: str = "orion"
     POSTGRES_PASSWORD: str = ""
 
     # Redis
     REDIS_HOST: str = "localhost"
-    REDIS_PORT: int = 6379
+    REDIS_PORT: int = 6390
     REDIS_DB: int = 0
     REDIS_PASSWORD: str = ""
 
     # Qdrant
     QDRANT_HOST: str = "localhost"
-    QDRANT_PORT: int = 6333
+    QDRANT_PORT: int = 6340
     QDRANT_API_KEY: str = ""
     QDRANT_COLLECTION: str = "orion_kb"
 

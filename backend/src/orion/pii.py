@@ -1,13 +1,4 @@
-"""Regex masking of customer PII before text is sent to an LLM (ORION).
-
-Ported from the earlier prototypes. Only model-bound text is masked; the stored
-transcript keeps its own masking policy (SRS FR6.7).
-
-Rules run in order: keyword-anchored values first (a bare 4-digit number is only
-an OTP/PIN when the customer says so), then fixed formats (IBAN, passport, SSN),
-then long digit runs classified by length. ``\\d`` also matches Urdu/Arabic-Indic
-digits, so Urdu-script transcripts are covered.
-"""
+"""Masks customer PII before text is sent to an LLM."""
 
 import re
 

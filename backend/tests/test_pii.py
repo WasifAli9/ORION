@@ -1,5 +1,3 @@
-"""PII masking applied to customer text before it reaches the LLM (ported from Orion-2)."""
-
 import unittest
 
 from orion.pii import mask_pii

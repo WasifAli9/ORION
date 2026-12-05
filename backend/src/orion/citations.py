@@ -1,11 +1,4 @@
-"""Sources: which knowledge-base chunks an ORION answer used (SRS FR2.4, FR16.8).
-
-The chat pipeline numbers the retrieved chunks [Source 1..N] and keeps
-{N -> document_name, heading, page_number} for the turn. The model ends its
-answer with a "SOURCES: 2, 5" line; extract_source_ids() strips that line and
-pick_sources() turns the ids into sources, dropping ids the model made up.
-Ported from the Orion-1 prototype (services/sources.py).
-"""
+"""Source ids cited in an answer and their documents."""
 
 import json
 import re

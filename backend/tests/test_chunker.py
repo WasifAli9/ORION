@@ -1,5 +1,3 @@
-"""Unit tests for CustomChunker (ported from Orion-3)."""
-
 from orion.chunker import ChunkingConfig, ChunkMetadata, CustomChunker
 
 

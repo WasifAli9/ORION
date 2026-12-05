@@ -1,28 +1,4 @@
-"""Per-turn stage timing for ORION (SRS FR15.17, FR10.6). Ported from the Orion-1 prototype.
-
-Steps used by the chat pipeline: RetrievalTime, GenerationTime, VerificationTime,
-RetryGenerationTime. log_latency_summary() returns a dict that chat.py stores in
-messages.timings.
-
-Original notes:
-
-Each main step (RetrievalTime, GenerationTime, VerificationTime, ...) logs
-its own line as soon as it finishes, e.g.:
-
-    RetrievalTime:0.21
-
-and is also collected, so one combined line is logged once the reply has been
-produced. That line also splits the message's time into LLMTime (the model calls
-listed in LLM_STEPS) and AppTime (everything else: total minus LLMTime):
-
-    RetrievalTime:0.21, GenerationTime:3.10, VerificationTime:0.01, LLMTime:3.10, AppTime:0.30, TotalTime:3.40
-
-Scoped per asyncio task via a ContextVar: each
-inbound message is handled within one task, so `start_latency_tracking()` at the top
-of the handler and `log_latency_summary()` once the reply is sent stay isolated per
-conversation. Without a started timeline, `record_step` and `log_latency_summary`
-do nothing.
-"""
+"""Per-turn stage timings."""
 
 import functools
 import inspect
@@ -38,9 +14,10 @@ _latency_ctx: ContextVar[Optional[dict]] = ContextVar("_latency_ctx", default=No
 
 # Steps that are model calls; their sum is reported as LLMTime.
 LLM_STEPS = {
+    "ClassificationTime",
     "GenerationTime",
+    "EmptyRetryTime",
     "RetryGenerationTime",
-    "VerificationLLMTime",
 }
 
 

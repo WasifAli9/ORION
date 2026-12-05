@@ -1,0 +1,22 @@
+from orion.verify import numbers_in, verify_answer
+
+
+def test_numbers_are_normalised():
+    assert numbers_in("Rs. 5,500 and ۱۵۰ and 12.50% and 3.0") == {"5500", "150", "12.5", "3"}
+
+
+def test_list_markers_are_not_claims():
+    assert numbers_in("1. Visit the shop\n2. Bring your CNIC") == set()
+
+
+def test_supported_and_unsupported():
+    evidence = ["Late payment fee: Rs 150 per month after the 15th."]
+    ok = verify_answer("A late fee of Rs 150 applies after the 15th.", evidence)
+    assert ok.passed and ok.claims == ["15", "150"]
+    bad = verify_answer("A late fee of Rs 200 applies after the 15th.", evidence)
+    assert not bad.passed and bad.unsupported == ["200"]
+    assert bad.as_dict()["labels"] == {"15": "supported", "200": "insufficient"}
+
+
+def test_answer_without_numbers_passes():
+    assert verify_answer("Hello! How can I help you today?", []).passed

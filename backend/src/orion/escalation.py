@@ -1,15 +1,4 @@
-"""Escalation rules for ORION chat (SRS M10, FR17.1).
-
-Ported from the Orion-2 prototype handover rules (rag.py: _EXPLICIT_PERSON_REQUEST,
-_AFFIRMATIVE, _AGENT_OFFER, _SENSITIVE_HANDOVER), generalised from banking to any
-business. Triggers, highest priority first:
-
-1. explicit_request   - the customer asks for a person, or accepts an offered agent
-2. sensitive_topic    - fraud/complaint-type keywords that must go to a human
-3. unresolved_turns   - the bot could not confirm an answer N turns in a row
-
-The sentiment trigger (3 negative turns) is added after the demo, with the sentiment model.
-"""
+"""Rules that decide when a chat turn is escalated to a human."""
 
 import re
 

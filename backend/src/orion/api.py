@@ -1,4 +1,4 @@
-"""FastAPI entry point: REST + WebSocket routes (plan section 7). Run: uv run uvicorn orion.api:app --reload"""
+"""FastAPI application."""
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware

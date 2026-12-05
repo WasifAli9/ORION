@@ -1,5 +1,3 @@
-"""Sources: SOURCES-line parsing and id lookup (ported from Orion-1)."""
-
 from orion.citations import (
     extract_source_ids,
     format_sources_section,

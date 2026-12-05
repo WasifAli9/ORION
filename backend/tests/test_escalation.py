@@ -1,5 +1,3 @@
-"""Escalation rules (SRS FR17.1)."""
-
 from orion.escalation import escalation_trigger
 
 
