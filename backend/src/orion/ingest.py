@@ -11,6 +11,7 @@ from orion.config import Settings, get_settings
 from orion.retrieval import DENSE, SPARSE, dense_model, sparse_model
 
 ALLOWED_TYPES = {".pdf", ".md"}
+EMBED_BATCH = 32
 _chunker = CustomChunker()
 
 
@@ -69,22 +70,26 @@ async def ingest_file(
     if not chunks:
         raise ValueError("No text could be extracted from the file")
     await ensure_collection(client, s)
-    texts = [c["text"] for c in chunks]
-    dense = list(dense_model(s.EMBEDDING_DENSE_MODEL).embed(texts))
-    sparse = list(sparse_model(s.EMBEDDING_SPARSE_MODEL).embed(texts))
-    points = [
-        models.PointStruct(
-            id=str(uuid.uuid4()),
-            vector={
-                DENSE: d.tolist(),
-                SPARSE: models.SparseVector(indices=sp.indices.tolist(), values=sp.values.tolist()),
-            },
-            payload={**c, "document_id": document_id, "title": title, "topic": topic, "business_id": s.BUSINESS_ID},
-        )
-        for c, d, sp in zip(chunks, dense, sparse, strict=True)
-    ]
-    await client.upsert(s.QDRANT_COLLECTION, points=points, wait=True)
-    return {"document_id": document_id, "chunk_count": len(points)}
+    dense_embedder = dense_model(s.EMBEDDING_DENSE_MODEL)
+    sparse_embedder = sparse_model(s.EMBEDDING_SPARSE_MODEL)
+    for start in range(0, len(chunks), EMBED_BATCH):
+        batch = chunks[start : start + EMBED_BATCH]
+        texts = [c["text"] for c in batch]
+        dense = list(dense_embedder.embed(texts, batch_size=EMBED_BATCH))
+        sparse = list(sparse_embedder.embed(texts, batch_size=EMBED_BATCH))
+        points = [
+            models.PointStruct(
+                id=str(uuid.uuid4()),
+                vector={
+                    DENSE: d.tolist(),
+                    SPARSE: models.SparseVector(indices=sp.indices.tolist(), values=sp.values.tolist()),
+                },
+                payload={**c, "document_id": document_id, "title": title, "topic": topic, "business_id": s.BUSINESS_ID},
+            )
+            for c, d, sp in zip(batch, dense, sparse, strict=True)
+        ]
+        await client.upsert(s.QDRANT_COLLECTION, points=points, wait=True)
+    return {"document_id": document_id, "chunk_count": len(chunks)}
 
 
 async def delete_document(client: AsyncQdrantClient, document_id: str, settings: Settings | None = None) -> None:
@@ -100,21 +105,22 @@ async def delete_document(client: AsyncQdrantClient, document_id: str, settings:
     )
 
 
-async def topic_descriptions(client: AsyncQdrantClient, settings: Settings | None = None) -> dict[str, str]:
-    """{topic: "Documents: title A, title B"} for the classification prompt."""
-    s = settings or get_settings()
-    if not await client.collection_exists(s.QDRANT_COLLECTION):
-        return {}
-    topics = await client.facet(s.QDRANT_COLLECTION, key="topic", limit=100)
-    out = {}
-    for hit in topics.hits:
-        titles = await client.facet(
-            s.QDRANT_COLLECTION,
-            key="title",
-            facet_filter=models.Filter(
-                must=[models.FieldCondition(key="topic", match=models.MatchValue(value=hit.value))]
-            ),
-            limit=50,
-        )
-        out[str(hit.value)] = "Documents: " + ", ".join(str(t.value) for t in titles.hits)
-    return out
+def kb_files(kb_dir: str | Path) -> list[tuple[Path, str]]:
+    """[(file, topic)] for every PDF/Markdown file; the topic is its top-level folder."""
+    root = Path(kb_dir)
+    found = []
+    for path in sorted(root.rglob("*")):
+        if path.is_file() and path.suffix.lower() in ALLOWED_TYPES and len(path.relative_to(root).parts) > 1:
+            found.append((path, path.relative_to(root).parts[0]))
+    return found
+
+
+async def ingest_directory(
+    client: AsyncQdrantClient, kb_dir: str | Path, settings: Settings | None = None
+) -> dict[str, int]:
+    """Index a whole knowledge-base folder. Returns {topic: chunk_count}."""
+    counts: dict[str, int] = {}
+    for path, topic in kb_files(kb_dir):
+        info = await ingest_file(client, path, topic=topic, settings=settings)
+        counts[topic] = counts.get(topic, 0) + info["chunk_count"]
+    return counts

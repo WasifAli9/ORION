@@ -39,6 +39,10 @@ class Settings(BaseSettings):
     EMBEDDING_DENSE_MODEL: str = "sentence-transformers/all-MiniLM-L6-v2"
     EMBEDDING_SPARSE_MODEL: str = "Qdrant/bm25"
 
+    # Knowledge base
+    KB_DIR: str = "data/bahl_kb"
+    QUERY_ENGINE_FILE: str = "data/bahl_query_engine.json"
+
     # Chunking
     CHUNK_SIZE: int = 512
     CHUNK_OVERLAP: int = 50
