@@ -12,4 +12,5 @@ test-case standard.
 
 | Feature | Title | Status |
 |---------|-------|--------|
-| _none yet_ | | |
+| [F001](F001-use-bahl-prompts-unchanged.md) | Use the Bank AL Habib prompts unchanged | draft |
+| [F002](F002-ingest-bahl-knowledge-base.md) | Ingest the Bank AL Habib knowledge base | draft |

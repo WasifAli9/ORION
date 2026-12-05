@@ -1,0 +1,44 @@
+---
+fix: The Qdrant server version is too old for the Qdrant client
+status: ready
+priority: P1
+component: backend
+story: ""
+owner: "@Hassamra800"
+created: 2026-12-05
+updated: 2026-12-05
+depends_on: []
+---
+
+# The Qdrant server version is too old for the Qdrant client
+
+## In plain terms
+
+ORION's search database (Qdrant) runs as a server in Docker, and ORION talks to it through a
+client library. The two are too far apart in version, so searches may not work: the first
+test searches came back empty.
+
+## Summary
+
+- **Steps to reproduce:** start `docker compose up -d qdrant`, run any `Retriever.search()`.
+- **Expected:** passages come back.
+- **Actual:** the client warns "Qdrant client version 1.20.0 is incompatible with server
+  version 1.12.4" and searches with a topic filter return an empty list.
+
+## Fix
+
+Change the image in `backend/docker-compose.yml` from `qdrant/qdrant:v1.12.4` to a server
+version within one minor version of the installed client (or pin `qdrant-client` to match
+the server), then rerun the search check.
+
+## Test Cases
+
+- A search after ingesting one file returns at least one passage, and no version warning.
+
+## Files Affected
+
+`backend/docker-compose.yml` (and possibly `backend/pyproject.toml`).
+
+## References
+
+F002-ingest-bahl-knowledge-base.

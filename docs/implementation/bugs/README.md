@@ -91,4 +91,4 @@ Links to GitHub issues, parent features, related PRs.
 
 | Bug | Title | Status | Priority |
 |-----|-------|--------|----------|
-| _none yet_ | | | |
+| [B001](B001-qdrant-server-older-than-client.md) | The Qdrant server version is too old for the client | ready | P1 |
