@@ -25,3 +25,6 @@ history.md
 
 # Personal Claude Code settings (machine-specific hooks)
 .claude/settings.local.json
+
+# Local knowledge graph (contains converted SRS text)
+graphify-out/
