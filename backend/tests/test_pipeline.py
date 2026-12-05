@@ -99,3 +99,17 @@ def test_pii_is_masked_before_llm():
     llm = FakeLLM('{"chapter_name": {"billing": "x"}}', ["Noted.\nSOURCES: none"])
     r = run(llm, "my cnic is 42101-1234567-1, what is the late fee?")
     assert "[CNIC]" in r.masked_query and "42101" not in r.masked_query
+
+
+def test_pii_in_history_is_masked_before_llm():
+    seen = []
+
+    class Recording(FakeLLM):
+        async def chat(self, messages, deployment, json_mode=False, temperature=0.3):
+            seen.extend(m["content"] for m in messages)
+            return await super().chat(messages, deployment, json_mode, temperature)
+
+    llm = Recording('{"chapter_name": {"billing": "x"}}', ["Noted.\nSOURCES: none"])
+    history = [{"role": "user", "content": "my otp is 482913"}, {"role": "assistant", "content": "Please never share it."}]
+    asyncio.run(RAGPipeline(llm, FakeRetriever(), topics).run("and the late fee?", "c2", history))
+    assert not any("482913" in text for text in seen)

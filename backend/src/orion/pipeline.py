@@ -173,7 +173,10 @@ class RAGPipeline:
         unresolved_count: int = 0,
     ) -> TurnResult:
         start_latency_tracking()
-        history = history or []
+        history = [
+            {"role": m["role"], "content": mask_pii(m["content"]) if m["role"] == "user" else m["content"]}
+            for m in history or []
+        ]
         masked = mask_pii(query)
         language = detect_language(masked)
 
