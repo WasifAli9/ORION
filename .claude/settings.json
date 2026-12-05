@@ -18,13 +18,12 @@
       "Bash(gh pr view:*)",
       "Bash(gh pr list:*)",
       "Bash(ls:*)",
-      "Bash(find:*)",
-      "Bash(grep:*)",
       "Bash(wc:*)"
     ],
     "deny": [
       "Read(./backend/.env)",
-      "Read(./**/.env)"
+      "Read(./**/.env)",
+      "Bash(*.env*)"
     ]
   }
 }
