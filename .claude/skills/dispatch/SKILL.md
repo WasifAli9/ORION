@@ -130,3 +130,8 @@ Print:
   the work, ask them to before dispatching.
 - **One ticket per dispatch.** If the user describes work that spans multiple tickets,
   say so and dispatch them one at a time.
+
+## Plain language
+
+Write for a reader who is not technical: short sentences, everyday words, the point first,
+and a Mermaid flowchart for any process or decision. See `AGENTS.md` → Documentation.

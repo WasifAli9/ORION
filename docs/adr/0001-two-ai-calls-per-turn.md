@@ -1,0 +1,44 @@
+---
+status: accepted
+---
+
+# Every customer question makes two AI calls
+
+For each question ORION calls the AI twice. The first call (**classification**) works out what
+the question is about and rewrites it as a clear search question. The second call
+(**generation**) writes the answer from the passages the search found. This is how all of our
+earlier chatbot prototypes worked, and we keep it.
+
+```mermaid
+flowchart LR
+    Q[Question] --> C1[AI call 1: classification<br/>fast model, short answer in JSON]
+    C1 --> S[Search the documents]
+    S --> C2[AI call 2: generation<br/>writes the answer]
+    C2 --> A[Answer]
+```
+
+## Why this is not obvious
+
+Every AI call adds waiting time for the customer. Our earlier prototypes measured the
+classification call at about 2.5 to 4 seconds. One call that searches and answers in one go
+would be faster.
+
+But the first call earns its time. It turns a follow-up like "what about its fee?" into "Fibre
+50 package: monthly fee", which finds much better passages. It also spots "I want a person",
+goodbyes and off-topic requests, so those never reach the search or the answer step. And it
+gives the intent the chat widget shows.
+
+## Considered options
+
+**One call, search on the raw question.** Faster. Rejected: follow-up questions search badly,
+and we lose the intent and the early exits.
+
+**Two calls, as in the prototypes.** Chosen. The first call uses a fast model (DeepSeek-V4-Flash)
+with a short prompt and a short reply, to keep its cost low.
+
+## Consequences
+
+The first call must stay small: a short prompt, only the last two turns of history, and a JSON
+reply of at most 512 tokens. Both calls are timed separately in every turn
+(`ClassificationTime`, `GenerationTime`), so we can see exactly what each one costs. Adding a
+third AI call needs its own ADR and a measurement.

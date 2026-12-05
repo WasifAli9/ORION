@@ -225,3 +225,8 @@ T-shirt size: S / M / L / XL
 11. **Schema changes name an owning service.** When `Data Model Changes` is non-empty, the doc must name which service owns the migration and runs it (its ORM/migration command), and any follow-up steps.
 12. **Data-model / index changes are explicit.** A ticket that changes stored shape must name what else has to move with it: migrations, indexes, and any backfill of existing rows. MongoDB is schema-less but indexes and aggregation pipelines still need coordinating.
 13. **The slug never changes.** Once a ticket file exists, its filename is permanent. Retitling the work changes the `feature:` frontmatter field, not the filename.
+
+## Plain language
+
+Write for a reader who is not technical: short sentences, everyday words, the point first,
+and a Mermaid flowchart for any process or decision. See `AGENTS.md` → Documentation.

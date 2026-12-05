@@ -250,3 +250,8 @@ Must match `timebox` in frontmatter. If exceeded, stop and escalate.
 11. **Update the `updated` date on every edit.**
 12. **Granularity matters.** One spike = one question. If a spike is answering more than one question, split it.
 13. **The slug never changes.** Once a spike file exists, its filename is permanent. Retitling the work changes the `spike:` frontmatter field, not the filename.
+
+## Plain language
+
+Write for a reader who is not technical: short sentences, everyday words, the point first,
+and a Mermaid flowchart for any process or decision. See `AGENTS.md` → Documentation.

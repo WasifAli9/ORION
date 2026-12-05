@@ -59,3 +59,8 @@ When a later ticket changes how an accepted decision is applied without reversin
    - `Accepted` → agreed and being implemented; date the acceptance
    - `Deprecated` → no longer relevant (e.g., the component was removed)
    - `Superseded by ADR-NNNN` → a new decision replaced this one
+
+## Plain language
+
+Write for a reader who is not technical: short sentences, everyday words, the point first,
+and a Mermaid flowchart for any process or decision. See `AGENTS.md` → Documentation.

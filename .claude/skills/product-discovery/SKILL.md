@@ -52,3 +52,8 @@ Every section that was introduced or significantly changed in a specific release
 6. **No technical architecture.** If you find yourself writing about database schemas, API endpoints, queue topology, or code patterns, that belongs in `docs/tech_discovery/` or `docs/architecture/`, not here.
 7. **Reference research docs as historical.** Vendor research or one-off market analyses are reference artifacts. They are not updated in place — they are historical references.
 8. **The external-client contract belongs here.** Anything that constrains how external-facing clients (apps, portals, or third-party integrators) interact with the API (response shape, error codes a client UI relies on, status transitions a screen renders, asset-URL expectations) is in scope for product discovery — even if the immediate trigger was a backend change.
+
+## Plain language
+
+Write for a reader who is not technical: short sentences, everyday words, the point first,
+and a Mermaid flowchart for any process or decision. See `AGENTS.md` → Documentation.

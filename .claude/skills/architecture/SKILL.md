@@ -74,3 +74,8 @@ Known constraints or technical debt. Cross-link to entries in `docs/known-issues
 6. **data_model.md tracks schema changes.** Include a changelog at the bottom listing schema migrations / schema-migration events with dates and brief descriptions. The schema is the source-of-truth for each service's datastore.
 7. **No aspirational content.** Architecture docs describe what IS, not what WILL BE. Future plans go in tech discovery or implementation features.
 8. **Cross-link with operator docs.** When architecture relies on manually-applied infra (env vars, deploy-target config, storage tokens, cache access keys), link to the relevant entry in `docs/operator-docs/`.
+
+## Plain language
+
+Write for a reader who is not technical: short sentences, everyday words, the point first,
+and a Mermaid flowchart for any process or decision. See `AGENTS.md` → Documentation.

@@ -1,0 +1,80 @@
+# Context
+
+The words ORION uses, and what each one means. Words only, no code. When you name something in
+a ticket, a test or a document, use the word from this list.
+
+## People
+
+**Customer**: a person who visits the business website and chats with ORION. Has no account.
+
+**Operator**: a support staff member who takes over a chat when ORION hands it to a human.
+
+**Administrator**: staff who upload the business documents and change ORION's settings.
+
+## The knowledge
+
+**Business**: the one company ORION works for in a deployment. Its name and helpline number
+come from the settings.
+
+**Document**: one PDF or Markdown file the business uploads, such as a fee schedule or a
+policy. ORION answers only from documents.
+
+**Topic**: a group of documents about one subject, such as billing or packages. Choosing the
+right topic is how ORION narrows its search.
+
+**Chunk**: a short piece of a document (about one page of text) that ORION stores and searches.
+A chunk remembers its document title, its heading and its page number.
+
+**Passage**: a chunk that came back from a search for the current question.
+
+**Source**: a passage the answer actually used, shown to the customer as document, section and
+page. Written in answers as `[Source 2]` and listed in the final `SOURCES: 2, 5` line.
+
+## A conversation
+
+**Turn**: one customer message and ORION's reply to it.
+
+**Classification**: the first AI call of a turn. It decides what the question is about (one or
+two topics) and rewrites it as a clear search question. Also spots requests for a person,
+goodbyes and questions outside the business.
+
+**Search** (hybrid search): finding the passages for a question in two ways at once, by meaning
+and by exact words, and combining the results.
+
+**Generation**: the second AI call of a turn. It writes the answer from the passages only.
+
+**Check** (verification): before an answer is shown, every number in it (price, fee, date,
+percentage) must appear in the sources it cites. A number that does not is **unsupported**.
+
+**Retry**: when the check fails, ORION writes the answer once more using only the passages.
+Only one retry is allowed.
+
+**Cannot confirm**: ORION's honest reply when the check still fails or the documents do not
+contain the answer: "I can't confirm that from our documents", with an offer of a human.
+
+**Outcome**: how a turn ended: `verified`, `retried_verified`, `cannot_confirm`, `small_talk`,
+`fixed` (a set reply, such as goodbye) or `escalate`.
+
+**Private data** (PII): card numbers, CNIC, OTP, PIN, account numbers and similar. Hidden
+before any text reaches the AI.
+
+## Handing over to a human
+
+**Escalation**: passing a chat to a human operator.
+
+**Trigger**: the reason for an escalation: the customer asked for a person (`explicit_request`),
+the topic is sensitive such as fraud (`sensitive_topic`), or ORION could not confirm an answer
+two turns in a row (`unresolved_turns`).
+
+**Case**: the record of one escalation that an operator sees and works on.
+
+**Takeover**: the operator replying in the customer's chat instead of ORION.
+
+## Measuring
+
+**Latency**: how long the customer waits for a reply, measured per stage of a turn.
+
+**P50 / P90 / P95**: half, 90% and 95% of the measured turns were at least this fast.
+
+**Question set** (golden set): a fixed list of test questions with their expected answers,
+used to measure ORION the same way every time.

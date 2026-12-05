@@ -81,3 +81,8 @@ Results from any technical spikes. Reference the spike docs by filename and link
 6. **No implementation details.** If you're writing code snippets, API contracts, or test cases, that belongs in `docs/implementation/features/`, not here.
 7. **Tech discovery must complete before features are created.** Implementation feature docs in `docs/implementation/features/` should not exist for a component until its tech discovery is `complete`.
 8. **Cross-link existing perf reports.** When the recommendation is grounded in a perf study under `docs/perf/` or `docs/perf/`, cite the report file directly.
+
+## Plain language
+
+Write for a reader who is not technical: short sentences, everyday words, the point first,
+and a Mermaid flowchart for any process or decision. See `AGENTS.md` → Documentation.

@@ -89,7 +89,7 @@ What this release achieves and why it matters. 2-3 sentences max.
 
 | # | Title |
 |---|-------|
-| [0001](../adr/0001-example-decision.md) | Example decision |
+| [0001](../adr/0001-two-ai-calls-per-turn.md) | Every customer question makes two AI calls |
 
 ## Out of Scope
 
