@@ -1,0 +1,70 @@
+"""ORION settings, read from backend/.env (see .env.example for every name)."""
+
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    # Application
+    APP_NAME: str = "ORION"
+    BUSINESS_ID: str = "orion"
+    APP_PORT: int = 8000
+    ALLOWED_ORIGINS: str = "http://localhost:5173"
+    ADMIN_PASSWORD: str = ""
+    TOP_K: int = 8
+    CHAT_HISTORY_TURNS: int = 6
+    SESSION_TTL_SECONDS: int = 1800
+    MAX_UPLOAD_MB: int = 20
+
+    # Foundry (answer generation)
+    FOUNDRY_PRIMARY_ENDPOINT: str = ""
+    FOUNDRY_PRIMARY_API_KEY: str = ""
+    FOUNDRY_SECONDARY_BACKUP_ENDPOINT_1: str = ""
+    FOUNDRY_SECONDARY_BACKUP_API_KEY_1: str = ""
+    FOUNDRY_GENERATION_DEPLOYMENT_NAME: str = "gpt-5-nano"
+    FOUNDRY_GENERATION_API_VERSION: str = ""
+    FOUNDRY_GENERATION_IS_REASONING: bool = True
+    FOUNDRY_GENERATION_REASONING_EFFORT: str = "low"
+    FOUNDRY_GENERATION_MAX_TOKENS: int = 4000
+
+    # Embeddings (local, fastembed)
+    EMBEDDING_DENSE_MODEL: str = "sentence-transformers/all-MiniLM-L6-v2"
+    EMBEDDING_SPARSE_MODEL: str = "Qdrant/bm25"
+
+    # Chunking
+    CHUNK_SIZE: int = 512
+    CHUNK_OVERLAP: int = 50
+
+    # PostgreSQL
+    POSTGRES_HOST: str = "localhost"
+    POSTGRES_PORT: int = 5432
+    POSTGRES_DB: str = "orion"
+    POSTGRES_USER: str = "orion"
+    POSTGRES_PASSWORD: str = ""
+
+    # Redis
+    REDIS_HOST: str = "localhost"
+    REDIS_PORT: int = 6379
+    REDIS_DB: int = 0
+    REDIS_PASSWORD: str = ""
+
+    # Qdrant
+    QDRANT_HOST: str = "localhost"
+    QDRANT_PORT: int = 6333
+    QDRANT_API_KEY: str = ""
+    QDRANT_COLLECTION: str = "orion_kb"
+
+    @property
+    def database_url(self) -> str:
+        return (
+            f"postgresql+psycopg://{self.POSTGRES_USER}:{self.POSTGRES_PASSWORD}"
+            f"@{self.POSTGRES_HOST}:{self.POSTGRES_PORT}/{self.POSTGRES_DB}"
+        )
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
