@@ -8,22 +8,46 @@ _I = re.IGNORECASE
 # English, Roman Urdu or Urdu script. Runs of four or more are turned into digits
 # first so every rule below sees them. Shorter runs ("one or two") stay as words.
 _SPOKEN_DIGITS = {
-    "zero": "0", "oh": "0", "one": "1", "two": "2", "three": "3", "four": "4",
-    "five": "5", "six": "6", "seven": "7", "eight": "8", "nine": "9",
-    "sifar": "0", "ek": "1", "do": "2", "teen": "3", "char": "4", "chaar": "4",
-    "panch": "5", "paanch": "5", "chay": "6", "chhe": "6", "chhay": "6",
-    "saat": "7", "aath": "8", "nau": "9",
-    "صفر": "0", "ایک": "1", "دو": "2", "تین": "3", "چار": "4", "پانچ": "5",
-    "چھ": "6", "سات": "7", "آٹھ": "8", "نو": "9",
+    "zero": "0",
+    "oh": "0",
+    "one": "1",
+    "two": "2",
+    "three": "3",
+    "four": "4",
+    "five": "5",
+    "six": "6",
+    "seven": "7",
+    "eight": "8",
+    "nine": "9",
+    "sifar": "0",
+    "ek": "1",
+    "do": "2",
+    "teen": "3",
+    "char": "4",
+    "chaar": "4",
+    "panch": "5",
+    "paanch": "5",
+    "chay": "6",
+    "chhe": "6",
+    "chhay": "6",
+    "saat": "7",
+    "aath": "8",
+    "nau": "9",
+    "صفر": "0",
+    "ایک": "1",
+    "دو": "2",
+    "تین": "3",
+    "چار": "4",
+    "پانچ": "5",
+    "چھ": "6",
+    "سات": "7",
+    "آٹھ": "8",
+    "نو": "9",
 }
 _SPOKEN_WORD = "(?:" + "|".join(sorted(_SPOKEN_DIGITS, key=len, reverse=True)) + ")"
 _SPOKEN_TOKEN = rf"(?:(?:double|triple)\s+)?{_SPOKEN_WORD}"
-_SPOKEN_RUN = re.compile(
-    rf"(?<!\w){_SPOKEN_TOKEN}(?:[\s,\-]+{_SPOKEN_TOKEN}){{3,}}(?!\w)", _I
-)
-_SPOKEN_TOKEN_RE = re.compile(
-    rf"(?<!\w)(?:(double|triple)\s+)?({_SPOKEN_WORD})(?!\w)", _I
-)
+_SPOKEN_RUN = re.compile(rf"(?<!\w){_SPOKEN_TOKEN}(?:[\s,\-]+{_SPOKEN_TOKEN}){{3,}}(?!\w)", _I)
+_SPOKEN_TOKEN_RE = re.compile(rf"(?<!\w)(?:(double|triple)\s+)?({_SPOKEN_WORD})(?!\w)", _I)
 
 
 def _spoken_to_digits(match: re.Match) -> str:
@@ -32,6 +56,7 @@ def _spoken_to_digits(match: re.Match) -> str:
         count = {"double": 2, "triple": 3}.get(repeat.lower(), 1)
         digits.append(_SPOKEN_DIGITS[word.lower()] * count)
     return "".join(digits)
+
 
 # Words a customer puts between the keyword and the value: "my PIN number is 1234",
 # "CNIC: 42101-...", "mera pin 1234 hai", "CNIC last 4 digits 4321".
@@ -121,8 +146,7 @@ _KEYWORD_RULES = [
     # maiden name used for" stays intact; Roman Urdu puts the name before "hai".
     (
         re.compile(
-            r"(\b(?:mother'?s?\s+(?:maiden\s+)?name|maiden\s+name)\s*(?:is|was|:|=|-)\s*)"
-            + _NAME,
+            r"(\b(?:mother'?s?\s+(?:maiden\s+)?name|maiden\s+name)\s*(?:is|was|:|=|-)\s*)" + _NAME,
             _I,
         ),
         r"\g<1>[MAIDEN_NAME]",
@@ -138,16 +162,14 @@ _KEYWORD_RULES = [
     # Security-question answers are usually the maiden name or similar personal facts.
     (
         re.compile(
-            r"(\b(?:security|secret)\s+(?:question\s+)?answer\s*(?:is|was|:|=|-)\s*)"
-            + _NAME,
+            r"(\b(?:security|secret)\s+(?:question\s+)?answer\s*(?:is|was|:|=|-)\s*)" + _NAME,
             _I,
         ),
         r"\g<1>[SECURITY_ANSWER]",
     ),
     (
         re.compile(
-            r"(\b(?:security|secret)\s+(?:question|sawal)\s+(?:ka|ki)\s+jawab\s*(?:hai\s+)?)"
-            + _NAME,
+            r"(\b(?:security|secret)\s+(?:question|sawal)\s+(?:ka|ki)\s+jawab\s*(?:hai\s+)?)" + _NAME,
             _I,
         ),
         r"\g<1>[SECURITY_ANSWER]",

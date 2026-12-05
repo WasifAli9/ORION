@@ -70,12 +70,9 @@ def test_format_sources_section():
         {"id": 3, "document_name": "Packages Guide", "heading": "Fees", "page_number": 4},
         {"id": 1, "document_name": "Fee Schedule 2026", "heading": None, "page_number": None},
     ]
-    assert format_sources_section(sources) == (
-        "\n\n**Sources**\n- Packages Guide – Fees – p. 4\n- Fee Schedule 2026"
-    )
+    assert format_sources_section(sources) == ("\n\n**Sources**\n- Packages Guide – Fees – p. 4\n- Fee Schedule 2026")
     assert format_sources_section([]) == ""
     assert format_sources_section([{"id": 1}]) == ""
-
 
 
 def test_to_widget_sources():
@@ -83,6 +80,4 @@ def test_to_widget_sources():
         {"id": 3, "document_name": "Fee Schedule 2026", "heading": "3.2 Late payment", "page_number": 4},
         {"id": 1, "document_name": None, "heading": "x", "page_number": None},
     ]
-    assert to_widget_sources(sources) == [
-        {"title": "Fee Schedule 2026", "section": "3.2 Late payment", "page": 4}
-    ]
+    assert to_widget_sources(sources) == [{"title": "Fee Schedule 2026", "section": "3.2 Late payment", "page": 4}]

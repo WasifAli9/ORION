@@ -5,7 +5,10 @@ import re
 
 CANNOT_CONFIRM = {
     "en": "I can't confirm that from our documents. Would you like me to connect you with a human agent?",
-    "roman": "Main yeh hamare documents se confirm nahi kar sakta. Kya aap chahenge ke main aapko human agent se connect karwa doon?",
+    "roman": (
+        "Main yeh hamare documents se confirm nahi kar sakta. "
+        "Kya aap chahenge ke main aapko human agent se connect karwa doon?"
+    ),
     "ur": "میں ہمارے دستاویزات سے اس کی تصدیق نہیں کر سکتا۔ کیا آپ چاہیں گے کہ میں آپ کو کسی نمائندے سے ملا دوں؟",
 }
 
@@ -130,7 +133,9 @@ does not contain the answer, reply with the cannot-confirm sentence.
 
 FIXED_REPLIES = {
     "user_goodbye": "Thank you for contacting {business_name}. Goodbye!",
-    "out_of_scope": "I can only help with {business_name}'s products and services. What would you like to know about them?",
+    "out_of_scope": (
+        "I can only help with {business_name}'s products and services. What would you like to know about them?"
+    ),
 }
 
 _PLACEHOLDER = re.compile(r"\{(topics|previous_classification|business_name)\}")

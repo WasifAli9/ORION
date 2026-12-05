@@ -47,6 +47,7 @@ uv run uvicorn orion.api:app --reload      # start the server
 uv run pytest                              # run the tests
 uv run ruff check .                        # check code style
 cd .. && ./build_image.sh                  # build the Docker image
+uvx pre-commit install                     # once per clone: run the checks before every commit
 ```
 
 The frontend: `cd frontend && npm install && npm run dev`.

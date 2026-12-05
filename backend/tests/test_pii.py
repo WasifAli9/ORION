@@ -57,18 +57,14 @@ class MaskPiiTests(unittest.TestCase):
             "my mother's maiden name is Ayesha Khan and I lost my card",
             "my mother's maiden name is [MAIDEN_NAME] and I lost my card",
         )
-        self.assertMasked(
-            "meri ammi ka naam Fatima hai", "meri ammi ka naam [MAIDEN_NAME] hai"
-        )
+        self.assertMasked("meri ammi ka naam Fatima hai", "meri ammi ka naam [MAIDEN_NAME] hai")
 
     def test_security_question_answer(self):
         self.assertMasked(
             "Security question ka jawab Rubina hai, unlock karo",
             "Security question ka jawab [SECURITY_ANSWER] hai, unlock karo",
         )
-        self.assertMasked(
-            "my security answer is Rubina", "my security answer is [SECURITY_ANSWER]"
-        )
+        self.assertMasked("my security answer is Rubina", "my security answer is [SECURITY_ANSWER]")
         self.assertMasked("what is a security question?", "what is a security question?")
 
     def test_spoken_digits_from_speech_to_text(self):

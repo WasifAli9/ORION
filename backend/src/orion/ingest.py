@@ -81,7 +81,7 @@ async def ingest_file(
             },
             payload={**c, "document_id": document_id, "title": title, "topic": topic, "business_id": s.BUSINESS_ID},
         )
-        for c, d, sp in zip(chunks, dense, sparse)
+        for c, d, sp in zip(chunks, dense, sparse, strict=True)
     ]
     await client.upsert(s.QDRANT_COLLECTION, points=points, wait=True)
     return {"document_id": document_id, "chunk_count": len(points)}
@@ -92,7 +92,9 @@ async def delete_document(client: AsyncQdrantClient, document_id: str, settings:
     await client.delete(
         s.QDRANT_COLLECTION,
         points_selector=models.FilterSelector(
-            filter=models.Filter(must=[models.FieldCondition(key="document_id", match=models.MatchValue(value=document_id))])
+            filter=models.Filter(
+                must=[models.FieldCondition(key="document_id", match=models.MatchValue(value=document_id))]
+            )
         ),
         wait=True,
     )
@@ -109,7 +111,9 @@ async def topic_descriptions(client: AsyncQdrantClient, settings: Settings | Non
         titles = await client.facet(
             s.QDRANT_COLLECTION,
             key="title",
-            facet_filter=models.Filter(must=[models.FieldCondition(key="topic", match=models.MatchValue(value=hit.value))]),
+            facet_filter=models.Filter(
+                must=[models.FieldCondition(key="topic", match=models.MatchValue(value=hit.value))]
+            ),
             limit=50,
         )
         out[str(hit.value)] = "Documents: " + ", ".join(str(t.value) for t in titles.hits)

@@ -1,9 +1,8 @@
 """Source ids cited in an answer and their documents."""
 
 import json
-import re
-
 import logging
+import re
 
 logger = logging.getLogger(__name__)
 

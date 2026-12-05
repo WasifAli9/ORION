@@ -36,11 +36,7 @@ _SENSITIVE_TOPIC = re.compile(
 
 def accepted_agent_offer(text: str, last_agent_message: str | None) -> bool:
     """True when the customer says "yes" right after ORION offered a human."""
-    return bool(
-        last_agent_message
-        and _AFFIRMATIVE.fullmatch(text or "")
-        and _AGENT_OFFER.search(last_agent_message)
-    )
+    return bool(last_agent_message and _AFFIRMATIVE.fullmatch(text or "") and _AGENT_OFFER.search(last_agent_message))
 
 
 def escalation_trigger(

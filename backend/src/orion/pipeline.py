@@ -111,19 +111,27 @@ class RAGPipeline:
 
     @staticmethod
     def _classification_history(history: list[dict]) -> list[dict]:
-        recent = history[-(CLASSIFICATION_HISTORY_TURNS * 2):]
+        recent = history[-(CLASSIFICATION_HISTORY_TURNS * 2) :]
         return [
             {
                 "role": m["role"],
-                "content": m["content"][:CLASSIFICATION_HISTORY_ASSISTANT_CHARS] if m["role"] == "assistant" else m["content"],
+                "content": m["content"][:CLASSIFICATION_HISTORY_ASSISTANT_CHARS]
+                if m["role"] == "assistant"
+                else m["content"],
             }
             for m in recent
         ]
 
     async def classify(self, query: str, history: list[dict], conversation_id: str | None) -> dict[str, str]:
         topics = await self.topics_provider()
-        prompt = build_classification_prompt(topics, self.s.BUSINESS_NAME, await self._previous_chapters(conversation_id))
-        messages = [{"role": "system", "content": prompt}, *self._classification_history(history), {"role": "user", "content": query}]
+        prompt = build_classification_prompt(
+            topics, self.s.BUSINESS_NAME, await self._previous_chapters(conversation_id)
+        )
+        messages = [
+            {"role": "system", "content": prompt},
+            *self._classification_history(history),
+            {"role": "user", "content": query},
+        ]
         response = await self._chat(
             messages, classification_deployment(self.s), "ClassificationTime", json_mode=True, temperature=0.3
         )
@@ -152,14 +160,26 @@ class RAGPipeline:
         now = datetime.now(ZoneInfo("Asia/Karachi")).strftime("%A %d %B %Y, %I:%M %p")
         return build_system_prompt(self.s.APP_NAME, self.s.BUSINESS_NAME, self.s.BUSINESS_PHONE, now)
 
-    async def generate(self, query: str, passages: list[Passage], history: list[dict], extra: str = "", step: str = "GenerationTime") -> str:
+    async def generate(
+        self, query: str, passages: list[Passage], history: list[dict], extra: str = "", step: str = "GenerationTime"
+    ) -> str:
         context = "\n\n".join(f"[Source {i}]\n{p.text}" for i, p in enumerate(passages, 1))
-        system = self._system_prompt() + CONTEXT_INSTRUCTIONS.replace("{context}", context or "(no information found)") + extra
-        messages = [{"role": "system", "content": system}, *history[-self.s.CHAT_HISTORY_TURNS * 2:], {"role": "user", "content": query}]
+        system = (
+            self._system_prompt()
+            + CONTEXT_INSTRUCTIONS.replace("{context}", context or "(no information found)")
+            + extra
+        )
+        messages = [
+            {"role": "system", "content": system},
+            *history[-self.s.CHAT_HISTORY_TURNS * 2 :],
+            {"role": "user", "content": query},
+        ]
         answer = await self._chat(messages, generation_deployment(self.s), step)
         if not answer.strip():
             short = "\n\n".join(f"[Source {i}]\n{p.text}" for i, p in enumerate(passages[:3], 1))
-            messages[0]["content"] = self._system_prompt() + CONTEXT_INSTRUCTIONS.replace("{context}", short or "(no information found)")
+            messages[0]["content"] = self._system_prompt() + CONTEXT_INSTRUCTIONS.replace(
+                "{context}", short or "(no information found)"
+            )
             answer = await self._chat(messages, generation_deployment(self.s), "EmptyRetryTime")
         return answer
 
@@ -203,7 +223,10 @@ class RAGPipeline:
         passages = await self.retrieve(chapters, masked)
         draft = await self.generate(masked, passages, history)
         answer, ids = extract_source_ids(draft)
-        source_map = {str(i): {"document_name": p.title, "heading": p.heading, "page_number": p.page_number} for i, p in enumerate(passages, 1)}
+        source_map = {
+            str(i): {"document_name": p.title, "heading": p.heading, "page_number": p.page_number}
+            for i, p in enumerate(passages, 1)
+        }
         cited = [passages[i - 1] for i in ids if 0 < i <= len(passages)]
 
         t = time.time()
@@ -219,12 +242,18 @@ class RAGPipeline:
             outcome = "retried_verified"
         if not check.passed or any(answer.strip() == s for s in CANNOT_CONFIRM.values()):
             return done(
-                answer=CANNOT_CONFIRM[language], outcome="cannot_confirm", chapters=chapters,
+                answer=CANNOT_CONFIRM[language],
+                outcome="cannot_confirm",
+                chapters=chapters,
                 verification=check.as_dict(),
             )
 
         sources = to_widget_sources(pick_sources(source_map, ids))
         return done(
-            answer=answer, outcome=outcome if sources else "small_talk", sources=sources,
-            claims_checked=len(check.claims), chapters=chapters, verification=check.as_dict(),
+            answer=answer,
+            outcome=outcome if sources else "small_talk",
+            sources=sources,
+            claims_checked=len(check.claims),
+            chapters=chapters,
+            verification=check.as_dict(),
         )

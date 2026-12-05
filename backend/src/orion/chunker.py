@@ -42,9 +42,7 @@ class CustomChunker:
         """Tokenize text using tiktoken."""
         return self._encoder.encode(text)
 
-    def chunk(
-        self, text: str, chunking_config: ChunkingConfig, metadata: ChunkMetadata | None = None
-    ) -> list[Chunk]:
+    def chunk(self, text: str, chunking_config: ChunkingConfig, metadata: ChunkMetadata | None = None) -> list[Chunk]:
         """
         Chunk text using markdown-aware strategy.
 
@@ -142,18 +140,14 @@ class CustomChunker:
             header_text = get_headers().strip() if headers else ""
             table_header_text = get_table_headers().strip() if table_headers else ""
             header_tokens = len(self._tokenizer(header_text)) if header_text else 0
-            table_header_tokens = (
-                len(self._tokenizer(table_header_text)) if table_header_text else 0
-            )
+            table_header_tokens = len(self._tokenizer(table_header_text)) if table_header_text else 0
             overhead_tokens = header_tokens + table_header_tokens
 
-            for idx, row in enumerate(table_buffer):
+            for row in table_buffer:
                 row_tokens = len(self._tokenizer(row))
 
                 # Check if adding this row would exceed chunk_size
-                if current_table_chunk and (
-                    current_table_tokens + row_tokens + overhead_tokens > chunk_size
-                ):
+                if current_table_chunk and (current_table_tokens + row_tokens + overhead_tokens > chunk_size):
                     # Finalize current table chunk
                     chunk_lines = []
                     if headers:
@@ -164,17 +158,13 @@ class CustomChunker:
 
                     chunk_text = "\n".join(chunk_lines).strip()
                     # Only add if it has minimum content
-                    if self._has_sufficient_content(
-                        chunk_text, min_content_tokens, headers, table_headers
-                    ):
+                    if self._has_sufficient_content(chunk_text, min_content_tokens, headers, table_headers):
                         chunks.append(Chunk(text=chunk_text, metadata=chunk_metadata))
 
                     # Start new chunk with overlap
                     if row_overlap > 0 and len(current_table_chunk) > row_overlap:
                         current_table_chunk = current_table_chunk[-row_overlap:]
-                        current_table_tokens = sum(
-                            len(self._tokenizer(r)) for r in current_table_chunk
-                        )
+                        current_table_tokens = sum(len(self._tokenizer(r)) for r in current_table_chunk)
                     else:
                         current_table_chunk = []
                         current_table_tokens = 0
@@ -194,9 +184,7 @@ class CustomChunker:
 
                 chunk_text = "\n".join(chunk_lines).strip()
                 # Only add if it has minimum content
-                if self._has_sufficient_content(
-                    chunk_text, min_content_tokens, headers, table_headers
-                ):
+                if self._has_sufficient_content(chunk_text, min_content_tokens, headers, table_headers):
                     chunks.append(Chunk(text=chunk_text, metadata=chunk_metadata))
 
             table_buffer.clear()
@@ -214,9 +202,7 @@ class CustomChunker:
                 # Only finalize chunk if it has sufficient content
                 if current_chunk:
                     chunk_text = self._format_chunk(current_chunk)
-                    if self._has_sufficient_content(
-                        chunk_text, min_content_tokens, old_headers, []
-                    ):
+                    if self._has_sufficient_content(chunk_text, min_content_tokens, old_headers, []):
                         chunks.append(Chunk(text=chunk_text, metadata=chunk_metadata))
 
                 current_chunk = [get_headers()]
@@ -291,18 +277,14 @@ class CustomChunker:
         for i, chunk in enumerate(chunks):
             if i > 0:
                 prev_chunk = chunks[i - 1]
-                overlap_text, chunk_text = self._get_overlap(
-                    prev_chunk.text, chunk.text, overlap_size
-                )
+                overlap_text, chunk_text = self._get_overlap(prev_chunk.text, chunk.text, overlap_size)
                 chunk_text = overlap_text + chunk_text
                 overlapped_chunks.append(Chunk(text=chunk_text, metadata=chunk.metadata))
             else:
                 overlapped_chunks.append(chunk)
         return overlapped_chunks
 
-    def _get_overlap(
-        self, prev_chunk: str, current_chunk: str, overlap_size: int
-    ) -> tuple[str, str]:
+    def _get_overlap(self, prev_chunk: str, current_chunk: str, overlap_size: int) -> tuple[str, str]:
         """Extract overlap text from previous chunk to prepend to current chunk."""
         prev_lines = prev_chunk.split("\n")
         overlap_text = []
@@ -317,7 +299,7 @@ class CustomChunker:
 
         # Extract table headers if present
         in_table_header = False
-        for i, line in enumerate(prev_lines):
+        for line in prev_lines:
             if "|" in line:
                 if not in_table_header:
                     in_table_header = True
@@ -345,9 +327,7 @@ class CustomChunker:
             # into the next chunk just for continuity.
             if len(self._tokenizer(line)) > overlap_size:
                 continue
-            if not line.startswith("#") and (
-                "|" not in line or (line in table_headers and should_add_table_headers)
-            ):
+            if not line.startswith("#") and ("|" not in line or (line in table_headers and should_add_table_headers)):
                 overlap_text.insert(0, line)
 
         final_overlap = []
@@ -403,7 +383,6 @@ class CustomChunker:
         content_lines = []
 
         # Track structural elements to exclude
-        header_lines = set(h.strip() for h in headers if h)
         table_header_set = set(th.strip() for th in table_headers if th)
 
         for line in lines:
@@ -447,4 +426,3 @@ class CustomChunker:
         content_tokens = len(self._tokenizer(content_text))
 
         return content_tokens >= min_content_tokens
-

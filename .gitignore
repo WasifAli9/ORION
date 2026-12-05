@@ -22,3 +22,6 @@ history.md
 
 # Image archives
 *.tar.gz
+
+# Personal Claude Code settings (machine-specific hooks)
+.claude/settings.local.json

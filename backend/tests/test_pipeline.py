@@ -6,8 +6,13 @@ from orion.pipeline import RAGPipeline, detect_language, parse_classification
 from orion.prompts import CANNOT_CONFIRM
 from orion.retrieval import Passage
 
-FEE = Passage(text="## Late payment\nA late fee of Rs 150 is added after the 15th.", score=1.0,
-              title="Fee Schedule 2026", heading="Late payment", page_number=3)
+FEE = Passage(
+    text="## Late payment\nA late fee of Rs 150 is added after the 15th.",
+    score=1.0,
+    title="Fee Schedule 2026",
+    heading="Late payment",
+    page_number=3,
+)
 
 
 class FakeLLM:
@@ -35,7 +40,10 @@ def run(llm, text="What is the late fee?", **kw):
 
 
 def test_parse_classification_formats():
-    assert parse_classification('{"chapter_name": {"billing": "late fee", "a": "b", "c": "d"}}') == {"billing": "late fee", "a": "b"}
+    assert parse_classification('{"chapter_name": {"billing": "late fee", "a": "b", "c": "d"}}') == {
+        "billing": "late fee",
+        "a": "b",
+    }
     assert parse_classification('```json\n[{"billing": "x"}]\n```') == {"billing": "x"}
     assert parse_classification("not json") == {}
 
@@ -47,7 +55,9 @@ def test_detect_language():
 
 
 def test_verified_answer_with_sources_uses_two_llm_calls():
-    llm = FakeLLM('{"chapter_name": {"billing": "late fee"}}', ["A late fee of Rs 150 applies after the 15th.\nSOURCES: 1"])
+    llm = FakeLLM(
+        '{"chapter_name": {"billing": "late fee"}}', ["A late fee of Rs 150 applies after the 15th.\nSOURCES: 1"]
+    )
     r = run(llm)
     assert r.outcome == "verified" and r.answer.startswith("A late fee of Rs 150")
     assert r.sources == [{"title": "Fee Schedule 2026", "section": "Late payment", "page": 3}]
@@ -56,10 +66,13 @@ def test_verified_answer_with_sources_uses_two_llm_calls():
 
 
 def test_wrong_number_is_retried_then_fixed():
-    llm = FakeLLM('{"chapter_name": {"billing": "late fee"}}', [
-        "The late fee is Rs 200.\nSOURCES: 1",
-        "The late fee is Rs 150 after the 15th.\nSOURCES: 1",
-    ])
+    llm = FakeLLM(
+        '{"chapter_name": {"billing": "late fee"}}',
+        [
+            "The late fee is Rs 200.\nSOURCES: 1",
+            "The late fee is Rs 150 after the 15th.\nSOURCES: 1",
+        ],
+    )
     r = run(llm)
     assert r.outcome == "retried_verified" and "150" in r.answer
 
@@ -110,6 +123,9 @@ def test_pii_in_history_is_masked_before_llm():
             return await super().chat(messages, deployment, json_mode, temperature)
 
     llm = Recording('{"chapter_name": {"billing": "x"}}', ["Noted.\nSOURCES: none"])
-    history = [{"role": "user", "content": "my otp is 482913"}, {"role": "assistant", "content": "Please never share it."}]
+    history = [
+        {"role": "user", "content": "my otp is 482913"},
+        {"role": "assistant", "content": "Please never share it."},
+    ]
     asyncio.run(RAGPipeline(llm, FakeRetriever(), topics).run("and the late fee?", "c2", history))
     assert not any("482913" in text for text in seen)

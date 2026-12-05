@@ -16,9 +16,32 @@ CANDIDATE_POOL = 20
 
 _WORD = re.compile(r"\w{3,}|\d+", re.UNICODE)
 _STOP = {
-    "the", "and", "for", "what", "how", "much", "with", "are", "you", "your", "please",
-    "can", "does", "about", "tell", "kya", "hai", "hain", "kitna", "kitni", "mujhe",
-    "aap", "ka", "ki", "ke", "information",
+    "the",
+    "and",
+    "for",
+    "what",
+    "how",
+    "much",
+    "with",
+    "are",
+    "you",
+    "your",
+    "please",
+    "can",
+    "does",
+    "about",
+    "tell",
+    "kya",
+    "hai",
+    "hain",
+    "kitna",
+    "kitni",
+    "mujhe",
+    "aap",
+    "ka",
+    "ki",
+    "ke",
+    "information",
 }
 
 
@@ -74,7 +97,7 @@ def rerank_by_query_terms(passages: list[Passage], query: str, limit: int) -> li
         return passages[:limit]
     texts = [_words(p.text) for p in passages]
     heads = [_words(p.heading or "") for p in passages]
-    df = Counter(t for tw, hw in zip(texts, heads) for t in terms if t in tw or t in hw)
+    df = Counter(t for tw, hw in zip(texts, heads, strict=True) for t in terms if t in tw or t in hw)
     acronyms = {w.lower() for w in re.findall(r"\b[A-Z]{2,}\b", query)}
 
     def relevance(i: int) -> float:
@@ -96,8 +119,10 @@ class Retriever:
     def __init__(self, client: AsyncQdrantClient | None = None, settings: Settings | None = None):
         self.s = settings or get_settings()
         self.client = client or AsyncQdrantClient(
-            host=self.s.QDRANT_HOST, port=self.s.QDRANT_PORT,
-            api_key=self.s.QDRANT_API_KEY or None, https=False,
+            host=self.s.QDRANT_HOST,
+            port=self.s.QDRANT_PORT,
+            api_key=self.s.QDRANT_API_KEY or None,
+            https=False,
         )
 
     async def search(self, query: str, topic: str | None = None, limit: int | None = None) -> list[Passage]:

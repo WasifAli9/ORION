@@ -2,15 +2,13 @@
 
 import functools
 import inspect
+import logging
 import time
 from contextvars import ContextVar
-from typing import Optional
-
-import logging
 
 logger = logging.getLogger(__name__)
 
-_latency_ctx: ContextVar[Optional[dict]] = ContextVar("_latency_ctx", default=None)
+_latency_ctx: ContextVar[dict | None] = ContextVar("_latency_ctx", default=None)
 
 # Steps that are model calls; their sum is reported as LLMTime.
 LLM_STEPS = {
