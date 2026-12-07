@@ -9,9 +9,11 @@ RUN uv sync --frozen --no-dev --no-install-project
 COPY src ./src
 RUN uv sync --frozen --no-dev
 
-RUN useradd --create-home orion && chown -R orion /app
+COPY entrypoint.sh /usr/local/bin/entrypoint.sh
+RUN chmod +x /usr/local/bin/entrypoint.sh && useradd --create-home orion && chown -R orion /app
 USER orion
 ENV PATH=/app/.venv/bin:$PATH
 
 EXPOSE 8000
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
 CMD ["uvicorn", "orion.api:app", "--host", "0.0.0.0", "--port", "8000"]
