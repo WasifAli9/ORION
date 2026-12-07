@@ -16,7 +16,6 @@ FEE = Passage(
     score=1.0,
     title="Fee Schedule 2026",
     heading="Late payment",
-    page_number=3,
     url="https://bank.example/fees",
 )
 
@@ -66,9 +65,7 @@ def test_verified_answer_with_sources_uses_two_llm_calls():
     )
     r = run(llm)
     assert r.outcome == "verified" and r.answer.startswith("A late fee of Rs 150")
-    assert r.sources == [
-        {"title": "Fee Schedule 2026", "section": "Late payment", "page": 3, "url": "https://bank.example/fees"}
-    ]
+    assert r.sources == [{"title": "Fee Schedule 2026", "section": "Late payment", "url": "https://bank.example/fees"}]
     assert r.claims_checked == 2 and llm.calls == ["classification", "generation"]
     assert {"ClassificationTime", "RetrievalTime", "GenerationTime", "VerificationTime", "TotalTime"} <= set(r.timings)
 

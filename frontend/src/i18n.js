@@ -1,7 +1,6 @@
 export const copy = {
   en: {
     dir: 'ltr',
-    page: 'page',
     langLabel: 'EN',
     otherLang: 'UR',
     navPackages: 'Packages',
@@ -87,7 +86,6 @@ export const copy = {
   },
   ur: {
     dir: 'rtl',
-    page: 'صفحہ',
     langLabel: 'UR',
     otherLang: 'EN',
     navPackages: 'پیکجز',

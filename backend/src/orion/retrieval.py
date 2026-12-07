@@ -52,7 +52,6 @@ class Passage:
     document_id: str | None = None
     title: str | None = None
     heading: str | None = None
-    page_number: int | None = None
     topic: str | None = None
     url: str | None = None
     payload: dict = field(default_factory=dict)
@@ -151,7 +150,6 @@ class Retriever:
                 document_id=p.payload.get("document_id"),
                 title=p.payload.get("title"),
                 heading=p.payload.get("heading"),
-                page_number=p.payload.get("page_number"),
                 topic=p.payload.get("topic"),
                 url=p.payload.get("url"),
                 payload=p.payload,

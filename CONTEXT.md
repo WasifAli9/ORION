@@ -23,12 +23,12 @@ policy. ORION answers only from documents.
 right topic is how ORION narrows its search.
 
 **Chunk**: a short piece of a document (about one page of text) that ORION stores and searches.
-A chunk remembers its document title, its heading and its page number.
+A chunk remembers its document title, its section and the web page it came from.
 
 **Passage**: a chunk that came back from a search for the current question.
 
-**Source**: a passage the answer actually used, shown to the customer as document, section and
-page. Written in answers as `[Source 2]` and listed in the final `SOURCES: 2, 5` line.
+**Source**: a passage the answer actually used, shown to the customer as document and
+section, with a link if there is one. Written in answers as `[Source 2]` and listed in the final `SOURCES: 2, 5` line.
 
 ## A conversation
 

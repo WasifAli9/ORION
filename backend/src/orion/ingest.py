@@ -21,15 +21,14 @@ EMBED_BATCH = 32
 _chunker = CustomChunker()
 
 
-def read_pages(path: Path) -> list[tuple[int | None, str]]:
-    """[(page_number, text)]. Markdown is one page with no number."""
+def read_text(path: Path) -> str:
     suffix = path.suffix.lower()
     if suffix not in ALLOWED_TYPES:
         raise ValueError(f"Only PDF and Markdown files are accepted, got {suffix or 'no extension'}")
     if suffix == ".md":
-        return [(None, path.read_text(encoding="utf-8"))]
+        return path.read_text(encoding="utf-8")
     with pymupdf.open(path) as doc:
-        return [(i + 1, page.get_text()) for i, page in enumerate(doc)]
+        return "\n".join(page.get_text() for page in doc)
 
 
 def _heading(line: str) -> tuple[int, str] | None:
@@ -70,12 +69,9 @@ def section_of(text: str, title: str) -> str | None:
 
 def chunk_document(path: Path, document_id: str, title: str, s: Settings) -> list[dict]:
     config = ChunkingConfig(chunk_size=s.CHUNK_SIZE, chunk_overlap=s.CHUNK_OVERLAP)
-    chunks = []
-    for page_number, text in read_pages(path):
-        meta = ChunkMetadata(document_id=document_id, title=title, page_number=page_number)
-        for chunk in _chunker.chunk(text, config, meta):
-            chunks.append({"text": chunk.text, "page_number": page_number, "heading": section_of(chunk.text, title)})
-    return chunks
+    meta = ChunkMetadata(document_id=document_id, title=title)
+    chunks = _chunker.chunk(read_text(path), config, meta)
+    return [{"text": chunk.text, "heading": section_of(chunk.text, title)} for chunk in chunks]
 
 
 async def ensure_collection(client: AsyncQdrantClient, s: Settings) -> None:

@@ -50,7 +50,7 @@ def extract_source_ids(response: str) -> tuple[str, list[int]]:
 
 def pick_sources(source_map: dict, ids: list[int]) -> list[dict]:
     """Keep ids that exist in the cached map (drops made-up ids), in the
-    model's order, without repeating the same document/heading/page."""
+    model's order, without repeating the same document/heading."""
     sources, seen = [], set()
     for source_id in ids:
         source = source_map.get(str(source_id))
@@ -58,16 +58,14 @@ def pick_sources(source_map: dict, ids: list[int]) -> list[dict]:
             continue
         document_name = source.get("document_name")
         heading = source.get("heading")
-        page_number = source.get("page_number")
-        if (document_name, heading, page_number) in seen:
+        if (document_name, heading) in seen:
             continue
-        seen.add((document_name, heading, page_number))
+        seen.add((document_name, heading))
         sources.append(
             {
                 "id": source_id,
                 "document_name": document_name,
                 "heading": heading,
-                "page_number": page_number,
                 **({"url": source["url"]} if source.get("url") else {}),
             }
         )
@@ -90,8 +88,7 @@ def format_sources_section(sources: list[dict]) -> str:
     """'**Sources**' list appended to the shown answer; '' when there are none."""
     lines = []
     for source in sources:
-        page = f"p. {source['page_number']}" if source.get("page_number") else None
-        parts = [source.get("document_name"), source.get("heading"), page]
+        parts = [source.get("document_name"), source.get("heading")]
         label = " – ".join(str(part) for part in parts if part)
         if label:
             lines.append(f"- {label}")
@@ -99,12 +96,11 @@ def format_sources_section(sources: list[dict]) -> str:
 
 
 def to_widget_sources(sources: list[dict]) -> list[dict]:
-    """Shape sources the way the chat widget shows them: {title, section, page}."""
+    """Shape sources the way the chat widget shows them: {title, section, url}."""
     return [
         {
             "title": source.get("document_name"),
             "section": source.get("heading"),
-            "page": source.get("page_number"),
             "url": source.get("url"),
         }
         for source in sources

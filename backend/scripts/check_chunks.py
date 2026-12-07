@@ -30,8 +30,7 @@ def report_file(path: Path, settings, encoder, preview: int) -> None:
         print(f"Over {settings.CHUNK_SIZE} tokens: {over}")
     for i, chunk in enumerate(chunks[:preview]):
         text = chunk["text"].strip().replace("\n", " ")
-        page = f", page {chunk['page_number']}" if chunk["page_number"] else ""
-        print(f"\n--- chunk {i} ({tokens[i]} tokens{page}, heading: {chunk['heading']}) ---\n{text[:200]}")
+        print(f"\n--- chunk {i} ({tokens[i]} tokens, heading: {chunk['heading']}) ---\n{text[:200]}")
 
 
 def report_directory(directory: Path, settings) -> None:

@@ -15,7 +15,7 @@ from pathlib import Path
 from _common import require_ai_key
 
 from orion.config import get_settings
-from orion.ingest import kb_files, read_pages
+from orion.ingest import kb_files, read_text
 from orion.llm import FoundryLLM, generation_deployment
 
 PROMPT = """You write summaries of knowledge base folders.
@@ -29,7 +29,7 @@ def folder_tree(kb_dir: str, topic: str) -> str:
     for path, name in kb_files(kb_dir):
         if name == topic:
             lines.append(str(path.relative_to(kb_dir)))
-            lines += [f"  {x.strip()}" for _, text in read_pages(path) for x in text.splitlines() if x.startswith("#")]
+            lines += [f"  {x.strip()}" for x in read_text(path).splitlines() if x.startswith("#")]
     return "\n".join(lines)
 
 
