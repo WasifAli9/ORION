@@ -6,15 +6,14 @@ _Last updated: 2026-12-07. Branch `develop`. Chat demo due 2026-12-10; voice com
 ## In plain words
 
 ORION's answering engine is built and tested, but it has not answered a real customer question
-yet: it needs working AI keys (blocked) and the bank documents stored in the search database
-(paused). The chat widget the customer sees exists, but still shows sample answers.
+yet: it needs the bank documents stored in the search database (paused). The AI keys work. The chat widget the customer sees exists, but still shows sample answers.
 
 ```mermaid
 flowchart LR
     W[Chat widget<br/>built, sample answers] -.not connected yet.-> API[Server API<br/>health check only]
     API -.-> P[Answer engine<br/>built and tested]
     P --> S[Search<br/>built, data paused]
-    P --> AI[AI calls<br/>keys missing]
+    P --> AI[AI calls<br/>keys work]
     P --> V[Answer check<br/>built and tested]
 ```
 

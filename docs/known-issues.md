@@ -7,12 +7,9 @@ _Last updated: 2026-12-07._
 
 ## Open
 
-- **No AI calls can run yet.** The Foundry API keys copied from the prototypes are encrypted,
-  so `FOUNDRY_PRIMARY_API_KEY` is empty in `backend/.env`. Everything is tested with a fake AI
-  only. Fix: add working keys to `backend/.env` (never commit them).
-- **F001: the Bank AL Habib prompts are in use, word for word, but not tried with a real AI.**
-  The bank's text says "do not cite", so the AI may leave out the sources line. Measure it with
-  `scripts/smoke_test_foundry.py` once keys exist. The assistant calls itself DigiMate, while the
+- **F001: the Bank AL Habib prompts are in use, word for word, but only tried on one question.**
+  The bank's text says "do not cite", so the AI may leave out the sources line. It did not on the one
+  question tried. Measure it on a larger set. The assistant calls itself DigiMate, while the
   website widget says ORION. See
   [`implementation/features/F001-use-bahl-prompts-unchanged.md`](implementation/features/F001-use-bahl-prompts-unchanged.md).
 - **B001: the Qdrant server is too old for its client.** The client
@@ -26,6 +23,8 @@ _Last updated: 2026-12-07._
 
 ## Recently fixed
 
+- **No AI calls could run.** Working Azure keys are in place. The smoke test passed on 2026-12-07
+  with `gpt-4.1-mini` for both AI calls.
 - **The number check skipped prices such as "Rs.200" or "PKR200".** A wrong price written without
   a space could reach the customer. Fixed in `verify.py`.
 - **The second chapter of a question was dropped.** The first chapter filled all 8 passage places.
