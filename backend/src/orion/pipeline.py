@@ -102,6 +102,18 @@ class RAGPipeline:
         finally:
             record_step(step, time.time() - start)
 
+    async def warm_up(self) -> None:
+        """Open the Azure connections and load the keyword model, so the first question does not wait for them."""
+        hello = [{"role": "user", "content": "Reply with ok"}]
+        results = await asyncio.gather(
+            self.llm.chat(hello, generation_deployment(self.s)),
+            *[self.retriever.embed_query("ok") for _ in range(MAX_TOPICS)],
+            return_exceptions=True,
+        )
+        for e in results:
+            if isinstance(e, Exception):
+                logger.warning(f"Warm-up failed: {type(e).__name__}")
+
     # ---- classification (LLM call 1) -------------------------------------------------
     async def _previous_chapters(self, conversation_id: str | None) -> dict | None:
         if not (self.redis and conversation_id):

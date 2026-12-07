@@ -182,3 +182,14 @@ def test_turn_is_logged_without_the_customer_text(caplog):
     caplog.set_level("INFO", logger="orion")
     run(FakeLLM('{"chapter_name": {"billing": "secret plan"}}', ["Hello!\nSOURCES: none"]), "my secret plan")
     assert "Turn c1: outcome=small_talk" in caplog.text and "secret" not in caplog.text
+
+
+def test_warm_up_never_raises_when_azure_is_down():
+    class Down:
+        async def chat(self, *args, **kw):
+            raise TimeoutError
+
+        async def embed_query(self, text):
+            raise TimeoutError
+
+    asyncio.run(RAGPipeline(Down(), Down(), None).warm_up())

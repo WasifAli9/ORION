@@ -1,6 +1,6 @@
 ---
 feature: Remember active chats and save conversations
-status: in-progress
+status: done
 release: "0.1"
 priority: P0
 component: backend

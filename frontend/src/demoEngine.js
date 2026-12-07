@@ -46,13 +46,11 @@ function answerFor(text, locale) {
     if (lang === 'ur') {
       return {
         text: 'جی ہاں۔ مقررہ تاریخ کے بعد ادائیگی پر 150 روپے لیٹ فیس ہر مہینے کے بل میں شامل ہوتی ہے۔',
-        sources: [{ title: 'فیس شیڈول 2026', section: 'دفعہ 3.2' }],
         claimsChecked: 2,
       }
     }
     return {
       text: 'Yes. A late fee of Rs 150 is added to bills paid after the due date on the 15th of each month.',
-      sources: [{ title: 'Fee Schedule 2026', section: '§3.2 Late payment' }],
       claimsChecked: 2,
     }
   }
@@ -61,20 +59,17 @@ function answerFor(text, locale) {
     if (lang === 'ur') {
       return {
         text: '20 Mbps ہوم پیکج کا ماہانہ چارج 3,999 روپے ہے، ٹیکس شامل ہے۔',
-        sources: [{ title: 'ہوم پیکجز', section: '20 Mbps' }],
         claimsChecked: 2,
       }
     }
     if (lang === 'roman') {
       return {
         text: '20 Mbps Home ka monthly charge Rs 3,999 hai, tax shamil hai.',
-        sources: [{ title: 'Home Packages', section: '20 Mbps' }],
         claimsChecked: 2,
       }
     }
     return {
       text: 'The 20 Mbps Home package is Rs 3,999 per month, tax included.',
-      sources: [{ title: 'Home Packages', section: '20 Mbps' }],
       claimsChecked: 2,
     }
   }

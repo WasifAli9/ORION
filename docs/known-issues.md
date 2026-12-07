@@ -9,15 +9,15 @@ _Last updated: 2026-12-07._
 
 - **The website chat is not connected to the server.** Customers would see only sample answers.
   Nothing implemented yet. This is the next piece of work.
-- **Answers are too slow.** 11 real questions took 7.6 to 97.6 seconds, and half took 19.8 or more.
-  The cause is not known: the internet connection or the Azure account. See the
-  [test report](testing/2026-12-07-first-real-questions.md).
-- **F001: some answers show no source.** 2 of 9 bank answers (one Roman Urdu, one Urdu) had none and
-  were treated as small talk. The likely cause is the bank's "do not cite" rule. See
+- **F001: some answers have no source.** In the last run, 2 of 18 bank answers had none and were
+  saved as small talk. Customers no longer see sources, so this affects only the admin panel. The
+  likely cause is the bank's "do not cite" rule. See
   [`implementation/features/F001-use-bahl-prompts-unchanged.md`](implementation/features/F001-use-bahl-prompts-unchanged.md).
 - **Wrong product.** Asked about a Roshan Digital Account, ORION answered for the Business account.
 - **A confusing source title.** The general debit card page is shown as "Freelancer fcy debit card",
   because that is its file name.
+- **The SRS says customers see sources (FR2.4).** The owner decided they do not (F004). Update the SRS
+  before the evaluation. FR18.2 also still mentions page labels, which were removed.
 - **Two names.** The assistant calls itself DigiMate (the bank's prompt); the widget says ORION.
 - **Qdrant has no key and is open to the local network** (owner's decision, 2026-12-07). Anyone on
   the same network can read, change or delete the stored documents. Add a key and bind the port to
@@ -25,6 +25,9 @@ _Last updated: 2026-12-07._
 
 ## Recently fixed
 
+- **F004: answers were too slow.** A typical answer took 8.0 seconds and now takes 5.1, on the same
+  questions. ORION keeps its Azure connections open and asks the backup endpoint when the main one
+  is silent. See the [test report](testing/2026-12-07-first-real-questions.md).
 - **F002: the knowledge base was not stored.** All 15 chapters are stored (4,268 chunks, 0 failed
   files).
 - **B001: the Qdrant server was too old for its client.** It now runs the latest version.

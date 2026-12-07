@@ -40,8 +40,9 @@ def main() -> int:
         raise SystemExit(f"Not in the query-engine file, so never searched: {', '.join(sorted(undescribed))}")
     setup_logging()
     start = time.time()
-    # Many retries: a large file can hit the Azure rate limit.
-    failed = asyncio.run(ingest_directory(qdrant_client(s), AzureEmbedder(s, max_retries=8), s.KB_DIR, topics, s))
+    # Many retries: a large file can hit the Azure rate limit. The backup is only for errors, to not pay twice.
+    embedder = AzureEmbedder(s, max_retries=8, backup_after=None)
+    failed = asyncio.run(ingest_directory(qdrant_client(s), embedder, s.KB_DIR, topics, s))
     logger.info(f"Ingestion complete: {len(topics)} topics in {time.time() - start:.0f}s, {len(failed)} files failed")
     for name in failed:
         logger.error(f"FAILED: {name}")

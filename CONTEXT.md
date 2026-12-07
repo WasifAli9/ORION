@@ -27,8 +27,8 @@ A chunk remembers its document title, its section and the web page it came from.
 
 **Passage**: a chunk that came back from a search for the current question.
 
-**Source**: a passage the answer actually used, shown to the customer as document and
-section, with a link if there is one. Written in answers as `[Source 2]` and listed in the final `SOURCES: 2, 5` line.
+**Source**: a passage the answer actually used, kept for the administrator as document and
+section, with a link if there is one. Customers do not see it. Written in answers as `[Source 2]` and listed in the final `SOURCES: 2, 5` line.
 
 ## A conversation
 

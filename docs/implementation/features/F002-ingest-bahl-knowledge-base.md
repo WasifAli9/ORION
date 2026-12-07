@@ -1,6 +1,6 @@
 ---
 feature: Ingest the Bank AL Habib knowledge base
-status: review
+status: done
 release: "0.1"
 priority: P0
 component: backend
@@ -45,7 +45,7 @@ and Azure embeddings (`text-embedding-3-large`). Changes from the prototype:
 
 - [x] B001 fixed first.
 - [x] All 15 chapters ingested.
-- [ ] A test search in each chapter returns passages from that chapter.
+- [x] A test search in each chapter returns passages from that chapter.
 
 ## Test Cases
 

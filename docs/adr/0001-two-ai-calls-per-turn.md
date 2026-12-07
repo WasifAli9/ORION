@@ -18,7 +18,8 @@ flowchart LR
 ```
 
 > **Update, 2026-12-07:** both calls now use `gpt-4.1-mini`, the model on the owner's Azure account.
-> The search also makes one small embedding call per topic (see ADR-0002).
+> The search also makes one small embedding call per topic (see ADR-0002). If Azure is silent for a
+> few seconds, the same call is also sent to a backup address (F004); it is not a third step.
 
 ## Why this is not obvious
 

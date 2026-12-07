@@ -10,7 +10,7 @@ import {
 } from '../demoEngine'
 import { copy } from '../i18n'
 import { clearSession, loadSession, saveSession } from '../session'
-import { IconChat, IconCheck, IconClose, IconMic, IconSend } from './Icons'
+import { IconChat, IconClose, IconMic, IconSend } from './Icons'
 
 function uid() {
   return crypto.randomUUID()
@@ -443,21 +443,6 @@ function Message({ message, t, presentation, actionsEnabled, onTalkHuman, onNoTh
         }
       >
         <p>{message.text}</p>
-        {message.sources?.length ? (
-          <ul className="mt-2 space-y-1">
-            {message.sources.map((source) => (
-              <li key={`${source.title}-${source.section}`} className="flex items-start gap-1 text-[11px] text-teal-deep">
-                <IconCheck className="mt-0.5 shrink-0" />
-                <span>
-                  {source.url ? (
-                    <a className="underline underline-offset-2" href={source.url} target="_blank" rel="noopener noreferrer">{source.title}</a>
-                  ) : source.title}
-                  {source.section ? ` · ${source.section}` : ''}
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : null}
         {message.claimsChecked ? (
           <p className="mt-1 text-[11px] text-success">{message.claimsChecked} {t.claims}</p>
         ) : null}

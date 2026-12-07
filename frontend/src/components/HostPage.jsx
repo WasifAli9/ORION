@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { business } from '../config'
 import { copy } from '../i18n'
-import { IconChat, IconCheck, IconPhone, IconShield, IconUser } from './Icons'
+import { IconChat, IconPhone, IconShield, IconUser } from './Icons'
 
 export default function HostPage({ locale, onLocale, onOpenChat }) {
   const t = copy[locale] ?? copy.en
@@ -208,10 +208,6 @@ function PreviewCard({ locale }) {
           <p className="mb-1 text-[11px] font-medium text-ink">{t.agent}</p>
           <div className="glass-bubble rounded-card rounded-bl-md px-3 py-2 text-sm leading-6 text-deep">
             <p>{answer}</p>
-            <p className="mt-2 flex items-center gap-1 text-[11px] text-teal-deep">
-              <IconCheck />
-              {locale === 'ur' ? 'فیس شیڈول 2026 · دفعہ 3.2' : 'Fee Schedule 2026 · §3.2'}
-            </p>
           </div>
         </div>
       </div>

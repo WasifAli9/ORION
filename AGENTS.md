@@ -20,7 +20,7 @@ flowchart LR
     D --> E[Search the business documents]
     E --> F[Write the answer<br/>AI call 2]
     F --> G{Every number in the answer<br/>found in the documents?}
-    G -- yes --> I[Send answer with its sources]
+    G -- yes --> I[Send answer, keep its<br/>sources for the admin]
     G -- no, after one retry --> J[Say: I can't confirm that,<br/>and offer a human]
 ```
 

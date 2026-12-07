@@ -25,7 +25,6 @@ Omit `conversation_id` to start a new conversation; the server replies with `ses
 { "type": "ack", "client_id": "c-123", "intent": "billing", "sentiment": "neutral" }
 { "type": "typing" }
 { "type": "answer", "id": "m-456", "text": "A late fee of Rs 150 ...",
-  "sources": [{ "title": "Fee Schedule 2026", "section": "Billing > Late payment", "url": null }],
   "claimsChecked": 2, "outcome": "verified" }
 { "type": "escalated", "trigger": "explicit_request", "case_id": "uuid" }
 { "type": "operator_message", "text": "Hello, I have the summary of this chat." }
@@ -33,7 +32,7 @@ Omit `conversation_id` to start a new conversation; the server replies with `ses
 { "type": "error", "message": "..." }
 ```
 
-`section` and `url` (the web page the document came from) can be `null`.
+**Customers never receive sources.** They are saved with each message, for the admin panel only.
 `outcome` is `verified`, `retried_verified`, `cannot_confirm` (honest abstention, FR2.8) or `small_talk`.
 `ack` carries the intent and sentiment of the customer's own message (FR2.12).
 
@@ -50,7 +49,7 @@ Operator → server: `{ "type": "reply", "conversation_id": "...", "text": "..."
 | `GET /api/documents` | `[{ id, title, file_type, size_bytes, status, chunk_count, uploaded_at, error }]` |
 | `DELETE /api/documents/{id}` | `204` |
 | `GET /api/conversations?from=&to=&status=` | list |
-| `GET /api/conversations/{id}` | conversation + messages with `sources`, `verification`, `timings` |
+| `GET /api/conversations/{id}` | admin only: conversation + messages with `sources` (`title`, `section`, `url`; the last two can be `null`), `verification`, `timings` |
 | `GET /api/escalations?status=` | list |
 | `POST /api/escalations/{id}/accept` | `{ operator_name }` |
 | `POST /api/escalations/{id}/resolve` | `{ resolution_note }` |

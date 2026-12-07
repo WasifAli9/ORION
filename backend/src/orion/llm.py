@@ -1,14 +1,21 @@
 """Azure Foundry chat client for the classification and generation calls."""
 
+import asyncio
 import logging
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from functools import partial
+from typing import TypeVar
 
 from openai import (
+    DEFAULT_CONNECTION_LIMITS,
     APIConnectionError,
     APITimeoutError,
     AsyncAzureOpenAI,
+    DefaultAsyncHttpxClient,
     InternalServerError,
     RateLimitError,
+    Timeout,
 )
 
 from orion.config import Settings, get_settings
@@ -16,6 +23,54 @@ from orion.config import Settings, get_settings
 logger = logging.getLogger(__name__)
 
 RETRIABLE = (APIConnectionError, APITimeoutError, RateLimitError, InternalServerError)
+
+# Seconds without a reply before the backup endpoint is asked too. Normal replies are faster.
+CLASSIFICATION_BACKUP_AFTER = 4
+GENERATION_BACKUP_AFTER = 7
+# Opening a connection to Azure takes over a second, so keep it open between a customer's messages.
+KEEP_CONNECTION_SECONDS = 180
+
+T = TypeVar("T")
+
+
+def azure_client(endpoint: str, key: str, api_version: str, max_retries: int = 1) -> AsyncAzureOpenAI:
+    timeout = Timeout(30, connect=5)
+    limits = type(DEFAULT_CONNECTION_LIMITS)(
+        max_connections=100, max_keepalive_connections=20, keepalive_expiry=KEEP_CONNECTION_SECONDS
+    )
+    return AsyncAzureOpenAI(
+        azure_endpoint=endpoint,
+        api_key=key,
+        api_version=api_version,
+        max_retries=max_retries,
+        timeout=timeout,
+        http_client=DefaultAsyncHttpxClient(limits=limits, timeout=timeout),
+    )
+
+
+async def first_success(calls: list[Callable[[], Awaitable[T]]], backup_after: float | None) -> T:
+    """The first reply. The next call starts when the one before fails, or is silent for backup_after seconds."""
+    waiting = list(calls)
+    running: set[asyncio.Task] = set()
+    error: Exception | None = None
+    try:
+        while waiting or running:
+            if waiting:
+                running.add(asyncio.ensure_future(waiting.pop(0)()))
+            timeout = backup_after if waiting else None
+            done, running = await asyncio.wait(running, timeout=timeout, return_when=asyncio.FIRST_COMPLETED)
+            if not done:
+                logger.warning(f"No reply after {backup_after}s; asking the backup too")
+            for task in done:
+                try:
+                    return task.result()
+                except RETRIABLE as e:
+                    error = e
+                    logger.warning(f"Azure call failed ({type(e).__name__})")
+        raise error or RuntimeError("No Foundry endpoint with an API key is configured")
+    finally:
+        for task in running:
+            task.cancel()
 
 
 @dataclass(frozen=True)
@@ -64,9 +119,7 @@ class FoundryLLM:
     def _client(self, endpoint: str, key: str, api_version: str) -> AsyncAzureOpenAI:
         cache_key = (endpoint, api_version)
         if cache_key not in self._clients:
-            self._clients[cache_key] = AsyncAzureOpenAI(
-                azure_endpoint=endpoint, api_key=key, api_version=api_version, timeout=60
-            )
+            self._clients[cache_key] = azure_client(endpoint, key, api_version)
         return self._clients[cache_key]
 
     async def chat(
@@ -90,13 +143,9 @@ class FoundryLLM:
         if json_mode:
             kwargs["response_format"] = {"type": "json_object"}
 
-        for i, (endpoint, key) in enumerate(self._endpoints):
-            try:
-                client = self._client(endpoint, key, deployment.api_version)
-                response = await client.chat.completions.create(**kwargs)
-                return response.choices[0].message.content or ""
-            except RETRIABLE as e:
-                if i == len(self._endpoints) - 1:
-                    raise
-                logger.warning(f"{deployment.name} failed on endpoint {i + 1} ({type(e).__name__}); trying backup")
-        raise RuntimeError("unreachable")
+        async def ask(endpoint: str, key: str) -> str:
+            response = await self._client(endpoint, key, deployment.api_version).chat.completions.create(**kwargs)
+            return response.choices[0].message.content or ""
+
+        backup_after = CLASSIFICATION_BACKUP_AFTER if json_mode else GENERATION_BACKUP_AFTER
+        return await first_success([partial(ask, url, key) for url, key in self._endpoints], backup_after)

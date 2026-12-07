@@ -23,6 +23,7 @@ async def main() -> None:
     parser.add_argument("--separate", action="store_true", help="forget the conversation after every question")
     args = parser.parse_args()
     pipeline = build_pipeline()
+    await pipeline.warm_up()
     log = Path("logs") / f"chat-{datetime.now():%Y%m%d-%H%M%S}.csv"
     log.parent.mkdir(exist_ok=True)
     print(f"Log: {log}. Type 'exit' to stop.\n")

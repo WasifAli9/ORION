@@ -22,7 +22,7 @@ without changing it**, because ORION will serve Bank AL Habib. Later we will imp
 product.
 
 What the customer sees: answers in the right language (English, Roman Urdu or Urdu), only
-from the bank's documents, with the sources shown under each answer.
+from the bank's documents. The sources are kept for the admin (F004).
 
 If this goes wrong, the AI either answers from guesswork, ignores the bank's rules (for example
 fees must come from the schedule of charges), or shows no sources.
@@ -61,8 +61,8 @@ expects (settings, chapter summaries) and adds ORION's sources rule after the fi
 - [x] Passages from both chosen chapters reach the answer.
 - [x] `uv run pytest` and `uvx ruff check .` pass.
 - [x] With real AI keys: classification returns two of the 15 chapters.
-- [ ] With real AI keys: every answer from the documents shows its sources. Measured 2026-12-07: 7 of
-      9 did ([report](../../testing/2026-12-07-first-real-questions.md)).
+- [ ] With real AI keys: every answer from the documents has its sources, for the admin (F004).
+      Measured 2026-12-07: 7 of 9 in the first run, 16 of 18 in the last one ([report](../../testing/2026-12-07-first-real-questions.md)).
 
 ## Technical Approach
 

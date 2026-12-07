@@ -9,7 +9,7 @@ ordinary phone call. The web chat is being built first.
 
 > **Current phase: Development, web chat stage** (as of 7 December 2026).
 > ORION answers real questions from the bank's documents, in a terminal. The website chat is not
-> connected yet, and answers are still too slow. The chat demo is planned for 10 December 2026, and phone calls come
+> connected yet. The chat demo is planned for 10 December 2026, and phone calls come
 > after it. See [Where the project is now](#where-the-project-is-now).
 
 ## The team
@@ -75,7 +75,7 @@ flowchart TD
     D --> E[Search the business documents]
     E --> F[Write the answer<br/>AI call 2]
     F --> G{Every number found<br/>in the documents?}
-    G -- yes --> I[Send the answer with its sources]
+    G -- yes --> I[Send the answer and keep<br/>its sources for the admin]
     G -- no, first time --> R[Rewrite once, using<br/>only the passages]
     R --> G
     G -- no, second time --> J[Say it cannot be confirmed<br/>and offer a person]
@@ -120,7 +120,7 @@ flowchart LR
 
 | Part | State |
 |---|---|
-| Answer engine: search, sources, number check, one retry | Works with the real AI; too slow, and some answers show no source |
+| Answer engine: search, sources, number check, one retry | Works with the real AI; a typical answer takes about 5 seconds |
 | Hiding private data | Built and tested |
 | Rules for handing over to a person | Built and tested |
 | Chat widget | Built, but shows sample answers |
@@ -134,13 +134,13 @@ flowchart LR
 | Phone calls | Starts after the chat demo |
 
 **What stands between us and the demo:** the live connection between the
-widget and the server, faster answers, and a source under every answer. Details are in
+widget and the server. Details are in
 [`docs/known-issues.md`](docs/known-issues.md) and
 [`docs/architecture/current-state.md`](docs/architecture/current-state.md).
 
 ### What comes next
 
-1. **Chat demo:** a real question answered in the browser, with its sources.
+1. **Chat demo:** a real question answered in the browser.
 2. **After the demo:** a fuller dashboard, staff roles, and detecting when a customer is upset.
 3. **Phone channel:** customers call a normal number and speak with ORION. It will reuse the
    same answer engine. We also plan to train a speech recognition model on Pakistani speech.
