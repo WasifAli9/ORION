@@ -12,17 +12,16 @@ _Last updated: 2026-12-07._
   question tried. Measure it on a larger set. The assistant calls itself DigiMate, while the
   website widget says ORION. See
   [`implementation/features/F001-use-bahl-prompts-unchanged.md`](implementation/features/F001-use-bahl-prompts-unchanged.md).
-- **B001: the Qdrant server is too old for its client.** The client
-  prints a warning. It did not cause the empty searches: those topics have nothing stored yet
-  (checked 2026-12-07 with `scripts/check_topics.py --stored`). Fix: move the
-  server image to a matching version. See
-  [`implementation/bugs/B001-qdrant-server-older-than-client.md`](implementation/bugs/B001-qdrant-server-older-than-client.md).
-- **F002: the knowledge base is only partly ingested (paused).** 71 chunks from one chapter are
-  stored; the other 14 topics are empty, so searches in them find nothing. See
+- **Qdrant has no key and is open to the local network** (owner's decision, 2026-12-07). Anyone on
+  the same network can read, change or delete the stored documents. Add a key and bind the port to
+  this computer before ORION runs on a server or a shared network.
+- **F002: the knowledge base is only partly ingested (paused).** Nothing is stored since the
+  Qdrant upgrade, so searches find nothing. See
   [`implementation/features/F002-ingest-bahl-knowledge-base.md`](implementation/features/F002-ingest-bahl-knowledge-base.md).
 
 ## Recently fixed
 
+- **B001: the Qdrant server was too old for its client.** It now runs the latest version.
 - **No AI calls could run.** Working Azure keys are in place. The smoke test passed on 2026-12-07
   with `gpt-4.1-mini` for both AI calls.
 - **The number check skipped prices such as "Rs.200" or "PKR200".** A wrong price written without

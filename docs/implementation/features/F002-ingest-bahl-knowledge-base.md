@@ -39,7 +39,7 @@ nothing because nothing is stored for them; B001 is not the cause. Check progres
 
 ## Acceptance Criteria
 
-- [ ] B001 fixed first. It is easiest while almost nothing is stored.
+- [x] B001 fixed first.
 - [ ] Old partial collection `orion_kb` deleted, then all 15 chapters ingested.
 - [ ] A test search in each chapter returns passages from that chapter.
 
