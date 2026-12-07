@@ -1,0 +1,188 @@
+# ORION
+
+**An AI customer care agent that answers from a business's own documents, and says so when it
+cannot confirm an answer.**
+
+ORION is a Final Year Project at COMSATS University Islamabad (BS Software Engineering,
+2023–2027). Customers will reach it in two ways: a chat box on the business website, and an
+ordinary phone call. The web chat is being built first.
+
+> **Current phase: Development, web chat stage** (as of 7 December 2026).
+> The answer engine is built and tested with a stand-in for the AI. It has not answered a real
+> customer question yet. The chat demo is planned for 10 December 2026, and phone calls come
+> after it. See [Where the project is now](#where-the-project-is-now).
+
+## Why we are building it
+
+Most businesses in Pakistan handle customer questions through call centers. These are expensive
+to grow, their hours are limited, and each agent can help only one customer at a time.
+
+Chatbots are cheaper, but they have their own problem: an AI can state a wrong fee as
+confidently as a right one. For a customer asking what a bank card costs, a wrong number is
+worse than no answer.
+
+ORION's purpose is to give customers help at any hour while reducing that risk:
+
+- **Answers come from the business's documents**, such as fee schedules and policies.
+- **Numbers are checked before the customer sees them.** Every price, fee, date and percentage
+  must appear in the documents the answer used.
+- **ORION admits what it does not know.** If it cannot confirm an answer, it says so and offers
+  a person.
+- **Private data is hidden.** Details such as card numbers, CNIC and OTP codes are masked before
+  any text goes to the AI.
+- **It is made for Pakistan.** Customers should be able to ask in English, Urdu or Roman Urdu.
+
+ORION serves one business at a time. The first version is being set up for Bank AL Habib's
+products and services.
+
+## Who uses it
+
+| Person | What they do with ORION |
+|---|---|
+| **Customer** | Asks a question on the website, and later by phone. Needs no account. |
+| **Operator** | Support staff who take over a chat when ORION hands it to a person. |
+| **Administrator** | Uploads the business documents and changes ORION's settings. |
+
+## How it answers a question
+
+Suppose a customer asks, "What is the yearly fee for this card?"
+
+1. ORION hides any private data in the message.
+2. If the customer asked for a person, the chat goes to an operator.
+3. Otherwise, a first AI call works out the topic and rewrites the message as a clear search
+   question.
+4. ORION searches the documents by meaning and by exact words at the same time.
+5. A second AI call writes an answer using only the passages that were found.
+6. ORION checks every number in that answer. If one is not in the documents, it tries once
+   more. If the check fails again, it says it cannot confirm the answer.
+
+```mermaid
+flowchart TD
+    A[Customer asks a question] --> B[Hide private data]
+    B --> C{Asked for a person?}
+    C -- yes --> H[Hand over to an operator]
+    C -- no --> D[Understand the question<br/>AI call 1]
+    D --> E[Search the business documents]
+    E --> F[Write the answer<br/>AI call 2]
+    F --> G{Every number found<br/>in the documents?}
+    G -- yes --> I[Send the answer with its sources]
+    G -- no, first time --> R[Rewrite once, using<br/>only the passages]
+    R --> G
+    G -- no, second time --> J[Say it cannot be confirmed<br/>and offer a person]
+```
+
+ORION also hands the chat over for sensitive topics such as fraud, or when it fails to confirm
+an answer twice in a row.
+
+## How the parts fit together
+
+Solid lines are built. Dotted lines are planned.
+
+```mermaid
+flowchart LR
+    C([Customer]) --> W[Chat widget<br/>React]
+    C -.-> T[Phone channel]
+    W -.-> S[Server<br/>Python, FastAPI]
+    T -.-> S
+    O([Operator and<br/>administrator]) -.-> AD[Admin page]
+    AD -.-> S
+    S -.-> P[Answer engine]
+    P --> Q[(Qdrant<br/>document search)]
+    P --> AI[AI models<br/>Azure Foundry]
+    S -.-> R[(Redis<br/>active chats)]
+    S -.-> D[(PostgreSQL<br/>saved conversations)]
+```
+
+## Where the project is now
+
+The project plan has six phases. We are in the fourth, working on its first milestone (30% of
+the implementation): the server, sessions, and document search.
+
+```mermaid
+flowchart LR
+    P1[1. Planning] --> P2[2. Requirements]
+    P2 --> P3[3. Design]
+    P3 --> P4[4. Development<br/>WE ARE HERE]
+    P4 --> P5[5. Testing]
+    P5 --> P6[6. Completion]
+    style P4 fill:#0f766e,color:#ffffff
+```
+
+| Part | State |
+|---|---|
+| Answer engine: search, sources, number check, one retry | Built, tested with a stand-in AI |
+| Hiding private data | Built and tested |
+| Rules for handing over to a person | Built and tested |
+| Chat widget | Built, but shows sample answers |
+| Storing the bank documents for search | Built, tried on a sample; full run paused |
+| Bank AL Habib instructions for the AI | In progress ([F001](docs/implementation/features/F001-use-bahl-prompts-unchanged.md)) |
+| Live connection between widget and server | Not built |
+| Saving conversations | Not built |
+| Operator takeover and admin page | Not built |
+| Speed and quality measurements | Not built |
+| Phone calls | Starts after the chat demo |
+
+**What stands between us and the demo:** working AI keys, the full set of documents stored for
+search, and the unbuilt chat parts in the table above. Details are in
+[`docs/known-issues.md`](docs/known-issues.md) and
+[`docs/architecture/current-state.md`](docs/architecture/current-state.md).
+
+### What comes next
+
+1. **Chat demo:** a real question answered in the browser, with its sources.
+2. **After the demo:** a fuller dashboard, staff roles, and detecting when a customer is upset.
+3. **Phone channel:** customers call a normal number and speak with ORION. It will reuse the
+   same answer engine. We also plan to train a speech recognition model on Pakistani speech.
+
+## The team
+
+| Member | Main responsibilities |
+|---|---|
+| **Muhammad Hassam Raza** | AI agent core, document search and knowledge base, voice activation, speech analysis |
+| **Wasif Ali** | Phone channel, speech-to-text and text-to-speech, sentiment analysis, understanding customer intent |
+| **Both** | Chat widget, sessions and memory, handover to a person, admin dashboard, testing and documentation |
+
+**Supervisor:** Mr. Muzaffar Iqbal, COMSATS University Islamabad
+
+## Run it on your computer
+
+You need Docker, [uv](https://docs.astral.sh/uv/) (installs the Python packages) and Node.js.
+
+**Server**
+
+```bash
+cd backend
+cp .env.example .env        # then fill in the empty values
+docker compose up -d        # PostgreSQL, Redis and Qdrant
+uv sync
+uv run uvicorn orion.api:app --reload
+```
+
+The server currently offers only a health check, at `http://localhost:8000/health`.
+
+**Chat widget** (in a second terminal, from the repo folder)
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+**Tests** (from the repo folder)
+
+```bash
+cd backend && uv run pytest
+```
+
+Never commit `backend/.env`. It holds passwords and keys.
+
+## Find your way around
+
+| Place | What is there |
+|---|---|
+| [`frontend/`](frontend/) | The chat widget |
+| [`backend/`](backend/) | The server and answer engine |
+| [`CONTEXT.md`](CONTEXT.md) | What each ORION word means |
+| [`docs/adr/`](docs/adr/) | Important decisions and the reasons for them |
+| [`docs/implementation/`](docs/implementation/) | Tickets for features, bugs and experiments |
+| [`AGENTS.md`](AGENTS.md) | How we work: branches, commits and rules. Read it before changing anything. |
