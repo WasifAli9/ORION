@@ -30,19 +30,19 @@ flowchart LR
 | Number check before showing an answer | Built, tested | `backend/src/orion/verify.py` |
 | Search by meaning and by words | Built; tested on a sample; full data paused | `backend/src/orion/retrieval.py` |
 | Storing documents (ingestion) | Built, tested on a sample; full run paused (F002) | `backend/src/orion/ingest.py` |
+| Remembering active chats and saving conversations (F003) | Built, tested on the real databases; the live chat does not use it yet | `backend/src/orion/sessions.py`, `backend/src/orion/db.py` |
 | Chapter list from the query-engine file | Built, tested | `backend/src/orion/topics.py` |
 | Docker image, local database, Redis, Qdrant | Built; image not rebuilt since the root guard was added | `backend/Dockerfile`, `backend/docker-compose.yml` |
 | Check scripts (chunks, topics, search, AI keys, terminal chat) | Built; the AI ones tested with a fake AI only | `backend/scripts/`, listed in `backend/README.md` |
 
 ## What is not built yet
 
-The chat connection between widget and server (WebSocket), saving conversations to the
-database, the operator takeover, the admin page, and the speed and quality benchmark. See the
+The chat connection between widget and server (WebSocket), the operator takeover, the admin page, and the speed and quality benchmark. See the
 plan in the team's chat plan document.
 
 ## Tests
 
-`cd backend && uv run pytest`: all 123 pass.
+`cd backend && uv run pytest`: all 132 pass.
 
 ## Open issues
 

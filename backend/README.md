@@ -11,6 +11,7 @@ cd backend
 cp .env.example .env          # then fill in the empty values (Foundry key, passwords)
 docker compose up -d          # postgres, redis, qdrant
 uv sync
+uv run alembic upgrade head   # create or update the database tables
 uv run uvicorn orion.api:app --reload
 uv run pytest
 ```
