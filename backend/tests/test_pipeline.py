@@ -92,7 +92,7 @@ def test_explicit_request_escalates_without_llm():
 
 def test_meta_topics_short_circuit():
     r = run(FakeLLM('{"chapter_name": {"out_of_scope": "write a poem"}}', []), "write a poem")
-    assert r.outcome == "fixed" and "only help" in r.answer
+    assert r.outcome == "fixed" and "only able to help" in r.answer
     r = run(FakeLLM('{"chapter_name": {"agent_handover": "x"}}', []), "can someone call me back")
     assert r.outcome == "escalate"
 

@@ -17,11 +17,12 @@ from orion.pii import mask_pii
 from orion.prompts import (
     CANNOT_CONFIRM,
     CONTEXT_INSTRUCTIONS,
-    FIXED_REPLIES,
-    META_TOPICS,
+    META_TOPIC_NAMES,
     RETRY_INSTRUCTIONS,
     build_classification_prompt,
     build_system_prompt,
+    fixed_reply,
+    load_profile,
 )
 from orion.retrieval import Passage
 from orion.timing import log_latency_summary, record_step, start_latency_tracking
@@ -81,8 +82,16 @@ class TurnResult:
 
 
 class RAGPipeline:
-    def __init__(self, llm, retriever, topics_provider, redis=None, settings: Settings | None = None):
-        """llm.chat(messages, deployment, json_mode=, temperature=, step=) -> str;
+    def __init__(
+        self,
+        llm,
+        retriever,
+        topics_provider,
+        redis=None,
+        settings: Settings | None = None,
+        profile: dict[str, str] | None = None,
+    ):
+        """llm.chat(messages, deployment, json_mode=, temperature=) -> str;
         retriever.search(query, topic, limit) -> list[Passage];
         topics_provider() -> awaitable {topic: description}; redis: optional redis.asyncio client."""
         self.llm = llm
@@ -90,6 +99,7 @@ class RAGPipeline:
         self.topics_provider = topics_provider
         self.redis = redis
         self.s = settings or get_settings()
+        self.profile = profile if profile is not None else load_profile(self.s.BUSINESS_PROFILE_FILE)
 
     async def _chat(self, messages: list[dict], deployment, step: str, **kw) -> str:
         start = time.time()
@@ -106,7 +116,7 @@ class RAGPipeline:
         return json.loads(raw) if raw else None
 
     async def _remember_chapters(self, conversation_id: str | None, chapters: dict) -> None:
-        if self.redis and conversation_id and chapters and not any(c in META_TOPICS for c in chapters):
+        if self.redis and conversation_id and chapters and not any(c in META_TOPIC_NAMES for c in chapters):
             await self.redis.set(f"orion:classification:{conversation_id}", json.dumps(chapters), ex=CLASSIFICATION_TTL)
 
     @staticmethod
@@ -125,7 +135,7 @@ class RAGPipeline:
     async def classify(self, query: str, history: list[dict], conversation_id: str | None) -> dict[str, str]:
         topics = await self.topics_provider()
         prompt = build_classification_prompt(
-            topics, self.s.BUSINESS_NAME, await self._previous_chapters(conversation_id)
+            topics, self.s.BUSINESS_NAME, self.profile, await self._previous_chapters(conversation_id)
         )
         messages = [
             {"role": "system", "content": prompt},
@@ -158,7 +168,7 @@ class RAGPipeline:
     # ---- generation (LLM call 2) ----------------------------------------------------
     def _system_prompt(self) -> str:
         now = datetime.now(ZoneInfo("Asia/Karachi")).strftime("%A %d %B %Y, %I:%M %p")
-        return build_system_prompt(self.s.APP_NAME, self.s.BUSINESS_NAME, self.s.BUSINESS_PHONE, now)
+        return build_system_prompt(self.s.APP_NAME, self.s.BUSINESS_NAME, self.s.BUSINESS_PHONE, now, self.profile)
 
     async def generate(
         self, query: str, passages: list[Passage], history: list[dict], extra: str = "", step: str = "GenerationTime"
@@ -217,7 +227,7 @@ class RAGPipeline:
             return done(answer="", outcome="escalate", escalation_trigger="explicit_request", chapters=chapters)
         for meta in ("user_goodbye", "out_of_scope"):
             if meta in chapters:
-                reply = FIXED_REPLIES[meta].format(business_name=self.s.BUSINESS_NAME)
+                reply = fixed_reply(meta, self.s.BUSINESS_NAME, self.profile)
                 return done(answer=reply, outcome="fixed", chapters=chapters)
 
         passages = await self.retrieve(chapters, masked)

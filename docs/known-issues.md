@@ -10,9 +10,9 @@ _Last updated: 2026-12-07._
 - **No AI calls can run yet.** The Foundry API keys copied from the prototypes are encrypted,
   so `FOUNDRY_PRIMARY_API_KEY` is empty in `backend/.env`. Everything is tested with a fake AI
   only. Fix: add working keys to `backend/.env` (never commit them).
-- **F001: the prompts are being switched to the Bank AL Habib originals.** The change is not
-  committed yet, and 4 tests fail on the uncommitted work. The three
-  decisions are answered; the name the assistant uses (DigiMate or ORION) is still open. See
+- **F001: the prompts are being switched to the Bank AL Habib originals.** A
+  rewritten version of those prompts is committed; the ticket asks for the original file, word
+  for word, which is not done. The three decisions are answered; the name the assistant uses (DigiMate or ORION) is still open. See
   [`implementation/features/F001-use-bahl-prompts-unchanged.md`](implementation/features/F001-use-bahl-prompts-unchanged.md).
 - **B001: the Qdrant server is too old for its client.** The client
   prints a warning. It did not cause the empty searches: those topics have nothing stored yet
