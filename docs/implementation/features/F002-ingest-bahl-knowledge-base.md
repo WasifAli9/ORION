@@ -31,16 +31,20 @@ If this goes wrong, searches find nothing or the wrong chapter, and every answer
 
 ## Summary
 
-`ingest_directory()` in `backend/src/orion/ingest.py` is built and tested. A first run stored
-71 chunks (`about_us` only), then ran out of memory on a 549 KB branch-list file; embedding
-now runs in batches of 32. Searches in the other 14 chapters return
-nothing because nothing is stored for them; B001 is not the cause. Check progress with
-`uv run python scripts/check_topics.py --stored`.
+`backend/scripts/data_ingestion.py` follows the Bank AL Habib prototype (Orion-3): one Qdrant
+collection per chapter (`bahl__schedule-of-charges`), chunks of 512 tokens with a 20-token overlap,
+and Azure embeddings (`text-embedding-3-large`). Changes from the prototype:
+
+- Running it again skips unchanged files and replaces changed ones, instead of leaving old chunks.
+- It also stores keyword vectors (ADR-0002) and the source: title, section and web page.
+- Small batches and retries, because the prototype hit the Azure rate limit on the fee schedule.
+
+Tested on a sample document with the real Azure and Qdrant. The bank's documents are not loaded yet.
 
 ## Acceptance Criteria
 
 - [x] B001 fixed first.
-- [ ] Old partial collection `orion_kb` deleted, then all 15 chapters ingested.
+- [ ] All 15 chapters ingested.
 - [ ] A test search in each chapter returns passages from that chapter.
 
 ## Test Cases

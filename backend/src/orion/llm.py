@@ -15,7 +15,7 @@ from orion.config import Settings, get_settings
 
 logger = logging.getLogger(__name__)
 
-_RETRIABLE = (APIConnectionError, APITimeoutError, RateLimitError, InternalServerError)
+RETRIABLE = (APIConnectionError, APITimeoutError, RateLimitError, InternalServerError)
 
 
 @dataclass(frozen=True)
@@ -95,7 +95,7 @@ class FoundryLLM:
                 client = self._client(endpoint, key, deployment.api_version)
                 response = await client.chat.completions.create(**kwargs)
                 return response.choices[0].message.content or ""
-            except _RETRIABLE as e:
+            except RETRIABLE as e:
                 if i == len(self._endpoints) - 1:
                     raise
                 logger.warning(f"{deployment.name} failed on endpoint {i + 1} ({type(e).__name__}); trying backup")

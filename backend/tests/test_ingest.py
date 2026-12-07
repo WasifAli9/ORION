@@ -3,8 +3,10 @@
 import asyncio
 from types import SimpleNamespace
 
+import httpx
 import numpy as np
 import pytest
+from openai import APIConnectionError
 from qdrant_client import AsyncQdrantClient
 from qdrant_client.http.exceptions import ResponseHandlingException
 
@@ -18,24 +20,24 @@ def page(last_word):
     return f"# Product\nThe bank offers this product to every customer in all of its branches: {last_word}"
 
 
-class FakeModel:
-    embedding_size = 2
+class FakeEmbedder:
+    def __init__(self):
+        self.texts = []
 
-    def __init__(self, make):
-        self.make, self.texts = make, []
-
-    def embed(self, texts, batch_size):
+    async def embed(self, texts):
         self.texts += texts
-        return [self.make() for _ in texts]
+        return [[1.0, 0.0] for _ in texts]
+
+
+class FakeSparse:
+    def embed(self, texts, batch_size):
+        return [SimpleNamespace(indices=np.array([1]), values=np.array([1.0])) for _ in texts]
 
 
 @pytest.fixture
-def embedded(monkeypatch):
-    dense = FakeModel(lambda: np.array([1.0, 0.0]))
-    sparse = FakeModel(lambda: SimpleNamespace(indices=np.array([1]), values=np.array([1.0])))
-    monkeypatch.setattr(ingest, "dense_model", lambda name: dense)
-    monkeypatch.setattr(ingest, "sparse_model", lambda name: sparse)
-    return dense.texts
+def embedder(monkeypatch):
+    monkeypatch.setattr(ingest, "sparse_model", lambda name: FakeSparse())
+    return FakeEmbedder()
 
 
 @pytest.fixture
@@ -47,70 +49,73 @@ def kb(tmp_path):
     return tmp_path
 
 
-async def load(client, kb, topics=None):
-    return await ingest.ingest_directory(client, kb, topics, S, report=lambda line: None)
+async def load(client, embedder, kb, topics=None):
+    return await ingest.ingest_directory(client, embedder, kb, topics, S)
 
 
 async def stored(client):
-    points, _ = await client.scroll(S.QDRANT_COLLECTION, limit=100)
-    return sorted(p.payload["text"].split()[-1] for p in points)
+    words = []
+    for collection in (await client.get_collections()).collections:
+        points, _ = await client.scroll(collection.name, limit=100)
+        words += [p.payload["text"].split()[-1] for p in points]
+    return sorted(words)
 
 
-def test_second_run_adds_and_embeds_nothing(kb, embedded):
+def test_second_run_adds_and_embeds_nothing(kb, embedder):
     async def go():
         client = AsyncQdrantClient(":memory:")
-        assert await load(client, kb) == []
-        assert await load(client, kb) == []
+        assert await load(client, embedder, kb) == []
+        assert await load(client, embedder, kb) == []
         assert await stored(client) == ["Current", "Savings", "Visa"]
-        assert len(embedded) == 3
+        assert len(embedder.texts) == 3
 
     asyncio.run(go())
 
 
-def test_changed_and_deleted_files_replace_their_old_chunks(kb, embedded):
+def test_changed_and_deleted_files_replace_their_old_chunks(kb, embedder):
     async def go():
         client = AsyncQdrantClient(":memory:")
         (kb / "deposit/a.md").write_text(
             "# A\n" + "\n\n".join(f"Paragraph {i} describes old account rules. " * 5 for i in range(60))
         )
-        await load(client, kb)
+        await load(client, embedder, kb)
         assert len(await stored(client)) > 3
         (kb / "deposit/a.md").write_text(page("New"))
         (kb / "deposit/b.md").unlink()
-        await load(client, kb)
+        await load(client, embedder, kb)
         assert await stored(client) == ["New", "Visa"]
 
     asyncio.run(go())
 
 
-def test_chunks_from_the_old_loader_are_removed_only_in_the_loaded_topic(kb, embedded):
+def test_chunks_from_the_old_loader_are_removed_only_in_the_loaded_topic(kb, embedder):
     async def go():
         client = AsyncQdrantClient(":memory:")
         for name, topic in (("deposit/a.md", "deposit"), ("cards/c.md", "cards")):
-            await ingest.ingest_file(client, kb / name, topic, settings=S)
-        await load(client, kb, ["deposit"])
+            await ingest.ingest_file(client, embedder, kb / name, topic, settings=S)
+        await load(client, embedder, kb, ["deposit"])
         assert await stored(client) == ["Current", "Savings", "Visa"]
 
     asyncio.run(go())
 
 
-def test_a_bad_file_is_reported_and_the_rest_is_loaded(kb, embedded):
+def test_a_bad_file_is_reported_and_the_rest_is_loaded(kb, embedder):
     async def go():
         client = AsyncQdrantClient(":memory:")
         (kb / "deposit/a.md").write_text("")
-        assert await load(client, kb) == ["deposit/a.md"]
+        assert await load(client, embedder, kb) == ["deposit/a.md"]
         assert await stored(client) == ["Current", "Visa"]
 
     asyncio.run(go())
 
 
-def test_a_lost_database_stops_the_run(kb, embedded, monkeypatch):
+def test_a_lost_database_stops_the_run(kb, embedder, monkeypatch):
     async def down(*args, **kw):
         raise ResponseHandlingException(ConnectionError("down"))
 
     monkeypatch.setattr(AsyncQdrantClient, "upsert", down)
     with pytest.raises(ResponseHandlingException):
-        asyncio.run(load(AsyncQdrantClient(":memory:"), kb))
+        asyncio.run(load(AsyncQdrantClient(":memory:"), embedder, kb))
 
 
 def test_source_details_come_from_the_document(tmp_path):
@@ -135,3 +140,30 @@ def test_section_names_what_the_chunk_covers():
     assert ingest.section_of(unrelated, "Guide") == "Cards, Loans"
     assert ingest.section_of(unrelated + "\n## Tax\nx\n## Lockers\ny", "Guide") == "Cards, Loans, Tax…"
     assert ingest.section_of("# Guide\nWelcome", "Guide") is None
+
+
+def test_each_topic_gets_its_own_collection(kb, embedder):
+    async def go():
+        client = AsyncQdrantClient(":memory:")
+        (kb / "cards").rename(kb / "debit_cards")
+        await load(client, embedder, kb)
+        names = {c.name for c in (await client.get_collections()).collections}
+        assert names == {"bahl__deposit", "bahl__debit-cards"}
+
+    asyncio.run(go())
+
+
+def test_a_failing_ai_service_stops_the_run(kb, embedder):
+    async def down(texts):
+        raise APIConnectionError(request=httpx.Request("POST", "http://test"))
+
+    embedder.embed = down
+    with pytest.raises(APIConnectionError):
+        asyncio.run(load(AsyncQdrantClient(":memory:"), embedder, kb))
+
+
+def test_batches_stay_within_both_limits(monkeypatch):
+    monkeypatch.setattr(ingest, "MAX_BATCH_CHUNKS", 3)
+    assert [len(b) for b in ingest.batch_by_tokens([{"text": "fee"}] * 7)] == [3, 3, 1]
+    monkeypatch.setattr(ingest, "MAX_BATCH_TOKENS", 2)
+    assert [len(b) for b in ingest.batch_by_tokens([{"text": "fee"}] * 5)] == [2, 2, 1]

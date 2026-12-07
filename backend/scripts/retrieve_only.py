@@ -1,4 +1,4 @@
-"""Run hybrid search only (no AI calls) and print what comes back. For debugging search.
+"""Run hybrid search only (one small Azure call to embed the question) and print what comes back. For debugging search.
 
 uv run python scripts/retrieve_only.py "debit card annual fee"
 uv run python scripts/retrieve_only.py "debit card annual fee" --topic schedule_of_charges --limit 5

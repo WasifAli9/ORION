@@ -2,22 +2,29 @@
 
 import hashlib
 import json
+import logging
 import re
 import uuid
-from collections.abc import Callable
+from collections.abc import Iterator
 from os.path import commonprefix
 from pathlib import Path
 
 import pymupdf
+import tiktoken
+from openai import BadRequestError, OpenAIError
 from qdrant_client import AsyncQdrantClient, models
 from qdrant_client.http.exceptions import ApiException
 
 from orion.chunker import ChunkingConfig, ChunkMetadata, CustomChunker
 from orion.config import Settings, get_settings
-from orion.retrieval import DENSE, SPARSE, dense_model, sparse_model
+from orion.retrieval import DENSE, SPARSE, collection_name, sparse_model
+
+logger = logging.getLogger(__name__)
 
 ALLOWED_TYPES = {".pdf", ".md"}
-EMBED_BATCH = 32
+MAX_BATCH_TOKENS = 20_000
+MAX_BATCH_CHUNKS = 100
+SPARSE_BATCH = 32
 _chunker = CustomChunker()
 
 
@@ -68,23 +75,37 @@ def section_of(text: str, title: str) -> str | None:
 
 
 def chunk_document(path: Path, document_id: str, title: str, s: Settings) -> list[dict]:
-    config = ChunkingConfig(chunk_size=s.CHUNK_SIZE, chunk_overlap=s.CHUNK_OVERLAP)
+    config = ChunkingConfig(chunk_size=s.CHUNK_TOKENS, chunk_overlap=s.CHUNK_OVERLAP_TOKENS)
     meta = ChunkMetadata(document_id=document_id, title=title)
     chunks = _chunker.chunk(read_text(path), config, meta)
     return [{"text": chunk.text, "heading": section_of(chunk.text, title)} for chunk in chunks]
 
 
-async def ensure_collection(client: AsyncQdrantClient, s: Settings) -> None:
-    if await client.collection_exists(s.QDRANT_COLLECTION):
+async def ensure_collection(client: AsyncQdrantClient, name: str, vector_size: int) -> None:
+    if await client.collection_exists(name):
         return
-    size = dense_model(s.EMBEDDING_DENSE_MODEL).embedding_size
     await client.create_collection(
-        s.QDRANT_COLLECTION,
-        vectors_config={DENSE: models.VectorParams(size=size, distance=models.Distance.COSINE)},
+        name,
+        vectors_config={DENSE: models.VectorParams(size=vector_size, distance=models.Distance.COSINE)},
         sparse_vectors_config={SPARSE: models.SparseVectorParams(modifier=models.Modifier.IDF)},
     )
-    for key in ("topic", "title", "document_id", "business_id"):
-        await client.create_payload_index(s.QDRANT_COLLECTION, key, models.PayloadSchemaType.KEYWORD)
+    for key in ("document_id", "business_id", "version"):
+        await client.create_payload_index(name, key, models.PayloadSchemaType.KEYWORD)
+
+
+def batch_by_tokens(chunks: list[dict]) -> Iterator[list[dict]]:
+    """Groups small enough for one Azure request and one Qdrant write."""
+    encoder = tiktoken.get_encoding("cl100k_base")
+    batch, tokens = [], 0
+    for chunk in chunks:
+        size = len(encoder.encode(chunk["text"], disallowed_special=()))
+        if batch and (tokens + size > MAX_BATCH_TOKENS or len(batch) == MAX_BATCH_CHUNKS):
+            yield batch
+            batch, tokens = [], 0
+        batch.append(chunk)
+        tokens += size
+    if batch:
+        yield batch
 
 
 def _match(**values: str) -> list[models.FieldCondition]:
@@ -93,6 +114,7 @@ def _match(**values: str) -> list[models.FieldCondition]:
 
 async def ingest_file(
     client: AsyncQdrantClient,
+    embedder,
     path: Path,
     topic: str,
     title: str | None = None,
@@ -109,29 +131,29 @@ async def ingest_file(
     chunks = chunk_document(path, document_id, title, s)
     if not chunks:
         raise ValueError("No text could be extracted from the file")
-    await ensure_collection(client, s)
-    models_used = [s.EMBEDDING_DENSE_MODEL, s.EMBEDDING_SPARSE_MODEL]
+    name = collection_name(topic)
+    models_used = [s.AZURE_OPENAI_EMBEDDINGS_MODEL, s.EMBEDDING_SPARSE_MODEL]
     fingerprint = json.dumps([chunks, title, url, topic, s.BUSINESS_ID, models_used])
     version = hashlib.sha256(fingerprint.encode()).hexdigest()
     same_document, same_version = _match(document_id=document_id), _match(version=version)
-    counts = [
-        (await client.count(s.QDRANT_COLLECTION, count_filter=models.Filter(must=must))).count
-        for must in (same_document, same_document + same_version)
-    ]
-    if counts == [len(chunks), len(chunks)]:
-        return {"document_id": document_id, "chunk_count": len(chunks), "skipped": True}
-    dense_embedder = dense_model(s.EMBEDDING_DENSE_MODEL)
-    sparse_embedder = sparse_model(s.EMBEDDING_SPARSE_MODEL)
-    for start in range(0, len(chunks), EMBED_BATCH):
-        batch = chunks[start : start + EMBED_BATCH]
+    if await client.collection_exists(name):
+        counts = [
+            (await client.count(name, count_filter=models.Filter(must=must))).count
+            for must in (same_document, same_document + same_version)
+        ]
+        if counts == [len(chunks), len(chunks)]:
+            return {"document_id": document_id, "chunk_count": len(chunks), "skipped": True}
+    index = 0
+    for batch in batch_by_tokens(chunks):
         texts = [c["text"] for c in batch]
-        dense = list(dense_embedder.embed(texts, batch_size=EMBED_BATCH))
-        sparse = list(sparse_embedder.embed(texts, batch_size=EMBED_BATCH))
+        dense = await embedder.embed(texts)
+        sparse = sparse_model(s.EMBEDDING_SPARSE_MODEL).embed(texts, batch_size=SPARSE_BATCH)
+        await ensure_collection(client, name, len(dense[0]))
         points = [
             models.PointStruct(
-                id=str(uuid.uuid5(uuid.UUID(document_id), str(index))),
+                id=str(uuid.uuid5(uuid.UUID(document_id), str(i))),
                 vector={
-                    DENSE: d.tolist(),
+                    DENSE: d,
                     SPARSE: models.SparseVector(indices=sp.indices.tolist(), values=sp.values.tolist()),
                 },
                 payload={
@@ -144,25 +166,13 @@ async def ingest_file(
                     "version": version,
                 },
             )
-            for index, (c, d, sp) in enumerate(zip(batch, dense, sparse, strict=True), start)
+            for i, (c, d, sp) in enumerate(zip(batch, dense, sparse, strict=True), index)
         ]
-        await client.upsert(s.QDRANT_COLLECTION, points=points, wait=True)
+        await client.upsert(name, points=points, wait=True)
+        index += len(batch)
     old_chunks = models.Filter(must=same_document, must_not=same_version)
-    await client.delete(s.QDRANT_COLLECTION, points_selector=models.FilterSelector(filter=old_chunks), wait=True)
+    await client.delete(name, points_selector=models.FilterSelector(filter=old_chunks), wait=True)
     return {"document_id": document_id, "chunk_count": len(chunks), "skipped": False}
-
-
-async def delete_document(client: AsyncQdrantClient, document_id: str, settings: Settings | None = None) -> None:
-    s = settings or get_settings()
-    await client.delete(
-        s.QDRANT_COLLECTION,
-        points_selector=models.FilterSelector(
-            filter=models.Filter(
-                must=[models.FieldCondition(key="document_id", match=models.MatchValue(value=document_id))]
-            )
-        ),
-        wait=True,
-    )
 
 
 def kb_files(kb_dir: str | Path) -> list[tuple[Path, str]]:
@@ -177,10 +187,10 @@ def kb_files(kb_dir: str | Path) -> list[tuple[Path, str]]:
 
 async def ingest_directory(
     client: AsyncQdrantClient,
+    embedder,
     kb_dir: str | Path,
     topics: list[str] | None = None,
     settings: Settings | None = None,
-    report: Callable[[str], None] = print,
 ) -> list[str]:
     """Make Qdrant match the knowledge-base folder, for all topics or the given ones.
 
@@ -198,16 +208,18 @@ async def ingest_directory(
             name = path.relative_to(kb_dir).as_posix()
             document_ids.append(str(uuid.uuid5(uuid.NAMESPACE_URL, f"{s.BUSINESS_ID}/{name}")))
             try:
-                info = await ingest_file(client, path, topic, document_id=document_ids[-1], settings=s)
+                info = await ingest_file(client, embedder, path, topic, document_id=document_ids[-1], settings=s)
                 result = f"{info['chunk_count']} chunks{' (unchanged)' if info['skipped'] else ''}"
-            except ApiException:
-                raise
             except Exception as e:
+                # A lost database or AI service stops the run; a bad file does not.
+                if isinstance(e, (ApiException, OpenAIError)) and not isinstance(e, BadRequestError):
+                    raise
                 failed.append(name)
                 result = f"FAILED: {type(e).__name__}: {e}"
-            report(f"{topic} {i}/{len(paths)} {path.name}: {result}")
-        if await client.collection_exists(s.QDRANT_COLLECTION):
+            logger.info(f"{topic} {i}/{len(paths)} {path.name}: {result}")
+        if await client.collection_exists(collection_name(topic)):
             others = models.FieldCondition(key="document_id", match=models.MatchExcept(**{"except": document_ids}))
-            leftover = models.Filter(must=[*_match(topic=topic, business_id=s.BUSINESS_ID), others])
-            await client.delete(s.QDRANT_COLLECTION, points_selector=models.FilterSelector(filter=leftover), wait=True)
+            leftover = models.Filter(must=[*_match(business_id=s.BUSINESS_ID), others])
+            selector = models.FilterSelector(filter=leftover)
+            await client.delete(collection_name(topic), points_selector=selector, wait=True)
     return failed

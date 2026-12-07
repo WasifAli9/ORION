@@ -5,7 +5,7 @@ ingestion. Makes no network calls.
 
     uv run python scripts/check_chunks.py data/bahl_kb
     uv run python scripts/check_chunks.py data/bahl_kb/schedule_of_charges/soc.md --preview 3
-    uv run python scripts/check_chunks.py data/bahl_kb --chunk-size 512 --chunk-overlap 50
+    uv run python scripts/check_chunks.py data/bahl_kb --chunk-size 512 --chunk-overlap 20
 """
 
 import argparse
@@ -22,12 +22,12 @@ def report_file(path: Path, settings, encoder, preview: int) -> None:
     tokens = [len(encoder.encode(c["text"])) for c in chunks]
     print(f"File:          {path}")
     print(f"Size:          {path.stat().st_size} bytes")
-    print(f"Config:        chunk_size={settings.CHUNK_SIZE}, chunk_overlap={settings.CHUNK_OVERLAP}")
+    print(f"Config:        chunk_size={settings.CHUNK_TOKENS}, chunk_overlap={settings.CHUNK_OVERLAP_TOKENS}")
     print(f"TOTAL CHUNKS:  {len(chunks)}")
     if tokens:
-        over = sum(1 for t in tokens if t > settings.CHUNK_SIZE)
+        over = sum(1 for t in tokens if t > settings.CHUNK_TOKENS)
         print(f"Chunk tokens:  min={min(tokens)} max={max(tokens)} avg={sum(tokens) / len(tokens):.1f}")
-        print(f"Over {settings.CHUNK_SIZE} tokens: {over}")
+        print(f"Over {settings.CHUNK_TOKENS} tokens: {over}")
     for i, chunk in enumerate(chunks[:preview]):
         text = chunk["text"].strip().replace("\n", " ")
         print(f"\n--- chunk {i} ({tokens[i]} tokens, heading: {chunk['heading']}) ---\n{text[:200]}")
@@ -43,7 +43,7 @@ def report_directory(directory: Path, settings) -> None:
         except Exception as exc:
             print(f"Error processing {path}: {exc}")
     total = sum(n for _, n in stats)
-    print(f"Chunking results (chunk_size={settings.CHUNK_SIZE}, chunk_overlap={settings.CHUNK_OVERLAP})")
+    print(f"Chunking results (chunk_size={settings.CHUNK_TOKENS}, chunk_overlap={settings.CHUNK_OVERLAP_TOKENS})")
     print("\nTop 10 files by chunk count:")
     for name, count in sorted(stats, key=lambda x: -x[1])[:10]:
         print(f"  {name:60} {count:4} chunks")
@@ -62,7 +62,7 @@ def main() -> None:
     if not args.path.exists():
         raise SystemExit(f"Path not found: {args.path}")
     settings = get_settings().model_copy(
-        update={k: v for k, v in (("CHUNK_SIZE", args.chunk_size), ("CHUNK_OVERLAP", args.chunk_overlap)) if v}
+        update={k: v for k, v in (("CHUNK_TOKENS", args.chunk_size), ("CHUNK_OVERLAP_TOKENS", args.chunk_overlap)) if v}
     )
     if args.path.is_dir():
         report_directory(args.path, settings)

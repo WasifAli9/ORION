@@ -145,17 +145,20 @@ class RAGPipeline:
         start = time.time()
         searches = chapters or {"": query}
         results = await asyncio.gather(
-            *[self.retriever.search(q or query, topic or None, self.s.TOP_K) for topic, q in searches.items()]
+            *[
+                self.retriever.search(q or query, topic or None, self.s.PASSAGES_PER_TOPIC)
+                for topic, q in searches.items()
+            ]
         )
         seen, merged = set(), []
-        # Take turns between the topics, so the second one is not cut off by TOP_K.
+        # Best passage of each topic first.
         for rank in zip_longest(*results):
             for p in rank:
                 if p and p.text not in seen:
                     seen.add(p.text)
                     merged.append(p)
         record_step("RetrievalTime", time.time() - start)
-        return merged[: self.s.TOP_K]
+        return merged
 
     # ---- generation (LLM call 2) ----------------------------------------------------
     @staticmethod
@@ -195,7 +198,12 @@ class RAGPipeline:
         language = detect_language(masked)
 
         def done(**kw) -> TurnResult:
-            return TurnResult(language=language, masked_query=masked, timings=log_latency_summary(), **kw)
+            result = TurnResult(language=language, masked_query=masked, timings=log_latency_summary(), **kw)
+            logger.info(
+                f"Turn {conversation_id}: outcome={result.outcome} trigger={result.escalation_trigger} "
+                f"topics={list(result.chapters)} sources={len(result.sources)}"
+            )
+            return result
 
         trigger = escalation_trigger(masked, last_agent_message, unresolved_count)
         if trigger:

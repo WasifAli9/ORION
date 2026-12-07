@@ -152,7 +152,7 @@ def test_both_chapters_reach_the_answer():
     pipeline = RAGPipeline(None, PerTopic(), None)
     found = asyncio.run(pipeline.retrieve({"deposit": "a", "schedule_of_charges": "b"}, "q"))
     assert [p.text for p in found[:4]] == ["deposit 0", "schedule_of_charges 0", "deposit 1", "schedule_of_charges 1"]
-    assert len(found) == pipeline.s.TOP_K
+    assert len(found) == 2 * pipeline.s.PASSAGES_PER_TOPIC
 
 
 def test_missing_chapter_descriptions_are_not_hidden():
@@ -176,3 +176,9 @@ def test_content_filter_gives_the_bank_refusal():
 def test_unreadable_classification_is_not_written_to_the_log(caplog):
     assert parse_classification("customer said something private") == {}
     assert "not JSON" in caplog.text and "private" not in caplog.text
+
+
+def test_turn_is_logged_without_the_customer_text(caplog):
+    caplog.set_level("INFO", logger="orion")
+    run(FakeLLM('{"chapter_name": {"billing": "secret plan"}}', ["Hello!\nSOURCES: none"]), "my secret plan")
+    assert "Turn c1: outcome=small_talk" in caplog.text and "secret" not in caplog.text

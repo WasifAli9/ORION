@@ -19,6 +19,10 @@ _Last updated: 2026-12-07._
   Qdrant upgrade, so searches find nothing. See
   [`implementation/features/F002-ingest-bahl-knowledge-base.md`](implementation/features/F002-ingest-bahl-knowledge-base.md).
 
+- **Each search now needs Azure.** A question makes one embedding call per chapter besides the two
+  AI calls. On the one question timed, the search took 0.3 seconds and the whole answer 4.4. The
+  first search after a start took 2.3 seconds. Measure it on a larger set.
+
 ## Recently fixed
 
 - **B001: the Qdrant server was too old for its client.** It now runs the latest version.

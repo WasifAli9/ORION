@@ -41,7 +41,7 @@ plan in the team's chat plan document.
 
 ## Tests
 
-`cd backend && uv run pytest`: all 148 pass.
+`cd backend && uv run pytest`: all 153 pass.
 
 ## Open issues
 
