@@ -42,7 +42,7 @@ plan in the team's chat plan document.
 
 ## Tests
 
-`cd backend && uv run pytest`: all 120 pass on the committed code. 4 fail only
+`cd backend && uv run pytest`: all 123 pass on the committed code. 4 fail only
 with the uncommitted prompt work (F001).
 
 ## Open issues

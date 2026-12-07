@@ -51,6 +51,9 @@ MUST_MASK = [
     "1234 mera pin hai",
     "482913 is my otp",
     "my cvv is eight three seven",
+    "cvv double four seven",
+    "cvv seven double four",
+    "my cvv is triple seven",
 ]
 
 MUST_KEEP = [

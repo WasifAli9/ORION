@@ -85,6 +85,10 @@ _NAME = r"[^\W\d_][\w'\-]*(?:\s+(?!(?:hai|he|ha|and|aur|ہے|اور)\b)[^\W\d_][
 
 
 _CVV = r"cvv2?|cvc2?|cvn|card verification (?:value|code)|security code"
+_SPOKEN_CVV = (
+    rf"(?:{_SPOKEN_TOKEN}(?:[\s,\-]+{_SPOKEN_TOKEN}){{2}}|triple\s+{_SPOKEN_WORD}"
+    rf"|double\s+{_SPOKEN_WORD}[\s,\-]+{_SPOKEN_WORD}|{_SPOKEN_WORD}[\s,\-]+double\s+{_SPOKEN_WORD})(?!\w)"
+)
 _OTP = r"otp|one[ \-]time (?:password|pin|code)|verification code|او ٹی پی"
 _PIN = r"(?:atm |debit card |credit card |card |login )?(?:m|t)?pin|passcode|پن(?: کوڈ)?"
 
@@ -107,7 +111,7 @@ def _keyword_rule(keyword: str, value: str, label: str):
 
 _KEYWORD_RULES = [
     # A CVV has only three digits, too few for the spoken-digits step above.
-    _keyword_rule(_CVV, rf"{_SPOKEN_TOKEN}(?:[\s,\-]+{_SPOKEN_TOKEN}){{2}}(?!\w)", "CVV"),
+    _keyword_rule(_CVV, _SPOKEN_CVV, "CVV"),
     _value_first_rule(_CVV, _GROUPED_DIGITS.format(lo=2, hi=3), "CVV"),
     _value_first_rule(_OTP, _GROUPED_DIGITS.format(lo=3, hi=7), "OTP"),
     _value_first_rule(_PIN, _GROUPED_DIGITS.format(lo=3, hi=7), "PIN"),

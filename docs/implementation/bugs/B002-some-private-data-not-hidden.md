@@ -46,7 +46,7 @@ test list.
 
 ## Test Cases
 
-- `backend/tests/test_pii_cases.py`: the 7 messages and 3 variants failed before the fix and pass
+- `backend/tests/test_pii_cases.py`: the 7 messages and 6 variants (such as "cvv double four seven") failed before the fix and pass
   after it. Ordinary messages such as "I paid 500 my pin is not working" stay unchanged.
 
 ## Files Affected
