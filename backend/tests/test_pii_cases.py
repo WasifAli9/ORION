@@ -41,10 +41,6 @@ MUST_MASK = [
     "security question ka jawab Lahore hai",
     "0123456789 mein paise bhejo",
     "12345678901 ka statement chahiye",
-]
-
-# Not masked yet, see docs/known-issues.md.
-NOT_MASKED_YET = [
     "my passport is ab 1234567",
     "meri tareekh e paidaish 12-05-1990 hai",
     "123 is my cvv",
@@ -52,6 +48,9 @@ NOT_MASKED_YET = [
     "1234 is my pin",
     "cvv eight three seven",
     "pin double four triple seven",
+    "1234 mera pin hai",
+    "482913 is my otp",
+    "my cvv is eight three seven",
 ]
 
 MUST_KEEP = [
@@ -76,15 +75,17 @@ MUST_KEEP = [
     "mujhe ek do din mein card chahiye",
     "kar do please, one or two cards",
     "what is a security answer used for?",
+    "I paid 500 my pin is not working",
+    "cvv do teen din se kaam nahi kar raha",
+    "one double two",
+    "my passport expires in 2027",
 ]
 
 
-@pytest.mark.parametrize(
-    "text", MUST_MASK + [pytest.param(t, marks=pytest.mark.xfail(strict=True)) for t in NOT_MASKED_YET]
-)
+@pytest.mark.parametrize("text", MUST_MASK)
 def test_private_data_is_masked(text):
     masked = mask_pii(text)
-    assert masked != text
+    assert masked != text and "[" in masked
     assert mask_pii(masked) == masked
 
 

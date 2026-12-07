@@ -11,8 +11,9 @@ _Last updated: 2026-12-07._
   so `FOUNDRY_PRIMARY_API_KEY` is empty in `backend/.env`. Everything is tested with a fake AI
   only. Fix: add working keys to `backend/.env` (never commit them).
 - **F001: the prompts are being switched to the Bank AL Habib originals.** The change is not
-  committed yet, and 4 tests fail on the uncommitted work (45 pass). Three decisions are open
-  in the ticket. See [`implementation/features/F001-use-bahl-prompts-unchanged.md`](implementation/features/F001-use-bahl-prompts-unchanged.md).
+  committed yet, and 4 tests fail on the uncommitted work. The three
+  decisions are answered; the name the assistant uses (DigiMate or ORION) is still open. See
+  [`implementation/features/F001-use-bahl-prompts-unchanged.md`](implementation/features/F001-use-bahl-prompts-unchanged.md).
 - **B001: the Qdrant server is too old for its client.** The client
   prints a warning. It did not cause the empty searches: those topics have nothing stored yet
   (checked 2026-12-07 with `scripts/check_topics.py --stored`). Fix: move the
@@ -21,14 +22,12 @@ _Last updated: 2026-12-07._
 - **F002: the knowledge base is only partly ingested (paused).** 71 chunks from one chapter are
   stored; the other 14 topics are empty, so searches in them find nothing. See
   [`implementation/features/F002-ingest-bahl-knowledge-base.md`](implementation/features/F002-ingest-bahl-knowledge-base.md).
-- **Some private data still reaches the AI.** 7 of the 43 Orion-1 cases that should be hidden are
-  not: a PIN or CVV written before its name ("1234 is my pin"), "otp aya hai 5678", short or
-  "double/triple" spoken digits ("cvv eight three seven"), "passport is ab 1234567" and
-  "tareekh e paidaish". Nothing implemented; they are marked as expected failures in
-  `backend/tests/test_pii_cases.py`. No ticket yet.
 
 ## Recently fixed
 
+- **B002: some ways of writing a PIN, OTP or CVV were not hidden from the AI**, such as "1234 is
+  my pin". Fixed in `pii.py`. See
+  [`implementation/bugs/B002-some-private-data-not-hidden.md`](implementation/bugs/B002-some-private-data-not-hidden.md).
 - **Pushing to GitHub was blocked.** `develop` can be pushed again (checked 2026-12-07).
 - **Ingestion ran out of memory on large files.** Embedding now runs in batches of 32 chunks
   (commit `5c91e09`).

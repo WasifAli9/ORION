@@ -5,8 +5,8 @@ import re
 _I = re.IGNORECASE
 
 # Speech-to-text sometimes writes digits as words ("four two one zero ..."), in
-# English, Roman Urdu or Urdu script. Runs of four or more are turned into digits
-# first so every rule below sees them. Shorter runs ("one or two") stay as words.
+# English, Roman Urdu or Urdu script. Runs worth four or more digits are turned into
+# digits first so every rule below sees them. Shorter runs ("one or two") stay as words.
 _SPOKEN_DIGITS = {
     "zero": "0",
     "oh": "0",
@@ -46,7 +46,7 @@ _SPOKEN_DIGITS = {
 }
 _SPOKEN_WORD = "(?:" + "|".join(sorted(_SPOKEN_DIGITS, key=len, reverse=True)) + ")"
 _SPOKEN_TOKEN = rf"(?:(?:double|triple)\s+)?{_SPOKEN_WORD}"
-_SPOKEN_RUN = re.compile(rf"(?<!\w){_SPOKEN_TOKEN}(?:[\s,\-]+{_SPOKEN_TOKEN}){{3,}}(?!\w)", _I)
+_SPOKEN_RUN = re.compile(rf"(?<!\w){_SPOKEN_TOKEN}(?:[\s,\-]+{_SPOKEN_TOKEN})+(?!\w)", _I)
 _SPOKEN_TOKEN_RE = re.compile(rf"(?<!\w)(?:(double|triple)\s+)?({_SPOKEN_WORD})(?!\w)", _I)
 
 
@@ -55,7 +55,8 @@ def _spoken_to_digits(match: re.Match) -> str:
     for repeat, word in _SPOKEN_TOKEN_RE.findall(match.group(0)):
         count = {"double": 2, "triple": 3}.get(repeat.lower(), 1)
         digits.append(_SPOKEN_DIGITS[word.lower()] * count)
-    return "".join(digits)
+    number = "".join(digits)
+    return number if len(number) >= 4 else match.group(0)
 
 
 # Words a customer puts between the keyword and the value: "my PIN number is 1234",
@@ -83,6 +84,19 @@ _DATE = (
 _NAME = r"[^\W\d_][\w'\-]*(?:\s+(?!(?:hai|he|ha|and|aur|ہے|اور)\b)[^\W\d_][\w'\-]*){0,2}"
 
 
+_CVV = r"cvv2?|cvc2?|cvn|card verification (?:value|code)|security code"
+_OTP = r"otp|one[ \-]time (?:password|pin|code)|verification code|او ٹی پی"
+_PIN = r"(?:atm |debit card |credit card |card |login )?(?:m|t)?pin|passcode|پن(?: کوڈ)?"
+
+
+def _value_first_rule(keyword: str, value: str, label: str):
+    """Mask ``value`` when it comes before ``keyword``: "1234 is my pin", "1234 mera pin hai"."""
+    return (
+        re.compile(rf"(?<!\d){value}(?=\s+(?:is\s+my\s+(?:{keyword})\b|(?:mera|meri)\s+(?:{keyword})\s+hai\b))", _I),
+        f"[{label}]",
+    )
+
+
 def _keyword_rule(keyword: str, value: str, label: str):
     """Mask ``value`` when it follows ``keyword``; the keyword itself is kept."""
     return (
@@ -92,18 +106,23 @@ def _keyword_rule(keyword: str, value: str, label: str):
 
 
 _KEYWORD_RULES = [
+    # A CVV has only three digits, too few for the spoken-digits step above.
+    _keyword_rule(_CVV, rf"{_SPOKEN_TOKEN}(?:[\s,\-]+{_SPOKEN_TOKEN}){{2}}(?!\w)", "CVV"),
+    _value_first_rule(_CVV, _GROUPED_DIGITS.format(lo=2, hi=3), "CVV"),
+    _value_first_rule(_OTP, _GROUPED_DIGITS.format(lo=3, hi=7), "OTP"),
+    _value_first_rule(_PIN, _GROUPED_DIGITS.format(lo=3, hi=7), "PIN"),
     _keyword_rule(
-        r"cvv2?|cvc2?|cvn|card verification (?:value|code)|security code",
+        _CVV,
         _GROUPED_DIGITS.format(lo=2, hi=3),
         "CVV",
     ),
     _keyword_rule(
-        r"otp|one[ \-]time (?:password|pin|code)|verification code|او ٹی پی",
+        rf"(?:{_OTP})(?:\s+(?:aya|aaya|mila))?",
         _GROUPED_DIGITS.format(lo=3, hi=7),
         "OTP",
     ),
     _keyword_rule(
-        r"(?:atm |debit card |credit card |card |login )?(?:m|t)?pin|passcode|پن(?: کوڈ)?",
+        _PIN,
         _GROUPED_DIGITS.format(lo=3, hi=7),
         "PIN",
     ),
@@ -124,7 +143,7 @@ _KEYWORD_RULES = [
     ),
     _keyword_rule(
         r"passport|پاسپورٹ",
-        r"[a-z]{0,2}\d(?:[ \-]?\d){5,9}\b",
+        r"(?:[a-z]{1,2}[ \-]?)?\d(?:[ \-]?\d){5,9}\b",
         "PASSPORT_NUMBER",
     ),
     _keyword_rule(
@@ -138,7 +157,7 @@ _KEYWORD_RULES = [
         "CARD_NUMBER",
     ),
     _keyword_rule(
-        r"date of birth|d\.?o\.?b\.?|birth ?date|birthday|born(?: on)?|tareekh[ \-]e[ \-]pedaish|تاریخ پیدائش",
+        r"date of birth|d\.?o\.?b\.?|birth ?date|birthday|born(?: on)?|tareekh[ \-]e[ \-]p(?:e|ai)daish|تاریخ پیدائش",
         _DATE,
         "DATE_OF_BIRTH",
     ),

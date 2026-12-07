@@ -92,3 +92,4 @@ Links to GitHub issues, parent features, related PRs.
 | Bug | Title | Status | Priority |
 |-----|-------|--------|----------|
 | [B001](B001-qdrant-server-older-than-client.md) | The Qdrant server version is too old for the client | ready | P1 |
+| [B002](B002-some-private-data-not-hidden.md) | Some ways of writing a PIN, OTP or CVV are not hidden from the AI | done | P0 |

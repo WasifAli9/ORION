@@ -1,6 +1,6 @@
 # Current state of ORION
 
-_Last updated: 2026-12-05. Branch `develop`. Chat demo due 2026-12-10; voice comes after it
+_Last updated: 2026-12-07. Branch `develop`. Chat demo due 2026-12-10; voice comes after it
 (ADR-0004)._
 
 ## In plain words
@@ -31,7 +31,8 @@ flowchart LR
 | Search by meaning and by words | Built; tested on a sample; full data paused | `backend/src/orion/retrieval.py` |
 | Storing documents (ingestion) | Built, tested on a sample; full run paused (F002) | `backend/src/orion/ingest.py` |
 | Chapter list from the query-engine file | Built, tested | `backend/src/orion/topics.py` |
-| Docker image, local database, Redis, Qdrant | Built | `backend/Dockerfile`, `backend/docker-compose.yml` |
+| Docker image, local database, Redis, Qdrant | Built; image not rebuilt since the root guard was added | `backend/Dockerfile`, `backend/docker-compose.yml` |
+| Check scripts (chunks, topics, search, AI keys, terminal chat) | Built; the AI ones tested with a fake AI only | `backend/scripts/`, listed in `backend/README.md` |
 
 ## What is not built yet
 
@@ -41,7 +42,8 @@ plan in the team's chat plan document.
 
 ## Tests
 
-`cd backend && uv run pytest`: 45 pass. 4 fail only on the uncommitted prompt work (F001).
+`cd backend && uv run pytest`: all 120 pass on the committed code. 4 fail only
+with the uncommitted prompt work (F001).
 
 ## Open issues
 
