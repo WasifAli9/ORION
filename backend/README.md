@@ -2,6 +2,8 @@
 
 FastAPI + PostgreSQL + Redis + Qdrant. API contract: `../docs/api-contract.md`.
 
+Team: Muhammad Hassam Raza and Wasif Ali. Supervisor: Mr. Muzaffar Iqbal.
+
 ## Run
 
 ```bash
@@ -16,6 +18,11 @@ uv run pytest
 Where each module came from: `../history.md`.
 
 Never commit `.env`. It is git-ignored; `.env.example` lists every variable.
+
+There is one Python environment, `backend/.venv`, made by `uv sync`. Choose
+`backend/.venv/bin/python` as the interpreter in your editor, and do not create another at the
+repo root. Without uv, `pip install .` in `backend/` works too (through `setup.py`). Dependencies
+are listed only in `pyproject.toml`.
 
 ## Scripts
 
