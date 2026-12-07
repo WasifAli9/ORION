@@ -42,7 +42,6 @@ class Settings(BaseSettings):
     # Knowledge base
     KB_DIR: str = "data/bahl_kb"
     QUERY_ENGINE_FILE: str = "data/bahl_query_engine.json"
-    BUSINESS_PROFILE_FILE: str = "data/bahl_profile.json"
 
     # Chunking
     CHUNK_SIZE: int = 512

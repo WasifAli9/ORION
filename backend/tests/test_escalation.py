@@ -19,6 +19,12 @@ def test_yes_after_offer_escalates():
     assert escalation_trigger("yes please", last_agent_message="Anything else?") is None
 
 
+def test_yes_after_an_unanswered_question_escalates_in_any_wording():
+    offer = "معذرت، کیا میں آپ کو رابطہ مرکز (021) 111 014 014 سے ملا دوں؟"
+    assert escalation_trigger("جی", last_agent_message=offer, unresolved_count=1) == "explicit_request"
+    assert escalation_trigger("جی", last_agent_message=offer) is None
+
+
 def test_sensitive_topics_escalate():
     assert escalation_trigger("someone made an unauthorized payment from my account") == "sensitive_topic"
     assert escalation_trigger("mere sath fraud hua hai") == "sensitive_topic"

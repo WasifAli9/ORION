@@ -10,9 +10,10 @@ _Last updated: 2026-12-07._
 - **No AI calls can run yet.** The Foundry API keys copied from the prototypes are encrypted,
   so `FOUNDRY_PRIMARY_API_KEY` is empty in `backend/.env`. Everything is tested with a fake AI
   only. Fix: add working keys to `backend/.env` (never commit them).
-- **F001: the prompts are being switched to the Bank AL Habib originals.** A
-  rewritten version of those prompts is committed; the ticket asks for the original file, word
-  for word, which is not done. The three decisions are answered; the name the assistant uses (DigiMate or ORION) is still open. See
+- **F001: the Bank AL Habib prompts are in use, word for word, but not tried with a real AI.**
+  The bank's text says "do not cite", so the AI may leave out the sources line. Measure it with
+  `scripts/smoke_test_foundry.py` once keys exist. The assistant calls itself DigiMate, while the
+  website widget says ORION. See
   [`implementation/features/F001-use-bahl-prompts-unchanged.md`](implementation/features/F001-use-bahl-prompts-unchanged.md).
 - **B001: the Qdrant server is too old for its client.** The client
   prints a warning. It did not cause the empty searches: those topics have nothing stored yet
@@ -25,6 +26,8 @@ _Last updated: 2026-12-07._
 
 ## Recently fixed
 
+- **The second chapter of a question was dropped.** The first chapter filled all 8 passage places.
+  Both chapters now share them (F001).
 - **B002: some ways of writing a PIN, OTP or CVV were not hidden from the AI**, such as "1234 is
   my pin". Fixed in `pii.py`. See
   [`implementation/bugs/B002-some-private-data-not-hidden.md`](implementation/bugs/B002-some-private-data-not-hidden.md).

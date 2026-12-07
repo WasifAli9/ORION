@@ -1,6 +1,6 @@
 ---
 feature: Use the Bank AL Habib prompts unchanged
-status: draft
+status: in-progress
 release: "0.1"
 priority: P0
 component: backend
@@ -49,28 +49,27 @@ expects (settings, chapter summaries) and adds ORION's sources rule after the fi
 | Where do the chapter summaries come from? | The same way as the prototypes: Redis, key `query_engine:bahl`. ORION has no bot builder, so it must write `backend/data/bahl_query_engine.json` to that key itself. |
 | The BAHL file says "do not cite". May ORION add its sources rule after it? | Yes, sources are part of the product. Measure how often the `SOURCES:` line goes missing once AI keys exist. |
 | May the file be committed to the public repository? | Yes. ORION is for Bank AL Habib, so its name and products may appear. This does not cover the bank's documents. |
-
-## Still open
-
-- **The assistant's name.** The BAHL file calls the assistant DigiMate. Used unchanged, ORION
-  introduces itself as DigiMate.
-- **The no-answer reply.** The BAHL file gives the helpline when it has no answer. ORION's
-  hand-over rules look for ORION's own "can't confirm" wording, so the pipeline must recognise
-  the BAHL reply too.
+| What does the assistant call itself? | DigiMate, because the file is used unchanged (owner, 2026-12-07: "we are going to use bank's prompt"). The website widget still says ORION. |
 
 ## Acceptance Criteria
 
-- [ ] The BAHL prompt file in ORION is byte-for-byte identical to the Orion-3 original.
-- [ ] Classification returns two chapters from the 15 in `bahl_query_engine.json`.
-- [ ] Answers end with a `SOURCES:` line that `citations.py` can read.
-- [ ] `uv run pytest` and `uvx ruff check .` pass.
+- [x] The BAHL prompt file in ORION is byte-for-byte identical to the Orion-3 original.
+- [x] The classification prompt lists the 15 chapters, read from Redis. Missing chapters stop the
+      turn with an error instead of being hidden.
+- [x] The bank's "I do not have that" reply counts as `cannot_confirm`, and "yes" after it hands
+      the chat to a person.
+- [x] Passages from both chosen chapters reach the answer.
+- [x] `uv run pytest` and `uvx ruff check .` pass.
+- [ ] With real AI keys: classification returns two of the 15 chapters, and answers end with a
+      `SOURCES:` line.
 
 ## Technical Approach
 
-Restore the uncommitted prompt rewrite (`prompts.py`, `pipeline.py`, `config.py`,
-`.env.example`) to the last commit, add the original file, provide what its imports need,
-then rewire the pipeline. The exports used: `BASE_SYSTEM_PROMPT`, `CONTEXT_INSTRUCTIONS`,
-`build_classification_prompt()`, `HARDCODED_RESPONSES`, `CONTENT_FILTER_RESPONSE`.
+`backend/src/orion/bahl_prompts.py` is the original file. `prompts.py` supplies the two modules
+it imports and adds ORION's rules after its text. The AI ends each reply with a hidden line:
+`SOURCES: 1, 3`, `SOURCES: none` (greeting) or `SOURCES: unavailable` (no answer), so ORION
+recognises the bank's no-answer reply in any language. The helpline number in the bank's prompt
+is allowed by the number check.
 
 ## Dependencies
 
