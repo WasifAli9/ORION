@@ -6,7 +6,7 @@ component: backend
 story: ""
 owner: "@Hassamra800"
 created: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-07
 depends_on: []
 ---
 
@@ -15,15 +15,18 @@ depends_on: []
 ## In plain terms
 
 ORION's search database (Qdrant) runs as a server in Docker, and ORION talks to it through a
-client library. The two are too far apart in version, so searches may not work: the first
-test searches came back empty.
+client library. The two are too far apart in version, and the client prints a warning. Searches
+still work today, but mixed versions are not supported and could break later.
 
 ## Summary
 
 - **Steps to reproduce:** start `docker compose up -d qdrant`, run any `Retriever.search()`.
 - **Expected:** passages come back.
 - **Actual:** the client warns "Qdrant client version 1.20.0 is incompatible with server
-  version 1.12.4" and searches with a topic filter return an empty list.
+  version 1.12.4". Passages do come back.
+- **Correction (2026-12-07):** this ticket first blamed the versions for empty topic searches.
+  Only `about_us` is stored (71 chunks), and a search limited to `about_us` works. The empty
+  searches were in topics with nothing stored.
 
 ## Fix
 

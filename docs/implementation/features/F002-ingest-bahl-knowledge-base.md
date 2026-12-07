@@ -7,7 +7,7 @@ component: backend
 story: ""
 owner: "@Hassamra800"
 created: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-07
 depends_on: [B001-qdrant-server-older-than-client]
 ---
 
@@ -33,7 +33,9 @@ If this goes wrong, searches find nothing or the wrong chapter, and every answer
 
 `ingest_directory()` in `backend/src/orion/ingest.py` is built and tested. A first run stored
 71 chunks (`about_us` only), then ran out of memory on a 549 KB branch-list file; embedding
-now runs in batches of 32. Searches returned nothing, most likely because of B001.
+now runs in batches of 32. Searches in the other 14 chapters return
+nothing because nothing is stored for them; B001 is not the cause. Check progress with
+`uv run python scripts/check_topics.py --stored`.
 
 ## Acceptance Criteria
 
