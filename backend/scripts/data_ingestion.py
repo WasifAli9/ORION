@@ -1,11 +1,13 @@
 """Store the knowledge-base documents in Qdrant, one collection per topic (from the BAHL prototype).
 
+With no arguments it loads every topic.
+
 Sends the document text to Azure to be embedded, which costs money. Safe to run again after a
 stop: unchanged files are skipped, and changed or deleted files lose their old chunks. Check the
 result with check_topics.py --stored.
 
+    uv run python scripts/data_ingestion.py
     uv run python scripts/data_ingestion.py --topic schedule_of_charges
-    uv run python scripts/data_ingestion.py --all
 """
 
 import argparse
@@ -25,13 +27,11 @@ logger = logging.getLogger("orion.data_ingestion")
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    choice = parser.add_mutually_exclusive_group(required=True)
-    choice.add_argument("--topic", action="append", help="topic folder to load; can be repeated")
-    choice.add_argument("--all", action="store_true", help="load every topic")
+    parser.add_argument("--topic", action="append", help="load only this topic folder; can be repeated")
     args = parser.parse_args()
     s = get_settings()
     folders = {topic for _, topic in kb_files(s.KB_DIR)}
-    topics = sorted(folders if args.all else set(args.topic))
+    topics = sorted(set(args.topic) if args.topic else folders)
     if not topics:
         raise SystemExit(f"No documents found in {s.KB_DIR}")
     if unknown := set(topics) - folders:

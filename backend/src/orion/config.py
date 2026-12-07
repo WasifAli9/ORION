@@ -1,12 +1,17 @@
 """ORION settings, read from backend/.env (see .env.example for every name)."""
 
 from functools import lru_cache
+from pathlib import Path
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Found from this file, so ORION works from any working directory.
+BACKEND_DIR = Path(__file__).resolve().parents[2]
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=BACKEND_DIR / ".env", extra="ignore")
 
     # Application
     APP_NAME: str = "ORION"
@@ -37,7 +42,7 @@ class Settings(BaseSettings):
 
     # Logs
     LOG_LEVEL: str = "INFO"
-    LOG_DIR: str = "logs"
+    LOG_DIR: str = str(BACKEND_DIR / "logs")
 
     # Embeddings: by meaning on Azure, by words locally (fastembed)
     AZURE_OPENAI_EMBEDDINGS_MODEL: str = "text-embedding-3-large"
@@ -45,8 +50,8 @@ class Settings(BaseSettings):
     EMBEDDING_SPARSE_MODEL: str = "Qdrant/bm25"
 
     # Knowledge base
-    KB_DIR: str = "data/bahl_kb"
-    QUERY_ENGINE_FILE: str = "data/bahl_query_engine.json"
+    KB_DIR: str = str(BACKEND_DIR / "data/bahl_kb")
+    QUERY_ENGINE_FILE: str = str(BACKEND_DIR / "data/bahl_query_engine.json")
 
     # Chunking
     CHUNK_TOKENS: int = 512
@@ -69,6 +74,11 @@ class Settings(BaseSettings):
     QDRANT_HOST: str = "localhost"
     QDRANT_PORT: int = 6340
     QDRANT_API_KEY: str = ""
+
+    @field_validator("KB_DIR", "QUERY_ENGINE_FILE", "LOG_DIR", mode="after")
+    @classmethod
+    def _from_backend(cls, value: str) -> str:
+        return str(BACKEND_DIR / value)
 
     @property
     def database_url(self) -> str:
