@@ -1,5 +1,7 @@
 """Hybrid dense + BM25 search over the knowledge base."""
 
+import asyncio
+import logging
 import math
 import re
 from collections import Counter
@@ -9,10 +11,14 @@ from functools import lru_cache
 from qdrant_client import AsyncQdrantClient, models
 
 from orion.config import Settings, get_settings
+from orion.embeddings import AzureEmbedder
+
+logger = logging.getLogger(__name__)
 
 DENSE = "dense"
 SPARSE = "bm25"
 CANDIDATE_POOL = 20
+COLLECTION_PREFIX = "bahl__"
 
 _WORD = re.compile(r"\w{3,}|\d+", re.UNICODE)
 _STOP = {
@@ -52,16 +58,9 @@ class Passage:
     document_id: str | None = None
     title: str | None = None
     heading: str | None = None
-    page_number: int | None = None
     topic: str | None = None
+    url: str | None = None
     payload: dict = field(default_factory=dict)
-
-
-@lru_cache
-def dense_model(name: str):
-    from fastembed import TextEmbedding
-
-    return TextEmbedding(name)
 
 
 @lru_cache
@@ -71,10 +70,15 @@ def sparse_model(name: str):
     return SparseTextEmbedding(name)
 
 
-def embed_query(text: str, s: Settings) -> tuple[list[float], models.SparseVector]:
-    dense = next(iter(dense_model(s.EMBEDDING_DENSE_MODEL).query_embed(text))).tolist()
-    sp = next(iter(sparse_model(s.EMBEDDING_SPARSE_MODEL).query_embed(text)))
-    return dense, models.SparseVector(indices=sp.indices.tolist(), values=sp.values.tolist())
+def collection_name(topic: str) -> str:
+    """One Qdrant collection per topic, named as in the BAHL prototype."""
+    return COLLECTION_PREFIX + re.sub(r"[ _]", "-", topic)
+
+
+def qdrant_client(s: Settings) -> AsyncQdrantClient:
+    return AsyncQdrantClient(
+        host=s.QDRANT_HOST, port=s.QDRANT_PORT, api_key=s.QDRANT_API_KEY or None, https=False, timeout=30
+    )
 
 
 def _words(value: str) -> set[str]:
@@ -116,32 +120,40 @@ def rerank_by_query_terms(passages: list[Passage], query: str, limit: int) -> li
 
 
 class Retriever:
-    def __init__(self, client: AsyncQdrantClient | None = None, settings: Settings | None = None):
+    def __init__(self, client: AsyncQdrantClient | None = None, settings: Settings | None = None, embedder=None):
+        """embedder.embed(texts) -> awaitable list of vectors."""
         self.s = settings or get_settings()
-        self.client = client or AsyncQdrantClient(
-            host=self.s.QDRANT_HOST,
-            port=self.s.QDRANT_PORT,
-            api_key=self.s.QDRANT_API_KEY or None,
-            https=False,
-        )
+        self.client = client or qdrant_client(self.s)
+        self.embedder = embedder or AzureEmbedder(self.s)
+
+    async def embed_query(self, text: str) -> tuple[list[float], models.SparseVector]:
+        dense = (await self.embedder.embed([text]))[0]
+        sparse = next(iter(sparse_model(self.s.EMBEDDING_SPARSE_MODEL).query_embed(text)))
+        return dense, models.SparseVector(indices=sparse.indices.tolist(), values=sparse.values.tolist())
 
     async def search(self, query: str, topic: str | None = None, limit: int | None = None) -> list[Passage]:
-        limit = limit or self.s.TOP_K
-        dense, sparse = embed_query(query, self.s)
-        flt = (
-            models.Filter(must=[models.FieldCondition(key="topic", match=models.MatchValue(value=topic))])
-            if topic
-            else None
-        )
-        result = await self.client.query_points(
-            collection_name=self.s.QDRANT_COLLECTION,
-            prefetch=[
-                models.Prefetch(query=dense, using=DENSE, limit=CANDIDATE_POOL, filter=flt),
-                models.Prefetch(query=sparse, using=SPARSE, limit=CANDIDATE_POOL, filter=flt),
-            ],
-            query=models.FusionQuery(fusion=models.Fusion.RRF),
-            limit=CANDIDATE_POOL,
-            with_payload=True,
+        """Search one topic, or every stored topic when none is given."""
+        stored = {c.name for c in (await self.client.get_collections()).collections}
+        names = [collection_name(topic)] if topic else sorted(n for n in stored if n.startswith(COLLECTION_PREFIX))
+        names = [n for n in names if n in stored]
+        if not names:
+            logger.warning(f"Nothing is stored for topic {topic or 'all'}")
+            return []
+        dense, sparse = await self.embed_query(query)
+        results = await asyncio.gather(
+            *[
+                self.client.query_points(
+                    name,
+                    prefetch=[
+                        models.Prefetch(query=dense, using=DENSE, limit=CANDIDATE_POOL),
+                        models.Prefetch(query=sparse, using=SPARSE, limit=CANDIDATE_POOL),
+                    ],
+                    query=models.FusionQuery(fusion=models.Fusion.RRF),
+                    limit=CANDIDATE_POOL,
+                    with_payload=True,
+                )
+                for name in names
+            ]
         )
         passages = [
             Passage(
@@ -150,10 +162,11 @@ class Retriever:
                 document_id=p.payload.get("document_id"),
                 title=p.payload.get("title"),
                 heading=p.payload.get("heading"),
-                page_number=p.payload.get("page_number"),
                 topic=p.payload.get("topic"),
+                url=p.payload.get("url"),
                 payload=p.payload,
             )
+            for result in results
             for p in result.points
         ]
-        return rerank_by_query_terms(passages, query, limit)
+        return rerank_by_query_terms(passages, query, limit or self.s.PASSAGES_PER_TOPIC)

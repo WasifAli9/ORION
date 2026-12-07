@@ -7,7 +7,10 @@ import re
 import time
 from dataclasses import dataclass, field
 from datetime import datetime
+from itertools import zip_longest
 from zoneinfo import ZoneInfo
+
+from openai import BadRequestError
 
 from orion.citations import extract_source_ids, pick_sources, to_widget_sources
 from orion.config import Settings, get_settings
@@ -16,15 +19,15 @@ from orion.llm import classification_deployment, generation_deployment
 from orion.pii import mask_pii
 from orion.prompts import (
     CANNOT_CONFIRM,
-    CONTEXT_INSTRUCTIONS,
+    CONTENT_FILTER_RESPONSE,
     FIXED_REPLIES,
-    META_TOPICS,
     RETRY_INSTRUCTIONS,
-    build_classification_prompt,
+    ROUTING_CHAPTERS,
     build_system_prompt,
 )
 from orion.retrieval import Passage
 from orion.timing import log_latency_summary, record_step, start_latency_tracking
+from orion.topics import TopicsUnavailableError
 from orion.verify import verify_answer
 
 logger = logging.getLogger(__name__)
@@ -33,6 +36,7 @@ MAX_TOPICS = 2
 CLASSIFICATION_HISTORY_TURNS = 2
 CLASSIFICATION_HISTORY_ASSISTANT_CHARS = 200
 CLASSIFICATION_TTL = 900
+_NO_ANSWER = re.compile(r"\bSOURCES[\s*_]*:[\s*_]*unavailable\b", re.I)
 _URDU_SCRIPT = re.compile(r"[؀-ۿ]")
 _ROMAN_URDU = re.compile(
     r"\b(?:kya|kaise|kitna|kitni|mujhe|mera|meri|aap|hai|hain|nahi|chahiye|karna|batao|batain|ka|ki|ke)\b",
@@ -53,8 +57,8 @@ def parse_classification(response: str, max_topics: int = MAX_TOPICS) -> dict[st
         text = fence.group(1).strip()
     try:
         data = json.loads(text)
-    except Exception:
-        logger.warning(f"Classification is not JSON: {response!r}")
+    except json.JSONDecodeError as e:
+        logger.warning(f"Classification is not JSON ({len(text)} characters, error at {e.pos})")
         return {}
     items: list = []
     if isinstance(data, dict):
@@ -81,13 +85,13 @@ class TurnResult:
 
 
 class RAGPipeline:
-    def __init__(self, llm, retriever, topics_provider, redis=None, settings: Settings | None = None):
-        """llm.chat(messages, deployment, json_mode=, temperature=, step=) -> str;
+    def __init__(self, llm, retriever, classification_prompt, redis=None, settings: Settings | None = None):
+        """llm.chat(messages, deployment, json_mode=, temperature=) -> str;
         retriever.search(query, topic, limit) -> list[Passage];
-        topics_provider() -> awaitable {topic: description}; redis: optional redis.asyncio client."""
+        classification_prompt(previous_chapters) -> awaitable str; redis: optional redis.asyncio client."""
         self.llm = llm
         self.retriever = retriever
-        self.topics_provider = topics_provider
+        self.classification_prompt = classification_prompt
         self.redis = redis
         self.s = settings or get_settings()
 
@@ -106,7 +110,7 @@ class RAGPipeline:
         return json.loads(raw) if raw else None
 
     async def _remember_chapters(self, conversation_id: str | None, chapters: dict) -> None:
-        if self.redis and conversation_id and chapters and not any(c in META_TOPICS for c in chapters):
+        if self.redis and conversation_id and chapters and not any(c in ROUTING_CHAPTERS for c in chapters):
             await self.redis.set(f"orion:classification:{conversation_id}", json.dumps(chapters), ex=CLASSIFICATION_TTL)
 
     @staticmethod
@@ -123,10 +127,7 @@ class RAGPipeline:
         ]
 
     async def classify(self, query: str, history: list[dict], conversation_id: str | None) -> dict[str, str]:
-        topics = await self.topics_provider()
-        prompt = build_classification_prompt(
-            topics, self.s.BUSINESS_NAME, await self._previous_chapters(conversation_id)
-        )
+        prompt = await self.classification_prompt(await self._previous_chapters(conversation_id))
         messages = [
             {"role": "system", "content": prompt},
             *self._classification_history(history),
@@ -144,42 +145,38 @@ class RAGPipeline:
         start = time.time()
         searches = chapters or {"": query}
         results = await asyncio.gather(
-            *[self.retriever.search(q or query, topic or None, self.s.TOP_K) for topic, q in searches.items()]
+            *[
+                self.retriever.search(q or query, topic or None, self.s.PASSAGES_PER_TOPIC)
+                for topic, q in searches.items()
+            ]
         )
         seen, merged = set(), []
-        for passages in results:  # topic 1 first, then topic 2
-            for p in passages:
-                if p.text not in seen:
+        # Best passage of each topic first.
+        for rank in zip_longest(*results):
+            for p in rank:
+                if p and p.text not in seen:
                     seen.add(p.text)
                     merged.append(p)
         record_step("RetrievalTime", time.time() - start)
-        return merged[: self.s.TOP_K]
+        return merged
 
     # ---- generation (LLM call 2) ----------------------------------------------------
-    def _system_prompt(self) -> str:
+    @staticmethod
+    def _system_prompt(passages: list[Passage]) -> str:
         now = datetime.now(ZoneInfo("Asia/Karachi")).strftime("%A %d %B %Y, %I:%M %p")
-        return build_system_prompt(self.s.APP_NAME, self.s.BUSINESS_NAME, self.s.BUSINESS_PHONE, now)
+        return build_system_prompt("\n\n".join(f"[Source {i}]\n{p.text}" for i, p in enumerate(passages, 1)), now)
 
     async def generate(
         self, query: str, passages: list[Passage], history: list[dict], extra: str = "", step: str = "GenerationTime"
     ) -> str:
-        context = "\n\n".join(f"[Source {i}]\n{p.text}" for i, p in enumerate(passages, 1))
-        system = (
-            self._system_prompt()
-            + CONTEXT_INSTRUCTIONS.replace("{context}", context or "(no information found)")
-            + extra
-        )
         messages = [
-            {"role": "system", "content": system},
+            {"role": "system", "content": self._system_prompt(passages) + extra},
             *history[-self.s.CHAT_HISTORY_TURNS * 2 :],
             {"role": "user", "content": query},
         ]
         answer = await self._chat(messages, generation_deployment(self.s), step)
         if not answer.strip():
-            short = "\n\n".join(f"[Source {i}]\n{p.text}" for i, p in enumerate(passages[:3], 1))
-            messages[0]["content"] = self._system_prompt() + CONTEXT_INSTRUCTIONS.replace(
-                "{context}", short or "(no information found)"
-            )
+            messages[0]["content"] = self._system_prompt(passages[:3])
             answer = await self._chat(messages, generation_deployment(self.s), "EmptyRetryTime")
         return answer
 
@@ -201,7 +198,12 @@ class RAGPipeline:
         language = detect_language(masked)
 
         def done(**kw) -> TurnResult:
-            return TurnResult(language=language, masked_query=masked, timings=log_latency_summary(), **kw)
+            result = TurnResult(language=language, masked_query=masked, timings=log_latency_summary(), **kw)
+            logger.info(
+                f"Turn {conversation_id}: outcome={result.outcome} trigger={result.escalation_trigger} "
+                f"topics={list(result.chapters)} sources={len(result.sources)}"
+            )
+            return result
 
         trigger = escalation_trigger(masked, last_agent_message, unresolved_count)
         if trigger:
@@ -209,6 +211,8 @@ class RAGPipeline:
 
         try:
             chapters = await self.classify(masked, history, conversation_id)
+        except TopicsUnavailableError:
+            raise
         except Exception as e:
             logger.error(f"Classification failed: {type(e).__name__}: {e}")
             chapters = {}
@@ -217,15 +221,18 @@ class RAGPipeline:
             return done(answer="", outcome="escalate", escalation_trigger="explicit_request", chapters=chapters)
         for meta in ("user_goodbye", "out_of_scope"):
             if meta in chapters:
-                reply = FIXED_REPLIES[meta].format(business_name=self.s.BUSINESS_NAME)
-                return done(answer=reply, outcome="fixed", chapters=chapters)
+                return done(answer=FIXED_REPLIES[meta], outcome="fixed", chapters=chapters)
 
         passages = await self.retrieve(chapters, masked)
-        draft = await self.generate(masked, passages, history)
+        try:
+            draft = await self.generate(masked, passages, history)
+        except BadRequestError as e:
+            if e.code != "content_filter":
+                raise
+            return done(answer=CONTENT_FILTER_RESPONSE, outcome="fixed", chapters=chapters)
         answer, ids = extract_source_ids(draft)
         source_map = {
-            str(i): {"document_name": p.title, "heading": p.heading, "page_number": p.page_number}
-            for i, p in enumerate(passages, 1)
+            str(i): {"document_name": p.title, "heading": p.heading, "url": p.url} for i, p in enumerate(passages, 1)
         }
         cited = [passages[i - 1] for i in ids if 0 < i <= len(passages)]
 
@@ -240,9 +247,9 @@ class RAGPipeline:
             cited = [passages[i - 1] for i in ids if 0 < i <= len(passages)]
             check = verify_answer(answer, [p.text for p in (cited or passages)])
             outcome = "retried_verified"
-        if not check.passed or any(answer.strip() == s for s in CANNOT_CONFIRM.values()):
+        if not check.passed or _NO_ANSWER.search(draft):
             return done(
-                answer=CANNOT_CONFIRM[language],
+                answer=answer if check.passed and answer else CANNOT_CONFIRM[language],
                 outcome="cannot_confirm",
                 chapters=chapters,
                 verification=check.as_dict(),

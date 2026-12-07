@@ -1,6 +1,6 @@
 ---
 fix: The Qdrant server version is too old for the Qdrant client
-status: ready
+status: done
 priority: P1
 component: backend
 story: ""
@@ -33,6 +33,9 @@ still work today, but mixed versions are not supported and could break later.
 Change the image in `backend/docker-compose.yml` from `qdrant/qdrant:v1.12.4` to a server
 version within one minor version of the installed client (or pin `qdrant-client` to match
 the server), then rerun the search check.
+
+**Done 2026-12-07:** the image is `qdrant/qdrant:latest` (1.20.3 today), on a new empty volume. The
+version warning is gone. The old volume `backend_qdrant_data` (71 chunks) is kept as a backup.
 
 ## Test Cases
 

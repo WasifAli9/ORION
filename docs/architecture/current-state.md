@@ -1,49 +1,71 @@
 # Current state of ORION
 
-_Last updated: 2026-12-07. Branch `develop`. Chat demo due 2026-12-10; voice comes after it
-(ADR-0004)._
+_Last updated: 2026-12-07. Branch `feat/F003-session-memory`, not merged into `develop` yet. Chat
+demo due 2026-12-10; voice comes after it (ADR-0004)._
 
 ## In plain words
 
-ORION's answering engine is built and tested, but it has not answered a real customer question
-yet: it needs working AI keys (blocked) and the bank documents stored in the search database
-(paused). The chat widget the customer sees exists, but still shows sample answers.
+ORION answers real questions from the bank's documents, in English, Urdu and Roman Urdu, but only
+in a terminal. The chat widget on the website still shows sample answers, because it is not
+connected to the server. Answers are too slow for a demo, and some show no source.
 
 ```mermaid
 flowchart LR
-    W[Chat widget<br/>built, sample answers] -.not connected yet.-> API[Server API<br/>health check only]
-    API -.-> P[Answer engine<br/>built and tested]
-    P --> S[Search<br/>built, data paused]
-    P --> AI[AI calls<br/>keys missing]
-    P --> V[Answer check<br/>built and tested]
+    W[Chat widget<br/>sample answers] -.NEXT: connect.-> API[Server<br/>health check only]
+    API -.-> P[Answer engine<br/>works]
+    API -.-> M[Sessions and saved chats<br/>built, not used yet]
+    P --> S[(Qdrant<br/>15 chapters stored)]
+    P --> AI[Azure AI<br/>works, slow]
+    P --> V[Number check<br/>works]
 ```
+
+## What to work on next
+
+| Order | Work | Why |
+|---|---|---|
+| 1 | **Connect the widget to the server** (WebSocket), with sessions and saved chats | Without it there is no demo |
+| 2 | **Make answers faster** | Half the questions took about 20 seconds or more |
+| 3 | **Show a source under every answer** | 2 of 9 answers had none |
+| 4 | **Simple handover**: a case in a list when a customer asks for a person | Part of the demo |
+| 5 | Fix the wrong-product answer and confusing document titles | Quality |
+| 6 | Rehearse the demo, and lock Qdrant before using a shared network | Safety |
+
+After the demo: operator takeover, admin page, benchmark, sentiment, then voice.
+
+## SRS modules
+
+| Module | State |
+|---|---|
+| 1. Web chat widget | Screens built, with sample answers |
+| 6. Semantic analysis | Started: chapter choice and question rewriting |
+| 7. AI orchestrator | Core flow works with the real AI |
+| 8. RAG and knowledge base | Works: loading, search, sources, number check. No document versions |
+| 9. Session and memory | About half: built and tested, not connected |
+| 10. Escalation engine | Rules only: no cases, no operator |
+| 2, 3, 4, 5, 11. Phone, voice activation, speech, sentiment, dashboard | Not started |
 
 ## What is built
 
 | Part | State | Where |
 |---|---|---|
-| Chat widget (React) | Built by the team; uses sample answers | `frontend/` |
-| One question from start to finish (two AI calls, search, sources, number check, retry) | Built, tested with a fake AI | `backend/src/orion/pipeline.py` |
+| Chat widget (React) | Sample answers; shows sources with section and link | `frontend/` |
+| One question from start to finish | Works with the real AI | `backend/src/orion/pipeline.py` |
+| Bank AL Habib prompts, word for word (F001) | In use | `backend/src/orion/bahl_prompts.py` |
 | Hiding private data (CNIC, card, OTP…) | Built, tested | `backend/src/orion/pii.py` |
 | Hand-over-to-human rules | Built, tested | `backend/src/orion/escalation.py` |
-| Source labels under answers | Built, tested | `backend/src/orion/citations.py` |
-| Number check before showing an answer | Built, tested | `backend/src/orion/verify.py` |
-| Search by meaning and by words | Built; tested on a sample; full data paused | `backend/src/orion/retrieval.py` |
-| Storing documents (ingestion) | Built, tested on a sample; full run paused (F002) | `backend/src/orion/ingest.py` |
-| Chapter list from the query-engine file | Built, tested | `backend/src/orion/topics.py` |
-| Docker image, local database, Redis, Qdrant | Built; image not rebuilt since the root guard was added | `backend/Dockerfile`, `backend/docker-compose.yml` |
-| Check scripts (chunks, topics, search, AI keys, terminal chat) | Built; the AI ones tested with a fake AI only | `backend/scripts/`, listed in `backend/README.md` |
-
-## What is not built yet
-
-The chat connection between widget and server (WebSocket), saving conversations to the
-database, the operator takeover, the admin page, and the speed and quality benchmark. See the
-plan in the team's chat plan document.
+| Sources under answers | Work, but missing on some answers | `backend/src/orion/citations.py` |
+| Number check before showing an answer | Works | `backend/src/orion/verify.py` |
+| Search by meaning (Azure) and by words | Works on the full data | `backend/src/orion/retrieval.py` |
+| Storing documents (F002) | Done: 157 documents, 4,268 chunks, 15 chapters | `backend/scripts/data_ingestion.py` |
+| Remembering active chats and saving conversations (F003) | Built; the live chat does not use it yet | `backend/src/orion/sessions.py`, `backend/src/orion/db.py` |
+| Daily logs, without customers' messages | Built | `backend/src/orion/logs.py` |
+| Docker image | Not rebuilt since 2026-12-05, so it is out of date | `backend/Dockerfile` |
+| Check scripts | Built | `backend/scripts/`, listed in `backend/README.md` |
 
 ## Tests
 
-`cd backend && uv run pytest`: all 123 pass on the committed code. 4 fail only
-with the uncommitted prompt work (F001).
+`cd backend && uv run pytest`: all 154 pass. First real questions:
+[`../testing/2026-12-07-first-real-questions.md`](../testing/2026-12-07-first-real-questions.md).
 
 ## Open issues
 

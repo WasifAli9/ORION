@@ -12,5 +12,6 @@ test-case standard.
 
 | Feature | Title | Status |
 |---------|-------|--------|
-| [F001](F001-use-bahl-prompts-unchanged.md) | Use the Bank AL Habib prompts unchanged | draft |
-| [F002](F002-ingest-bahl-knowledge-base.md) | Ingest the Bank AL Habib knowledge base | draft |
+| [F001](F001-use-bahl-prompts-unchanged.md) | Use the Bank AL Habib prompts unchanged | in-progress |
+| [F002](F002-ingest-bahl-knowledge-base.md) | Ingest the Bank AL Habib knowledge base | review |
+| [F003](F003-session-memory.md) | Remember active chats and save conversations | in-progress |

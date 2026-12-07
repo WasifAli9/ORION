@@ -53,31 +53,31 @@ def test_extract_source_ids():
 
 def test_pick_sources():
     source_map = {
-        "1": {"document_name": "Packages Guide", "heading": "Fees", "page_number": None},
-        "2": {"document_name": "Packages Guide", "heading": "Fees", "page_number": None},
-        "3": {"document_name": "Fee Schedule 2026", "heading": "3.2 Late payment", "page_number": 7},
+        "1": {"document_name": "Packages Guide", "heading": "Fees"},
+        "2": {"document_name": "Packages Guide", "heading": "Fees"},
+        "3": {"document_name": "Fee Schedule 2026", "heading": "3.2 Late payment"},
     }
     # Model order kept, made-up id 99 dropped, duplicate of 1 (id 2) dropped.
     assert pick_sources(source_map, [3, 99, 1, 2]) == [
-        {"id": 3, "document_name": "Fee Schedule 2026", "heading": "3.2 Late payment", "page_number": 7},
-        {"id": 1, "document_name": "Packages Guide", "heading": "Fees", "page_number": None},
+        {"id": 3, "document_name": "Fee Schedule 2026", "heading": "3.2 Late payment"},
+        {"id": 1, "document_name": "Packages Guide", "heading": "Fees"},
     ]
     assert pick_sources({}, [1]) == []
 
 
 def test_format_sources_section():
     sources = [
-        {"id": 3, "document_name": "Packages Guide", "heading": "Fees", "page_number": 4},
-        {"id": 1, "document_name": "Fee Schedule 2026", "heading": None, "page_number": None},
+        {"id": 3, "document_name": "Packages Guide", "heading": "Fees"},
+        {"id": 1, "document_name": "Fee Schedule 2026", "heading": None},
     ]
-    assert format_sources_section(sources) == ("\n\n**Sources**\n- Packages Guide – Fees – p. 4\n- Fee Schedule 2026")
+    assert format_sources_section(sources) == ("\n\n**Sources**\n- Packages Guide – Fees\n- Fee Schedule 2026")
     assert format_sources_section([]) == ""
     assert format_sources_section([{"id": 1}]) == ""
 
 
 def test_to_widget_sources():
     sources = [
-        {"id": 3, "document_name": "Fee Schedule 2026", "heading": "3.2 Late payment", "page_number": 4},
-        {"id": 1, "document_name": None, "heading": "x", "page_number": None},
+        {"id": 3, "document_name": "Fee Schedule 2026", "heading": "3.2 Late payment"},
+        {"id": 1, "document_name": None, "heading": "x"},
     ]
-    assert to_widget_sources(sources) == [{"title": "Fee Schedule 2026", "section": "3.2 Late payment", "page": 4}]
+    assert to_widget_sources(sources) == [{"title": "Fee Schedule 2026", "section": "3.2 Late payment", "url": None}]

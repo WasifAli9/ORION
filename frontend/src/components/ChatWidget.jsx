@@ -448,7 +448,12 @@ function Message({ message, t, presentation, actionsEnabled, onTalkHuman, onNoTh
             {message.sources.map((source) => (
               <li key={`${source.title}-${source.section}`} className="flex items-start gap-1 text-[11px] text-teal-deep">
                 <IconCheck className="mt-0.5 shrink-0" />
-                <span>{source.title} · {source.section}</span>
+                <span>
+                  {source.url ? (
+                    <a className="underline underline-offset-2" href={source.url} target="_blank" rel="noopener noreferrer">{source.title}</a>
+                  ) : source.title}
+                  {source.section ? ` · ${source.section}` : ''}
+                </span>
               </li>
             ))}
           </ul>

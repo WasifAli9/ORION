@@ -1,108 +1,178 @@
 """Knowledge-base ingestion: PDF/Markdown to chunks to Qdrant."""
 
+import hashlib
+import json
+import logging
+import re
 import uuid
+from collections.abc import Iterator
+from os.path import commonprefix
 from pathlib import Path
 
 import pymupdf
+import tiktoken
+from openai import BadRequestError, OpenAIError
 from qdrant_client import AsyncQdrantClient, models
+from qdrant_client.http.exceptions import ApiException
 
 from orion.chunker import ChunkingConfig, ChunkMetadata, CustomChunker
 from orion.config import Settings, get_settings
-from orion.retrieval import DENSE, SPARSE, dense_model, sparse_model
+from orion.retrieval import DENSE, SPARSE, collection_name, sparse_model
+
+logger = logging.getLogger(__name__)
 
 ALLOWED_TYPES = {".pdf", ".md"}
-EMBED_BATCH = 32
+MAX_BATCH_TOKENS = 20_000
+MAX_BATCH_CHUNKS = 100
+SPARSE_BATCH = 32
 _chunker = CustomChunker()
 
 
-def read_pages(path: Path) -> list[tuple[int | None, str]]:
-    """[(page_number, text)]. Markdown is one page with no number."""
+def read_text(path: Path) -> str:
     suffix = path.suffix.lower()
     if suffix not in ALLOWED_TYPES:
         raise ValueError(f"Only PDF and Markdown files are accepted, got {suffix or 'no extension'}")
     if suffix == ".md":
-        return [(None, path.read_text(encoding="utf-8"))]
+        return path.read_text(encoding="utf-8")
     with pymupdf.open(path) as doc:
-        return [(i + 1, page.get_text()) for i, page in enumerate(doc)]
+        return "\n".join(page.get_text() for page in doc)
 
 
-def last_heading(text: str) -> str | None:
-    headings = [line.lstrip("#").strip() for line in text.splitlines() if line.startswith("#")]
-    return headings[-1] if headings else None
+def _heading(line: str) -> tuple[int, str] | None:
+    match = re.match(r"(#{1,6})\s+(.+)", line)
+    return (len(match[1]), match[2].strip(" *_#")) if match else None
+
+
+def document_source(path: Path, business_name: str) -> tuple[str, str | None]:
+    """(title, web address) of a document: its first heading and its "Source: https://..." line.
+
+    The file name is the title when that heading is only the business name."""
+    text = path.read_text(encoding="utf-8") if path.suffix.lower() == ".md" else ""
+    headings = (h for line in text.splitlines() if (h := _heading(line)) and h[1])
+    _, title = next(headings, (1, ""))
+    if title.lower() in ("", business_name.lower()):
+        title = re.sub(r"[-_]+", " ", path.stem)
+        title = title[:1].upper() + title[1:]
+    url = re.search(r"^\W*source\s*:\s*(https?://[^\s)>\]]+)", text, re.I | re.M)
+    return title, url[1] if url else None
+
+
+def section_of(text: str, title: str) -> str | None:
+    """The headings a chunk covers, such as "Cards > Fees, Limits"."""
+    open_headings: list[tuple[int, str]] = []
+    paths = []
+    for line in text.splitlines():
+        if heading := _heading(line):
+            open_headings = [h for h in open_headings if h[0] < heading[0]] + [heading]
+        elif re.search(r"\w", line):
+            paths.append([name for _, name in open_headings])
+    shared = commonprefix(paths)
+    branches = list(dict.fromkeys(path[len(shared)] for path in paths if len(path) > len(shared)))
+    covered = [name for name in shared if name != title]
+    if branches:
+        covered.append(", ".join(branches[:3]) + ("…" if len(branches) > 3 else ""))
+    return " > ".join(covered) or None
 
 
 def chunk_document(path: Path, document_id: str, title: str, s: Settings) -> list[dict]:
-    config = ChunkingConfig(chunk_size=s.CHUNK_SIZE, chunk_overlap=s.CHUNK_OVERLAP)
-    chunks = []
-    for page_number, text in read_pages(path):
-        meta = ChunkMetadata(document_id=document_id, title=title, page_number=page_number)
-        for chunk in _chunker.chunk(text, config, meta):
-            chunks.append({"text": chunk.text, "page_number": page_number, "heading": last_heading(chunk.text)})
-    return chunks
+    config = ChunkingConfig(chunk_size=s.CHUNK_TOKENS, chunk_overlap=s.CHUNK_OVERLAP_TOKENS)
+    meta = ChunkMetadata(document_id=document_id, title=title)
+    chunks = _chunker.chunk(read_text(path), config, meta)
+    return [{"text": chunk.text, "heading": section_of(chunk.text, title)} for chunk in chunks]
 
 
-async def ensure_collection(client: AsyncQdrantClient, s: Settings) -> None:
-    if await client.collection_exists(s.QDRANT_COLLECTION):
+async def ensure_collection(client: AsyncQdrantClient, name: str, vector_size: int) -> None:
+    if await client.collection_exists(name):
         return
-    size = dense_model(s.EMBEDDING_DENSE_MODEL).embedding_size
     await client.create_collection(
-        s.QDRANT_COLLECTION,
-        vectors_config={DENSE: models.VectorParams(size=size, distance=models.Distance.COSINE)},
+        name,
+        vectors_config={DENSE: models.VectorParams(size=vector_size, distance=models.Distance.COSINE)},
         sparse_vectors_config={SPARSE: models.SparseVectorParams(modifier=models.Modifier.IDF)},
     )
-    for key in ("topic", "title", "document_id", "business_id"):
-        await client.create_payload_index(s.QDRANT_COLLECTION, key, models.PayloadSchemaType.KEYWORD)
+    for key in ("document_id", "business_id", "version"):
+        await client.create_payload_index(name, key, models.PayloadSchemaType.KEYWORD)
+
+
+def batch_by_tokens(chunks: list[dict]) -> Iterator[list[dict]]:
+    """Groups small enough for one Azure request and one Qdrant write."""
+    encoder = tiktoken.get_encoding("cl100k_base")
+    batch, tokens = [], 0
+    for chunk in chunks:
+        size = len(encoder.encode(chunk["text"], disallowed_special=()))
+        if batch and (tokens + size > MAX_BATCH_TOKENS or len(batch) == MAX_BATCH_CHUNKS):
+            yield batch
+            batch, tokens = [], 0
+        batch.append(chunk)
+        tokens += size
+    if batch:
+        yield batch
+
+
+def _match(**values: str) -> list[models.FieldCondition]:
+    return [models.FieldCondition(key=k, match=models.MatchValue(value=v)) for k, v in values.items()]
 
 
 async def ingest_file(
     client: AsyncQdrantClient,
+    embedder,
     path: Path,
     topic: str,
     title: str | None = None,
     document_id: str | None = None,
     settings: Settings | None = None,
 ) -> dict:
-    """Index one file. Returns {document_id, chunk_count}. Raises ValueError on a bad file."""
+    """Index one file. Returns {document_id, chunk_count, skipped}. Raises ValueError on a bad file.
+
+    With the same document_id, an unchanged file is skipped and a changed one replaces its old chunks."""
     s = settings or get_settings()
     document_id = document_id or str(uuid.uuid4())
-    title = title or path.stem
+    own_title, url = document_source(path, s.BUSINESS_NAME)
+    title = title or own_title
     chunks = chunk_document(path, document_id, title, s)
     if not chunks:
         raise ValueError("No text could be extracted from the file")
-    await ensure_collection(client, s)
-    dense_embedder = dense_model(s.EMBEDDING_DENSE_MODEL)
-    sparse_embedder = sparse_model(s.EMBEDDING_SPARSE_MODEL)
-    for start in range(0, len(chunks), EMBED_BATCH):
-        batch = chunks[start : start + EMBED_BATCH]
+    name = collection_name(topic)
+    models_used = [s.AZURE_OPENAI_EMBEDDINGS_MODEL, s.EMBEDDING_SPARSE_MODEL]
+    fingerprint = json.dumps([chunks, title, url, topic, s.BUSINESS_ID, models_used])
+    version = hashlib.sha256(fingerprint.encode()).hexdigest()
+    same_document, same_version = _match(document_id=document_id), _match(version=version)
+    if await client.collection_exists(name):
+        counts = [
+            (await client.count(name, count_filter=models.Filter(must=must))).count
+            for must in (same_document, same_document + same_version)
+        ]
+        if counts == [len(chunks), len(chunks)]:
+            return {"document_id": document_id, "chunk_count": len(chunks), "skipped": True}
+    index = 0
+    for batch in batch_by_tokens(chunks):
         texts = [c["text"] for c in batch]
-        dense = list(dense_embedder.embed(texts, batch_size=EMBED_BATCH))
-        sparse = list(sparse_embedder.embed(texts, batch_size=EMBED_BATCH))
+        dense = await embedder.embed(texts)
+        sparse = sparse_model(s.EMBEDDING_SPARSE_MODEL).embed(texts, batch_size=SPARSE_BATCH)
+        await ensure_collection(client, name, len(dense[0]))
         points = [
             models.PointStruct(
-                id=str(uuid.uuid4()),
+                id=str(uuid.uuid5(uuid.UUID(document_id), str(i))),
                 vector={
-                    DENSE: d.tolist(),
+                    DENSE: d,
                     SPARSE: models.SparseVector(indices=sp.indices.tolist(), values=sp.values.tolist()),
                 },
-                payload={**c, "document_id": document_id, "title": title, "topic": topic, "business_id": s.BUSINESS_ID},
+                payload={
+                    **c,
+                    "document_id": document_id,
+                    "title": title,
+                    "url": url,
+                    "topic": topic,
+                    "business_id": s.BUSINESS_ID,
+                    "version": version,
+                },
             )
-            for c, d, sp in zip(batch, dense, sparse, strict=True)
+            for i, (c, d, sp) in enumerate(zip(batch, dense, sparse, strict=True), index)
         ]
-        await client.upsert(s.QDRANT_COLLECTION, points=points, wait=True)
-    return {"document_id": document_id, "chunk_count": len(chunks)}
-
-
-async def delete_document(client: AsyncQdrantClient, document_id: str, settings: Settings | None = None) -> None:
-    s = settings or get_settings()
-    await client.delete(
-        s.QDRANT_COLLECTION,
-        points_selector=models.FilterSelector(
-            filter=models.Filter(
-                must=[models.FieldCondition(key="document_id", match=models.MatchValue(value=document_id))]
-            )
-        ),
-        wait=True,
-    )
+        await client.upsert(name, points=points, wait=True)
+        index += len(batch)
+    old_chunks = models.Filter(must=same_document, must_not=same_version)
+    await client.delete(name, points_selector=models.FilterSelector(filter=old_chunks), wait=True)
+    return {"document_id": document_id, "chunk_count": len(chunks), "skipped": False}
 
 
 def kb_files(kb_dir: str | Path) -> list[tuple[Path, str]]:
@@ -116,11 +186,40 @@ def kb_files(kb_dir: str | Path) -> list[tuple[Path, str]]:
 
 
 async def ingest_directory(
-    client: AsyncQdrantClient, kb_dir: str | Path, settings: Settings | None = None
-) -> dict[str, int]:
-    """Index a whole knowledge-base folder. Returns {topic: chunk_count}."""
-    counts: dict[str, int] = {}
+    client: AsyncQdrantClient,
+    embedder,
+    kb_dir: str | Path,
+    topics: list[str] | None = None,
+    settings: Settings | None = None,
+) -> list[str]:
+    """Make Qdrant match the knowledge-base folder, for all topics or the given ones.
+
+    Safe to run again: unchanged files are skipped. Other chunks stored under a loaded topic are
+    removed. Returns the files that could not be read."""
+    s = settings or get_settings()
+    by_topic: dict[str, list[Path]] = {}
     for path, topic in kb_files(kb_dir):
-        info = await ingest_file(client, path, topic=topic, settings=settings)
-        counts[topic] = counts.get(topic, 0) + info["chunk_count"]
-    return counts
+        if topics is None or topic in topics:
+            by_topic.setdefault(topic, []).append(path)
+    failed = []
+    for topic, paths in by_topic.items():
+        document_ids = []
+        for i, path in enumerate(paths, 1):
+            name = path.relative_to(kb_dir).as_posix()
+            document_ids.append(str(uuid.uuid5(uuid.NAMESPACE_URL, f"{s.BUSINESS_ID}/{name}")))
+            try:
+                info = await ingest_file(client, embedder, path, topic, document_id=document_ids[-1], settings=s)
+                result = f"{info['chunk_count']} chunks{' (unchanged)' if info['skipped'] else ''}"
+            except Exception as e:
+                # A lost database or AI service stops the run; a bad file does not.
+                if isinstance(e, (ApiException, OpenAIError)) and not isinstance(e, BadRequestError):
+                    raise
+                failed.append(name)
+                result = f"FAILED: {type(e).__name__}: {e}"
+            logger.info(f"{topic} {i}/{len(paths)} {path.name}: {result}")
+        if await client.collection_exists(collection_name(topic)):
+            others = models.FieldCondition(key="document_id", match=models.MatchExcept(**{"except": document_ids}))
+            leftover = models.Filter(must=[*_match(business_id=s.BUSINESS_ID), others])
+            selector = models.FilterSelector(filter=leftover)
+            await client.delete(collection_name(topic), points_selector=selector, wait=True)
+    return failed

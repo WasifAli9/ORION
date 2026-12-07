@@ -1,5 +1,6 @@
 # ORION local infrastructure. Run: docker compose up -d
-# Ports are bound to localhost only; Postgres, Redis and Qdrant all require a password/key from .env.
+# Postgres and Redis are bound to localhost and need a password.
+# Qdrant is open to the local network without a key (owner's decision, 2026-12-07). Do not run it like this on a public server.
 # The API runs on the host for now: uv run uvicorn orion.api:app --reload
 services:
   postgres:
@@ -17,12 +18,24 @@ services:
     ports: ["127.0.0.1:${REDIS_PORT}:6379"]
 
   qdrant:
-    image: qdrant/qdrant:v1.12.4
+    image: qdrant/qdrant:latest
+    container_name: orion_qdrant
+    restart: unless-stopped
+    ports:
+      - "${QDRANT_PORT}:6333"
+      - "${QDRANT_GRPC_PORT:-6341}:6334"
+    volumes: [qdrant_storage:/qdrant/storage]
     environment:
-      QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY:?set QDRANT_API_KEY in .env}
-    ports: ["127.0.0.1:${QDRANT_PORT}:6333"]
-    volumes: [qdrant_data:/qdrant/storage]
+      QDRANT__SERVICE__HTTP_PORT: 6333
+      QDRANT__SERVICE__GRPC_PORT: 6334
+    # The image has no curl, so the check only opens the port.
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/6333"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
 
 volumes:
   postgres_data:
-  qdrant_data:
+  qdrant_storage:

@@ -7,24 +7,33 @@ _Last updated: 2026-12-07._
 
 ## Open
 
-- **No AI calls can run yet.** The Foundry API keys copied from the prototypes are encrypted,
-  so `FOUNDRY_PRIMARY_API_KEY` is empty in `backend/.env`. Everything is tested with a fake AI
-  only. Fix: add working keys to `backend/.env` (never commit them).
-- **F001: the prompts are being switched to the Bank AL Habib originals.** The change is not
-  committed yet, and 4 tests fail on the uncommitted work. The three
-  decisions are answered; the name the assistant uses (DigiMate or ORION) is still open. See
+- **The website chat is not connected to the server.** Customers would see only sample answers.
+  Nothing implemented yet. This is the next piece of work.
+- **Answers are too slow.** 11 real questions took 7.6 to 97.6 seconds, and half took 19.8 or more.
+  The cause is not known: the internet connection or the Azure account. See the
+  [test report](testing/2026-12-07-first-real-questions.md).
+- **F001: some answers show no source.** 2 of 9 bank answers (one Roman Urdu, one Urdu) had none and
+  were treated as small talk. The likely cause is the bank's "do not cite" rule. See
   [`implementation/features/F001-use-bahl-prompts-unchanged.md`](implementation/features/F001-use-bahl-prompts-unchanged.md).
-- **B001: the Qdrant server is too old for its client.** The client
-  prints a warning. It did not cause the empty searches: those topics have nothing stored yet
-  (checked 2026-12-07 with `scripts/check_topics.py --stored`). Fix: move the
-  server image to a matching version. See
-  [`implementation/bugs/B001-qdrant-server-older-than-client.md`](implementation/bugs/B001-qdrant-server-older-than-client.md).
-- **F002: the knowledge base is only partly ingested (paused).** 71 chunks from one chapter are
-  stored; the other 14 topics are empty, so searches in them find nothing. See
-  [`implementation/features/F002-ingest-bahl-knowledge-base.md`](implementation/features/F002-ingest-bahl-knowledge-base.md).
+- **Wrong product.** Asked about a Roshan Digital Account, ORION answered for the Business account.
+- **A confusing source title.** The general debit card page is shown as "Freelancer fcy debit card",
+  because that is its file name.
+- **Two names.** The assistant calls itself DigiMate (the bank's prompt); the widget says ORION.
+- **Qdrant has no key and is open to the local network** (owner's decision, 2026-12-07). Anyone on
+  the same network can read, change or delete the stored documents. Add a key and bind the port to
+  this computer before ORION runs on a server or a shared network, including demo day.
 
 ## Recently fixed
 
+- **F002: the knowledge base was not stored.** All 15 chapters are stored (4,268 chunks, 0 failed
+  files).
+- **B001: the Qdrant server was too old for its client.** It now runs the latest version.
+- **No AI calls could run.** Working Azure keys are in place. The smoke test passed on 2026-12-07
+  with `gpt-4.1-mini` for both AI calls.
+- **The number check skipped prices such as "Rs.200" or "PKR200".** A wrong price written without
+  a space could reach the customer. Fixed in `verify.py`.
+- **The second chapter of a question was dropped.** The first chapter filled all 8 passage places.
+  Both chapters now share them (F001).
 - **B002: some ways of writing a PIN, OTP or CVV were not hidden from the AI**, such as "1234 is
   my pin". Fixed in `pii.py`. See
   [`implementation/bugs/B002-some-private-data-not-hidden.md`](implementation/bugs/B002-some-private-data-not-hidden.md).

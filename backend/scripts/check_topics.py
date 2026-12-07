@@ -10,20 +10,18 @@ search is limited to it. Makes no AI calls and changes nothing.
 import argparse
 import asyncio
 
-from qdrant_client import models
-
 from orion.config import get_settings
 from orion.ingest import kb_files
-from orion.retrieval import Retriever
+from orion.retrieval import collection_name, qdrant_client
 from orion.topics import load_topics
 
 
 async def stored_chunks(topics: list[str], s) -> dict[str, int]:
-    client = Retriever(settings=s).client
+    client = qdrant_client(s)
     counts = {}
     for topic in topics:
-        match = models.FieldCondition(key="topic", match=models.MatchValue(value=topic))
-        counts[topic] = (await client.count(s.QDRANT_COLLECTION, count_filter=models.Filter(must=[match]))).count
+        name = collection_name(topic)
+        counts[topic] = (await client.count(name)).count if await client.collection_exists(name) else 0
     return counts
 
 

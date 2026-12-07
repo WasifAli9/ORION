@@ -45,7 +45,11 @@ def escalation_trigger(
     unresolved_count: int = 0,
 ) -> str | None:
     """Return the trigger name if this customer turn must escalate, else None."""
-    if _EXPLICIT_PERSON_REQUEST.search(text or "") or accepted_agent_offer(text, last_agent_message):
+    # An unanswered question always ends with an offer of a person, in the AI's own words.
+    accepted = accepted_agent_offer(text, last_agent_message) or (
+        unresolved_count > 0 and _AFFIRMATIVE.fullmatch(text or "")
+    )
+    if _EXPLICIT_PERSON_REQUEST.search(text or "") or accepted:
         return "explicit_request"
     if _SENSITIVE_TOPIC.search(text or ""):
         return "sensitive_topic"

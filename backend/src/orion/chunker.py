@@ -14,7 +14,6 @@ class ChunkingConfig(BaseModel):
 class ChunkMetadata(BaseModel):
     document_id: str | None = None
     title: str | None = None
-    page_number: int | None = None
 
 
 class Chunk(BaseModel):

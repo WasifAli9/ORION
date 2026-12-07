@@ -4,8 +4,10 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from orion.config import get_settings
+from orion.logs import setup_logging
 
 settings = get_settings()
+setup_logging(settings=settings)
 app = FastAPI(title=settings.APP_NAME)
 app.add_middleware(
     CORSMiddleware,

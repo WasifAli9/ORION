@@ -12,12 +12,12 @@ SOURCES_TTL_S = 24 * 60 * 60
 # "SOURCES: ..." at the end of a line: on its own line, or glued to the last
 # sentence/cell ("...at ORION. SOURCES: none"). Mid-line only the
 # upper-case label the prompt asks for counts; any case at the line start. At
-# least one id (also as "[Source 2]") or "none" must follow, so answer text like
+# least one id (also as "[Source 2]"), "none" or "unavailable" must follow, so answer text like
 # "Sources: salary" or a "**Funding sources:**" heading is kept.
 _ID_CHAR = r"(?:[\s*_,.\[\]]|(?i:source))"
 _SOURCES_TAIL = re.compile(
     r"(?:^[\s*_]*(?i:sources)|\s*[*_]*\bSOURCES)[\s*_]*:"
-    rf"({_ID_CHAR}*\d(?:{_ID_CHAR}|\d)*|[\s*_]*(?i:none)[\s*_.]*)$"
+    rf"({_ID_CHAR}*\d(?:{_ID_CHAR}|\d)*|[\s*_]*(?i:none|unavailable)[\s*_.]*)$"
 )
 _SOURCE_LABEL = re.compile(r" ?\[Source \d+\]", re.IGNORECASE)
 
@@ -50,7 +50,7 @@ def extract_source_ids(response: str) -> tuple[str, list[int]]:
 
 def pick_sources(source_map: dict, ids: list[int]) -> list[dict]:
     """Keep ids that exist in the cached map (drops made-up ids), in the
-    model's order, without repeating the same document/heading/page."""
+    model's order, without repeating the same document/heading."""
     sources, seen = [], set()
     for source_id in ids:
         source = source_map.get(str(source_id))
@@ -58,16 +58,15 @@ def pick_sources(source_map: dict, ids: list[int]) -> list[dict]:
             continue
         document_name = source.get("document_name")
         heading = source.get("heading")
-        page_number = source.get("page_number")
-        if (document_name, heading, page_number) in seen:
+        if (document_name, heading) in seen:
             continue
-        seen.add((document_name, heading, page_number))
+        seen.add((document_name, heading))
         sources.append(
             {
                 "id": source_id,
                 "document_name": document_name,
                 "heading": heading,
-                "page_number": page_number,
+                **({"url": source["url"]} if source.get("url") else {}),
             }
         )
     return sources
@@ -89,8 +88,7 @@ def format_sources_section(sources: list[dict]) -> str:
     """'**Sources**' list appended to the shown answer; '' when there are none."""
     lines = []
     for source in sources:
-        page = f"p. {source['page_number']}" if source.get("page_number") else None
-        parts = [source.get("document_name"), source.get("heading"), page]
+        parts = [source.get("document_name"), source.get("heading")]
         label = " – ".join(str(part) for part in parts if part)
         if label:
             lines.append(f"- {label}")
@@ -98,12 +96,12 @@ def format_sources_section(sources: list[dict]) -> str:
 
 
 def to_widget_sources(sources: list[dict]) -> list[dict]:
-    """Shape sources the way the chat widget shows them: {title, section, page}."""
+    """Shape sources the way the chat widget shows them: {title, section, url}."""
     return [
         {
             "title": source.get("document_name"),
             "section": source.get("heading"),
-            "page": source.get("page_number"),
+            "url": source.get("url"),
         }
         for source in sources
         if source.get("document_name")

@@ -2,9 +2,11 @@
 
 from orion.config import get_settings
 from orion.llm import FoundryLLM
+from orion.logs import setup_logging
 from orion.pipeline import RAGPipeline
+from orion.prompts import build_classification_prompt
 from orion.retrieval import Retriever
-from orion.topics import load_topics
+from orion.topics import publish_topics
 
 
 def require_ai_key() -> None:
@@ -20,9 +22,6 @@ def build_pipeline(redis=None) -> RAGPipeline:
     """The real answer pipeline: Foundry, Qdrant and the query-engine topics."""
     require_ai_key()
     s = get_settings()
-    topics = load_topics(s.QUERY_ENGINE_FILE)
-
-    async def topics_provider() -> dict[str, str]:
-        return topics
-
-    return RAGPipeline(FoundryLLM(s), Retriever(settings=s), topics_provider, redis=redis, settings=s)
+    setup_logging(console=False)
+    publish_topics(s)
+    return RAGPipeline(FoundryLLM(s), Retriever(settings=s), build_classification_prompt, redis=redis, settings=s)

@@ -13,7 +13,8 @@ from _common import build_pipeline
 
 from orion.citations import extract_source_ids
 from orion.config import get_settings
-from orion.retrieval import Passage, embed_query
+from orion.retrieval import Passage
+from orion.topics import load_topics
 
 QUERY = "What documents do I need to open an account?"
 PASSAGE = Passage(text="## Opening an account\nBring a valid CNIC and proof of income.", score=1.0)
@@ -28,14 +29,14 @@ SETTINGS = [
 
 
 async def check_embeddings(pipeline) -> str:
-    dense, sparse = embed_query(QUERY, pipeline.s)
+    dense, sparse = await pipeline.retriever.embed_query(QUERY)
     assert any(dense) and sparse.indices, "empty vectors"
     return f"{len(dense)} numbers by meaning, {len(sparse.indices)} words"
 
 
 async def check_classification(pipeline) -> str:
     chapters = await pipeline.classify(QUERY, [], None)
-    known = await pipeline.topics_provider()
+    known = load_topics(pipeline.s.QUERY_ENGINE_FILE)
     assert chapters, "no topic came back (empty or not JSON)"
     assert set(chapters) <= set(known), f"topic is not in the query-engine file: {chapters}"
     return str(chapters)

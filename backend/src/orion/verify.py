@@ -4,8 +4,10 @@ import re
 from dataclasses import dataclass, field
 
 _URDU_DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
-_NUMBER = re.compile(r"(?<![\w.])\d[\d,]*(?:\.\d+)?")
-_LIST_MARKER = re.compile(r"^\s*\d+[.)]\s", re.M)
+_NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)*")
+# The helpline in the bank's prompt is allowed in any answer; it is not in the passages.
+_HELPLINE = re.compile(r"(?:\(?0?21\)?[\s-]*)?111[\s-]*014[\s-]*014")
+_LIST_MARKER = re.compile(r"^\s*\d{1,2}[.)]\s", re.M)
 
 
 def numbers_in(text: str) -> set[str]:
@@ -37,6 +39,6 @@ class Verification:
 
 
 def verify_answer(answer: str, evidence: list[str]) -> Verification:
-    claims = sorted(numbers_in(answer))
+    claims = sorted(numbers_in(_HELPLINE.sub(" ", (answer or "").translate(_URDU_DIGITS))))
     found = set().union(*(numbers_in(text) for text in evidence)) if evidence else set()
     return Verification(claims=claims, unsupported=[c for c in claims if c not in found])

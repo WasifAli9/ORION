@@ -2,16 +2,21 @@
 
 import asyncio
 
+import httpx
+import pytest
+from openai import BadRequestError
+
 from orion.pipeline import RAGPipeline, detect_language, parse_classification
 from orion.prompts import CANNOT_CONFIRM
 from orion.retrieval import Passage
+from orion.topics import TopicsUnavailableError
 
 FEE = Passage(
     text="## Late payment\nA late fee of Rs 150 is added after the 15th.",
     score=1.0,
     title="Fee Schedule 2026",
     heading="Late payment",
-    page_number=3,
+    url="https://bank.example/fees",
 )
 
 
@@ -31,12 +36,12 @@ class FakeRetriever:
         return [FEE]
 
 
-async def topics():
-    return {"billing": "Documents: Fee Schedule 2026"}
+async def classification_prompt(previous_chapters=None):
+    return "Choose the chapters."
 
 
 def run(llm, text="What is the late fee?", **kw):
-    return asyncio.run(RAGPipeline(llm, FakeRetriever(), topics).run(text, "c1", [], **kw))
+    return asyncio.run(RAGPipeline(llm, FakeRetriever(), classification_prompt).run(text, "c1", [], **kw))
 
 
 def test_parse_classification_formats():
@@ -60,7 +65,7 @@ def test_verified_answer_with_sources_uses_two_llm_calls():
     )
     r = run(llm)
     assert r.outcome == "verified" and r.answer.startswith("A late fee of Rs 150")
-    assert r.sources == [{"title": "Fee Schedule 2026", "section": "Late payment", "page": 3}]
+    assert r.sources == [{"title": "Fee Schedule 2026", "section": "Late payment", "url": "https://bank.example/fees"}]
     assert r.claims_checked == 2 and llm.calls == ["classification", "generation"]
     assert {"ClassificationTime", "RetrievalTime", "GenerationTime", "VerificationTime", "TotalTime"} <= set(r.timings)
 
@@ -92,7 +97,7 @@ def test_explicit_request_escalates_without_llm():
 
 def test_meta_topics_short_circuit():
     r = run(FakeLLM('{"chapter_name": {"out_of_scope": "write a poem"}}', []), "write a poem")
-    assert r.outcome == "fixed" and "only help" in r.answer
+    assert r.outcome == "fixed" and "only able to help" in r.answer
     r = run(FakeLLM('{"chapter_name": {"agent_handover": "x"}}', []), "can someone call me back")
     assert r.outcome == "escalate"
 
@@ -127,5 +132,53 @@ def test_pii_in_history_is_masked_before_llm():
         {"role": "user", "content": "my otp is 482913"},
         {"role": "assistant", "content": "Please never share it."},
     ]
-    asyncio.run(RAGPipeline(llm, FakeRetriever(), topics).run("and the late fee?", "c2", history))
+    asyncio.run(RAGPipeline(llm, FakeRetriever(), classification_prompt).run("and the late fee?", "c2", history))
     assert not any("482913" in text for text in seen)
+
+
+def test_bank_no_answer_reply_is_kept_and_counts_as_cannot_confirm():
+    reply = "Sorry, I do not have that right now. Shall I connect you with our contact centre at (021) 111 014 014?"
+    llm = FakeLLM('{"chapter_name": {"billing": "x"}}', [f"{reply}\nSOURCES: unavailable"])
+    r = run(llm)
+    assert (r.outcome, r.answer, r.sources) == ("cannot_confirm", reply, [])
+    assert llm.calls == ["classification", "generation"]
+
+
+def test_both_chapters_reach_the_answer():
+    class PerTopic:
+        async def search(self, query, topic=None, limit=8):
+            return [Passage(text=f"{topic} {i}", score=1.0) for i in range(limit)]
+
+    pipeline = RAGPipeline(None, PerTopic(), None)
+    found = asyncio.run(pipeline.retrieve({"deposit": "a", "schedule_of_charges": "b"}, "q"))
+    assert [p.text for p in found[:4]] == ["deposit 0", "schedule_of_charges 0", "deposit 1", "schedule_of_charges 1"]
+    assert len(found) == 2 * pipeline.s.PASSAGES_PER_TOPIC
+
+
+def test_missing_chapter_descriptions_are_not_hidden():
+    async def missing(previous_chapters=None):
+        raise TopicsUnavailableError("no descriptions")
+
+    with pytest.raises(TopicsUnavailableError):
+        asyncio.run(RAGPipeline(FakeLLM("{}", []), FakeRetriever(), missing).run("What is the fee?"))
+
+
+def test_content_filter_gives_the_bank_refusal():
+    class Blocked(FakeLLM):
+        async def chat(self, messages, deployment, json_mode=False, temperature=0.3):
+            response = httpx.Response(400, request=httpx.Request("POST", "http://test"))
+            raise BadRequestError("blocked", response=response, body={"code": "content_filter"})
+
+    r = run(Blocked("", []))
+    assert (r.outcome, r.answer) == ("fixed", "Unfortunately, I can't assist with that.")
+
+
+def test_unreadable_classification_is_not_written_to_the_log(caplog):
+    assert parse_classification("customer said something private") == {}
+    assert "not JSON" in caplog.text and "private" not in caplog.text
+
+
+def test_turn_is_logged_without_the_customer_text(caplog):
+    caplog.set_level("INFO", logger="orion")
+    run(FakeLLM('{"chapter_name": {"billing": "secret plan"}}', ["Hello!\nSOURCES: none"]), "my secret plan")
+    assert "Turn c1: outcome=small_talk" in caplog.text and "secret" not in caplog.text

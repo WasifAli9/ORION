@@ -11,6 +11,7 @@ cd backend
 cp .env.example .env          # then fill in the empty values (Foundry key, passwords)
 docker compose up -d          # postgres, redis, qdrant
 uv sync
+uv run alembic upgrade head   # create or update the database tables
 uv run uvicorn orion.api:app --reload
 uv run pytest
 ```
@@ -24,6 +25,12 @@ There is one Python environment, `backend/.venv`, made by `uv sync`. Choose
 repo root. Without uv, `pip install .` in `backend/` works too (through `setup.py`). Dependencies
 are listed only in `pyproject.toml`.
 
+## Logs
+
+The server and the scripts write to `logs/orion.log`, with one file per day kept for 10 days. Each
+turn logs its outcome, topics and timings, never what the customer wrote. Change `LOG_LEVEL` or
+`LOG_DIR` in the settings file if needed.
+
 ## Scripts
 
 Small tools for checking one part of ORION at a time. They came from our earlier prototypes and
@@ -34,7 +41,8 @@ now use ORION's own code. Run them from `backend/`, for example
 |---|---|---|
 | `check_chunks.py` | How many pieces a document is cut into | none |
 | `check_topics.py` | Whether every topic has files, a description and stored chunks | none |
-| `retrieve_only.py` | Which passages a question finds | none |
+| `data_ingestion.py` | Nothing: it **stores the documents** in the search database, one topic or all | embeds every new or changed chunk |
+| `retrieve_only.py` | Which passages a question finds | 1 small embedding call |
 | `probe_handover.py` | Whether the right messages go to a human | up to 3, none with `--rules-only` |
 | `smoke_test_foundry.py` | Whether the AI keys and models work. **Run this first when keys arrive.** | 2 or 3 |
 | `probe_followups.py` | Whether "and the replacement fee?" keeps the earlier product | 5 |
@@ -46,7 +54,7 @@ now use ORION's own code. Run them from `backend/`, for example
 ```mermaid
 flowchart TD
     A[ORION gave a bad answer] --> B{check_topics --stored:<br/>is the topic stored?}
-    B -- no --> C[Store the documents]
+    B -- no --> C[data_ingestion:<br/>store the documents]
     B -- yes --> D{retrieve_only:<br/>is the right passage found?}
     D -- no --> E[Fix the search or the chunks]
     D -- yes --> F[probe_answers generate:<br/>fix the instructions to the AI]

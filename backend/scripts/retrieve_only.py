@@ -1,4 +1,4 @@
-"""Run hybrid search only (no AI calls) and print what comes back. For debugging search.
+"""Run hybrid search only (one small Azure call to embed the question) and print what comes back. For debugging search.
 
 uv run python scripts/retrieve_only.py "debit card annual fee"
 uv run python scripts/retrieve_only.py "debit card annual fee" --topic schedule_of_charges --limit 5
@@ -18,8 +18,7 @@ async def run(query: str, topic: str | None, limit: int, full: bool) -> None:
     passages = await retriever.search(query, topic=topic, limit=limit)
     print(f"{len(passages)} passages in {1000 * (time.time() - start):.0f} ms (topic: {topic or 'all'})\n")
     for i, p in enumerate(passages, 1):
-        page = f", page {p.page_number}" if p.page_number else ""
-        print(f"[{i}] score {p.score:.4f} | {p.topic} | {p.title} / {p.heading}{page}")
+        print(f"[{i}] score {p.score:.4f} | {p.topic} | {p.title} / {p.heading}")
         text = p.text.strip()
         print(text if full else text.replace("\n", " ")[:300], end="\n\n")
 

@@ -8,8 +8,8 @@ ORION is a Final Year Project at COMSATS University Islamabad (BS Software Engin
 ordinary phone call. The web chat is being built first.
 
 > **Current phase: Development, web chat stage** (as of 7 December 2026).
-> The answer engine is built and tested with a stand-in for the AI. It has not answered a real
-> customer question yet. The chat demo is planned for 10 December 2026, and phone calls come
+> ORION answers real questions from the bank's documents, in a terminal. The website chat is not
+> connected yet, and answers are still too slow. The chat demo is planned for 10 December 2026, and phone calls come
 > after it. See [Where the project is now](#where-the-project-is-now).
 
 ## The team
@@ -120,20 +120,21 @@ flowchart LR
 
 | Part | State |
 |---|---|
-| Answer engine: search, sources, number check, one retry | Built, tested with a stand-in AI |
+| Answer engine: search, sources, number check, one retry | Works with the real AI; too slow, and some answers show no source |
 | Hiding private data | Built and tested |
 | Rules for handing over to a person | Built and tested |
 | Chat widget | Built, but shows sample answers |
-| Storing the bank documents for search | Built, tried on a sample; full run paused |
-| Bank AL Habib instructions for the AI | In progress ([F001](docs/implementation/features/F001-use-bahl-prompts-unchanged.md)) |
-| Live connection between widget and server | Not built |
-| Saving conversations | Not built |
+| Storing the bank documents for search | Done: all 15 chapters, 157 documents |
+| Bank AL Habib instructions for the AI | In use, word for word ([F001](docs/implementation/features/F001-use-bahl-prompts-unchanged.md)) |
+| Remembering and saving conversations | Built, but the live chat does not use it yet |
+| Daily logs, without customers' messages | Built |
+| Live connection between widget and server | **Next** |
 | Operator takeover and admin page | Not built |
-| Speed and quality measurements | Not built |
+| Speed and quality measurements | [First 11 questions](docs/testing/2026-12-07-first-real-questions.md) tried; full benchmark not built |
 | Phone calls | Starts after the chat demo |
 
-**What stands between us and the demo:** working AI keys, the full set of documents stored for
-search, and the unbuilt chat parts in the table above. Details are in
+**What stands between us and the demo:** the live connection between the
+widget and the server, faster answers, and a source under every answer. Details are in
 [`docs/known-issues.md`](docs/known-issues.md) and
 [`docs/architecture/current-state.md`](docs/architecture/current-state.md).
 
@@ -155,6 +156,8 @@ cd backend
 cp .env.example .env        # then fill in the empty values
 docker compose up -d        # PostgreSQL, Redis and Qdrant
 uv sync
+uv run alembic upgrade head            # create the database tables
+uv run python scripts/data_ingestion.py # store the documents; uses Azure and costs money
 uv run uvicorn orion.api:app --reload
 ```
 

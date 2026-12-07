@@ -25,7 +25,7 @@ Omit `conversation_id` to start a new conversation; the server replies with `ses
 { "type": "ack", "client_id": "c-123", "intent": "billing", "sentiment": "neutral" }
 { "type": "typing" }
 { "type": "answer", "id": "m-456", "text": "A late fee of Rs 150 ...",
-  "sources": [{ "title": "Fee Schedule 2026", "section": "3.2 Late payment", "page": 4 }],
+  "sources": [{ "title": "Fee Schedule 2026", "section": "Billing > Late payment", "url": null }],
   "claimsChecked": 2, "outcome": "verified" }
 { "type": "escalated", "trigger": "explicit_request", "case_id": "uuid" }
 { "type": "operator_message", "text": "Hello, I have the summary of this chat." }
@@ -33,6 +33,7 @@ Omit `conversation_id` to start a new conversation; the server replies with `ses
 { "type": "error", "message": "..." }
 ```
 
+`section` and `url` (the web page the document came from) can be `null`.
 `outcome` is `verified`, `retried_verified`, `cannot_confirm` (honest abstention, FR2.8) or `small_talk`.
 `ack` carries the intent and sentiment of the customer's own message (FR2.12).
 

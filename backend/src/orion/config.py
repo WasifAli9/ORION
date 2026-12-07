@@ -1,12 +1,17 @@
 """ORION settings, read from backend/.env (see .env.example for every name)."""
 
 from functools import lru_cache
+from pathlib import Path
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Found from this file, so ORION works from any working directory.
+BACKEND_DIR = Path(__file__).resolve().parents[2]
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=BACKEND_DIR / ".env", extra="ignore")
 
     # Application
     APP_NAME: str = "ORION"
@@ -16,7 +21,7 @@ class Settings(BaseSettings):
     APP_PORT: int = 8000
     ALLOWED_ORIGINS: str = "http://localhost:5173"
     ADMIN_PASSWORD: str = ""
-    TOP_K: int = 8
+    PASSAGES_PER_TOPIC: int = 5
     CHAT_HISTORY_TURNS: int = 6
     SESSION_TTL_SECONDS: int = 1800
     MAX_UPLOAD_MB: int = 20
@@ -35,17 +40,22 @@ class Settings(BaseSettings):
     FOUNDRY_GENERATION_REASONING_EFFORT: str = "low"
     FOUNDRY_GENERATION_MAX_TOKENS: int = 512
 
-    # Embeddings (local, fastembed)
-    EMBEDDING_DENSE_MODEL: str = "sentence-transformers/all-MiniLM-L6-v2"
+    # Logs
+    LOG_LEVEL: str = "INFO"
+    LOG_DIR: str = str(BACKEND_DIR / "logs")
+
+    # Embeddings: by meaning on Azure, by words locally (fastembed)
+    AZURE_OPENAI_EMBEDDINGS_MODEL: str = "text-embedding-3-large"
+    AZURE_OPENAI_EMBEDDINGS_MODEL_API_VERSION: str = "2025-01-01-preview"
     EMBEDDING_SPARSE_MODEL: str = "Qdrant/bm25"
 
     # Knowledge base
-    KB_DIR: str = "data/bahl_kb"
-    QUERY_ENGINE_FILE: str = "data/bahl_query_engine.json"
+    KB_DIR: str = str(BACKEND_DIR / "data/bahl_kb")
+    QUERY_ENGINE_FILE: str = str(BACKEND_DIR / "data/bahl_query_engine.json")
 
     # Chunking
-    CHUNK_SIZE: int = 512
-    CHUNK_OVERLAP: int = 50
+    CHUNK_TOKENS: int = 512
+    CHUNK_OVERLAP_TOKENS: int = 20
 
     # PostgreSQL
     POSTGRES_HOST: str = "localhost"
@@ -64,7 +74,11 @@ class Settings(BaseSettings):
     QDRANT_HOST: str = "localhost"
     QDRANT_PORT: int = 6340
     QDRANT_API_KEY: str = ""
-    QDRANT_COLLECTION: str = "orion_kb"
+
+    @field_validator("KB_DIR", "QUERY_ENGINE_FILE", "LOG_DIR", mode="after")
+    @classmethod
+    def _from_backend(cls, value: str) -> str:
+        return str(BACKEND_DIR / value)
 
     @property
     def database_url(self) -> str:
