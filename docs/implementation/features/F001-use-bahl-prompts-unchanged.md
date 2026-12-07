@@ -7,7 +7,7 @@ component: backend
 story: ""
 owner: "@Hassamra800"
 created: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-07
 depends_on: []
 ---
 
@@ -42,16 +42,21 @@ Copy `Orion-prototype/Orion-3/src/projects/bank_al_habib/config/prompts.py` into
 and connect it to `backend/src/orion/pipeline.py`. The pipeline supplies what the file
 expects (settings, chapter summaries) and adds ORION's sources rule after the file's text.
 
-## Open decisions (need the owner's answer before `ready`)
+## Decisions (answered by the owner, 2026-12-07)
 
-1. **How the file gets its chapter summaries.** It imports a loader that reads them from
-   Redis. Either (a) provide a small stand-in module that reads
-   `backend/data/bahl_query_engine.json`, or (b) load that JSON into Redis at startup.
-2. **Sources rule.** The BAHL file says "do not cite". ORION's source labels and answer check
-   need a `SOURCES: n` line. Adding the rule in the pipeline keeps the file unchanged, but the
-   two instructions then disagree. Agree that this is acceptable.
-3. **Public repository.** The file contains the bank's name, helpline and product names.
-   Decide whether it is committed or kept local and git-ignored.
+| Question | Answer |
+|---|---|
+| Where do the chapter summaries come from? | The same way as the prototypes: Redis, key `query_engine:bahl`. ORION has no bot builder, so it must write `backend/data/bahl_query_engine.json` to that key itself. |
+| The BAHL file says "do not cite". May ORION add its sources rule after it? | Yes, sources are part of the product. Measure how often the `SOURCES:` line goes missing once AI keys exist. |
+| May the file be committed to the public repository? | Yes. ORION is for Bank AL Habib, so its name and products may appear. This does not cover the bank's documents. |
+
+## Still open
+
+- **The assistant's name.** The BAHL file calls the assistant DigiMate. Used unchanged, ORION
+  introduces itself as DigiMate.
+- **The no-answer reply.** The BAHL file gives the helpline when it has no answer. ORION's
+  hand-over rules look for ORION's own "can't confirm" wording, so the pipeline must recognise
+  the BAHL reply too.
 
 ## Acceptance Criteria
 
