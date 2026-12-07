@@ -4,10 +4,10 @@ import re
 from dataclasses import dataclass, field
 
 _URDU_DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
-_NUMBER = re.compile(r"(?<![\w.])\d[\d,]*(?:\.\d+)?")
+_NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)*")
 # The helpline in the bank's prompt is allowed in any answer; it is not in the passages.
 _HELPLINE = re.compile(r"(?:\(?0?21\)?[\s-]*)?111[\s-]*014[\s-]*014")
-_LIST_MARKER = re.compile(r"^\s*\d+[.)]\s", re.M)
+_LIST_MARKER = re.compile(r"^\s*\d{1,2}[.)]\s", re.M)
 
 
 def numbers_in(text: str) -> set[str]:

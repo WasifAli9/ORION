@@ -171,3 +171,8 @@ def test_content_filter_gives_the_bank_refusal():
 
     r = run(Blocked("", []))
     assert (r.outcome, r.answer) == ("fixed", "Unfortunately, I can't assist with that.")
+
+
+def test_unreadable_classification_is_not_written_to_the_log(caplog):
+    assert parse_classification("customer said something private") == {}
+    assert "not JSON" in caplog.text and "private" not in caplog.text

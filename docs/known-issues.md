@@ -26,6 +26,8 @@ _Last updated: 2026-12-07._
 
 ## Recently fixed
 
+- **The number check skipped prices such as "Rs.200" or "PKR200".** A wrong price written without
+  a space could reach the customer. Fixed in `verify.py`.
 - **The second chapter of a question was dropped.** The first chapter filled all 8 passage places.
   Both chapters now share them (F001).
 - **B002: some ways of writing a PIN, OTP or CVV were not hidden from the AI**, such as "1234 is

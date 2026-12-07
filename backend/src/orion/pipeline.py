@@ -57,8 +57,8 @@ def parse_classification(response: str, max_topics: int = MAX_TOPICS) -> dict[st
         text = fence.group(1).strip()
     try:
         data = json.loads(text)
-    except Exception:
-        logger.warning(f"Classification is not JSON: {response!r}")
+    except json.JSONDecodeError as e:
+        logger.warning(f"Classification is not JSON ({len(text)} characters, error at {e.pos})")
         return {}
     items: list = []
     if isinstance(data, dict):
