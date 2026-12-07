@@ -7,24 +7,26 @@ _Last updated: 2026-12-07._
 
 ## Open
 
-- **F001: the Bank AL Habib prompts are in use, word for word, but only tried on one question.**
-  The bank's text says "do not cite", so the AI may leave out the sources line. It did not on the one
-  question tried. Measure it on a larger set. The assistant calls itself DigiMate, while the
-  website widget says ORION. See
+- **The website chat is not connected to the server.** Customers would see only sample answers.
+  Nothing implemented yet. This is the next piece of work.
+- **Answers are too slow.** 11 real questions took 7.6 to 97.6 seconds, and half took 19.8 or more.
+  The cause is not known: the internet connection or the Azure account. See the
+  [test report](testing/2026-12-07-first-real-questions.md).
+- **F001: some answers show no source.** 2 of 9 bank answers (one Roman Urdu, one Urdu) had none and
+  were treated as small talk. The likely cause is the bank's "do not cite" rule. See
   [`implementation/features/F001-use-bahl-prompts-unchanged.md`](implementation/features/F001-use-bahl-prompts-unchanged.md).
+- **Wrong product.** Asked about a Roshan Digital Account, ORION answered for the Business account.
+- **A confusing source title.** The general debit card page is shown as "Freelancer fcy debit card",
+  because that is its file name.
+- **Two names.** The assistant calls itself DigiMate (the bank's prompt); the widget says ORION.
 - **Qdrant has no key and is open to the local network** (owner's decision, 2026-12-07). Anyone on
   the same network can read, change or delete the stored documents. Add a key and bind the port to
-  this computer before ORION runs on a server or a shared network.
-- **F002: the knowledge base is only partly ingested (paused).** Nothing is stored since the
-  Qdrant upgrade, so searches find nothing. See
-  [`implementation/features/F002-ingest-bahl-knowledge-base.md`](implementation/features/F002-ingest-bahl-knowledge-base.md).
-
-- **Each search now needs Azure.** A question makes one embedding call per chapter besides the two
-  AI calls. On the one question timed, the search took 0.3 seconds and the whole answer 4.4. The
-  first search after a start took 2.3 seconds. Measure it on a larger set.
+  this computer before ORION runs on a server or a shared network, including demo day.
 
 ## Recently fixed
 
+- **F002: the knowledge base was not stored.** All 15 chapters are stored (4,268 chunks, 0 failed
+  files).
 - **B001: the Qdrant server was too old for its client.** It now runs the latest version.
 - **No AI calls could run.** Working Azure keys are in place. The smoke test passed on 2026-12-07
   with `gpt-4.1-mini` for both AI calls.

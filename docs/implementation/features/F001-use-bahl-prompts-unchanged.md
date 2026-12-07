@@ -60,8 +60,9 @@ expects (settings, chapter summaries) and adds ORION's sources rule after the fi
       the chat to a person.
 - [x] Passages from both chosen chapters reach the answer.
 - [x] `uv run pytest` and `uvx ruff check .` pass.
-- [ ] With real AI keys: classification returns two of the 15 chapters, and answers end with a
-      `SOURCES:` line.
+- [x] With real AI keys: classification returns two of the 15 chapters.
+- [ ] With real AI keys: every answer from the documents shows its sources. Measured 2026-12-07: 7 of
+      9 did ([report](../../testing/2026-12-07-first-real-questions.md)).
 
 ## Technical Approach
 
@@ -73,7 +74,7 @@ is allowed by the number check.
 
 ## Dependencies
 
-Foundry API keys for a live test (see `docs/known-issues.md`).
+None.
 
 ## Test Cases
 

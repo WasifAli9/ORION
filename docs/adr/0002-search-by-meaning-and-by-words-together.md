@@ -24,6 +24,13 @@ flowchart LR
     R --> P[Top passages]
 ```
 
+> **Changed on 2026-12-07 by the owner.** ORION now follows the Bank AL Habib prototype: **one Qdrant
+> collection per topic**, and search by meaning uses Azure (`text-embedding-3-large`) instead of a
+> local model. Searching by meaning and by words together has not changed. The Azure model reads
+> whole chunks; the local one read only the first 256 tokens, which cut off 37% of them. The cost: each
+> search needs the internet, and took 2.1 to 10.1 seconds on the first real questions. The text
+> about one collection and local models describes the earlier choice.
+
 ## Why this is not obvious
 
 Search by meaning alone is the usual choice and works well for ordinary questions. It is weak

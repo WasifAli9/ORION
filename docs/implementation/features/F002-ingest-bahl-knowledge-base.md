@@ -1,6 +1,6 @@
 ---
 feature: Ingest the Bank AL Habib knowledge base
-status: draft
+status: review
 release: "0.1"
 priority: P0
 component: backend
@@ -17,13 +17,13 @@ depends_on: [B001-qdrant-server-older-than-client]
 
 Before ORION can answer, the bank's 157 documents must be cut into short pieces (chunks) and
 stored in the search database (Qdrant), each labelled with its chapter, such as
-`schedule_of_charges` or `deposit`. This is called ingestion. Paused by the owner for now.
+`schedule_of_charges` or `deposit`. This is called ingestion. Done on 2026-12-07.
 
 ```mermaid
 flowchart LR
     D[157 documents in<br/>backend/data/bahl_kb] --> C[Cut into chunks<br/>512 tokens]
     C --> E[Turn into search vectors<br/>meaning + keywords]
-    E --> Q[Store in Qdrant<br/>labelled by chapter]
+    E --> Q[Store in Qdrant<br/>one collection per chapter]
 ```
 
 If this goes wrong, searches find nothing or the wrong chapter, and every answer becomes
@@ -39,12 +39,12 @@ and Azure embeddings (`text-embedding-3-large`). Changes from the prototype:
 - It also stores keyword vectors (ADR-0002) and the source: title, section and web page.
 - Small batches and retries, because the prototype hit the Azure rate limit on the fee schedule.
 
-Tested on a sample document with the real Azure and Qdrant. The bank's documents are not loaded yet.
+**Result, 2026-12-07:** 157 documents, 4,268 chunks, 15 chapters, 0 failed files, 429 seconds.
 
 ## Acceptance Criteria
 
 - [x] B001 fixed first.
-- [ ] All 15 chapters ingested.
+- [x] All 15 chapters ingested.
 - [ ] A test search in each chapter returns passages from that chapter.
 
 ## Test Cases

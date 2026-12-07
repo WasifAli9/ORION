@@ -17,6 +17,9 @@ flowchart LR
     C2 --> A[Answer]
 ```
 
+> **Update, 2026-12-07:** both calls now use `gpt-4.1-mini`, the model on the owner's Azure account.
+> The search also makes one small embedding call per topic (see ADR-0002).
+
 ## Why this is not obvious
 
 Every AI call adds waiting time for the customer. Our earlier prototypes measured the
