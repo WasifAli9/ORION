@@ -12,6 +12,16 @@ ordinary phone call. The web chat is being built first.
 > customer question yet. The chat demo is planned for 10 December 2026, and phone calls come
 > after it. See [Where the project is now](#where-the-project-is-now).
 
+## The team
+
+| Member | Main responsibilities |
+|---|---|
+| **Muhammad Hassam Raza** | AI agent core, document search and knowledge base, voice activation, speech analysis |
+| **Wasif Ali** | Phone channel, speech-to-text and text-to-speech, sentiment analysis, understanding customer intent |
+| **Both** | Chat widget, sessions and memory, handover to a person, admin dashboard, testing and documentation |
+
+**Supervisor:** Mr. Muzaffar Iqbal, COMSATS University Islamabad
+
 ## Why we are building it
 
 Most businesses in Pakistan handle customer questions through call centers. These are expensive
@@ -133,16 +143,6 @@ search, and the unbuilt chat parts in the table above. Details are in
 2. **After the demo:** a fuller dashboard, staff roles, and detecting when a customer is upset.
 3. **Phone channel:** customers call a normal number and speak with ORION. It will reuse the
    same answer engine. We also plan to train a speech recognition model on Pakistani speech.
-
-## The team
-
-| Member | Main responsibilities |
-|---|---|
-| **Muhammad Hassam Raza** | AI agent core, document search and knowledge base, voice activation, speech analysis |
-| **Wasif Ali** | Phone channel, speech-to-text and text-to-speech, sentiment analysis, understanding customer intent |
-| **Both** | Chat widget, sessions and memory, handover to a person, admin dashboard, testing and documentation |
-
-**Supervisor:** Mr. Muzaffar Iqbal, COMSATS University Islamabad
 
 ## Run it on your computer
 
