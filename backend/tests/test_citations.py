@@ -80,4 +80,6 @@ def test_to_widget_sources():
         {"id": 3, "document_name": "Fee Schedule 2026", "heading": "3.2 Late payment", "page_number": 4},
         {"id": 1, "document_name": None, "heading": "x", "page_number": None},
     ]
-    assert to_widget_sources(sources) == [{"title": "Fee Schedule 2026", "section": "3.2 Late payment", "page": 4}]
+    assert to_widget_sources(sources) == [
+        {"title": "Fee Schedule 2026", "section": "3.2 Late payment", "page": 4, "url": None}
+    ]

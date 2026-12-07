@@ -224,7 +224,7 @@ class RAGPipeline:
             return done(answer=CONTENT_FILTER_RESPONSE, outcome="fixed", chapters=chapters)
         answer, ids = extract_source_ids(draft)
         source_map = {
-            str(i): {"document_name": p.title, "heading": p.heading, "page_number": p.page_number}
+            str(i): {"document_name": p.title, "heading": p.heading, "page_number": p.page_number, "url": p.url}
             for i, p in enumerate(passages, 1)
         }
         cited = [passages[i - 1] for i in ids if 0 < i <= len(passages)]

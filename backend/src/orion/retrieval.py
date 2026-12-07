@@ -54,6 +54,7 @@ class Passage:
     heading: str | None = None
     page_number: int | None = None
     topic: str | None = None
+    url: str | None = None
     payload: dict = field(default_factory=dict)
 
 
@@ -152,6 +153,7 @@ class Retriever:
                 heading=p.payload.get("heading"),
                 page_number=p.payload.get("page_number"),
                 topic=p.payload.get("topic"),
+                url=p.payload.get("url"),
                 payload=p.payload,
             )
             for p in result.points

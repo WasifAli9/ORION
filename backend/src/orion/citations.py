@@ -68,6 +68,7 @@ def pick_sources(source_map: dict, ids: list[int]) -> list[dict]:
                 "document_name": document_name,
                 "heading": heading,
                 "page_number": page_number,
+                **({"url": source["url"]} if source.get("url") else {}),
             }
         )
     return sources
@@ -104,6 +105,7 @@ def to_widget_sources(sources: list[dict]) -> list[dict]:
             "title": source.get("document_name"),
             "section": source.get("heading"),
             "page": source.get("page_number"),
+            "url": source.get("url"),
         }
         for source in sources
         if source.get("document_name")
