@@ -7,10 +7,6 @@ _Last updated: 2026-12-07._
 
 ## Open
 
-- **Pushing to GitHub is blocked.** Commits on `develop` are only on the developer's machine.
-  The SSH key's GitHub account (`hassamra100`) has no write access to `WasifAli9/ORION`, and the
-  `gh` login (`Hassamra800`) uses a token that is refused (HTTP 403). Fix: the repository owner
-  gives write access, or `gh auth login` with a token that can write to the repository.
 - **No AI calls can run yet.** The Foundry API keys copied from the prototypes are encrypted,
   so `FOUNDRY_PRIMARY_API_KEY` is empty in `backend/.env`. Everything is tested with a fake AI
   only. Fix: add working keys to `backend/.env` (never commit them).
@@ -19,7 +15,8 @@ _Last updated: 2026-12-07._
   in the ticket. See [`implementation/features/F001-use-bahl-prompts-unchanged.md`](implementation/features/F001-use-bahl-prompts-unchanged.md).
 - **B001: the Qdrant server is too old for its client.** The client
   prints a warning. It did not cause the empty searches: those topics have nothing stored yet
-  (checked 2026-12-07 with `scripts/check_topics.py --stored`). Fix: move the server image to a matching version. See
+  (checked 2026-12-07 with `scripts/check_topics.py --stored`). Fix: move the
+  server image to a matching version. See
   [`implementation/bugs/B001-qdrant-server-older-than-client.md`](implementation/bugs/B001-qdrant-server-older-than-client.md).
 - **F002: the knowledge base is only partly ingested (paused).** 71 chunks from one chapter are
   stored; the other 14 topics are empty, so searches in them find nothing. See
@@ -32,6 +29,7 @@ _Last updated: 2026-12-07._
 
 ## Recently fixed
 
+- **Pushing to GitHub was blocked.** `develop` can be pushed again (checked 2026-12-07).
 - **Ingestion ran out of memory on large files.** Embedding now runs in batches of 32 chunks
   (commit `5c91e09`).
 - **Earlier messages reached the AI without hiding private data.** All user messages in the
