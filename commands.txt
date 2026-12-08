@@ -1,0 +1,64 @@
+ORION COMMANDS
+Run every command from the ORION folder, unless it starts with "cd".
+
+
+START EVERYTHING
+  ./run.sh
+
+  Website      http://localhost:5173
+  Admin page   http://localhost:5173/login
+  API health   http://localhost:8000/health
+
+
+STOP
+  Ctrl+C                                    stops the API and the website
+  (cd backend && docker compose stop)       stops PostgreSQL, Redis and Qdrant (data is kept)
+
+  NEVER run "docker compose down -v". It deletes the saved chats and all stored documents.
+
+
+FIRST TIME ON A NEW COMPUTER
+  Install Docker, uv and Node.js first.
+  cp backend/.env.example backend/.env      only if backend/.env does not exist; then fill it in
+  ./run.sh                                  installs the packages and creates the tables
+  (cd backend && uv run python scripts/data_ingestion.py)
+                                            stores the bank documents; costs money (Azure)
+
+
+START ONE PART ONLY
+  (cd backend && docker compose up -d)                        all containers
+  (cd backend && docker compose up -d postgres)               one container: postgres, redis or qdrant
+  (cd backend && uv run uvicorn orion.api:app --reload)       API
+  (cd frontend && npm run dev)                                website
+
+
+CHECK
+  (cd backend && docker compose ps)                           are the containers running?
+  curl http://localhost:8000/health                           is the API running?
+  (cd backend && uv run python scripts/check_topics.py --stored)     are the documents stored?
+  (cd backend && uv run python scripts/smoke_test_foundry.py)        do the AI keys work? (2 or 3 AI calls)
+  (cd backend && uv run python scripts/chat_cli.py)           chat in the terminal (uses AI calls)
+
+
+LOGS
+  tail -f backend/logs/orion.log
+  (cd backend && docker compose logs -f postgres)             or redis, or qdrant
+
+
+A PORT IS ALREADY IN USE
+  fuser -k 5173/tcp                         stops the old website
+  fuser -k 8000/tcp                         stops the old API
+
+
+TESTS, BEFORE A COMMIT
+  (cd backend && uv run pytest)
+  (cd backend && uvx ruff check .)
+  (cd frontend && npm run build)
+
+
+DATABASE
+  (cd backend && uv run alembic upgrade head)                 create or update the tables
+
+
+DOCKER IMAGE (needs a lot of memory)
+  ./build_image.sh

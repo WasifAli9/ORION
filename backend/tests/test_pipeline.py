@@ -82,6 +82,16 @@ def test_wrong_number_is_retried_then_fixed():
     assert r.outcome == "retried_verified" and "150" in r.answer
 
 
+def test_a_number_from_a_passage_the_ai_did_not_name_is_accepted():
+    class TwoPassages:
+        async def search(self, query, topic=None, limit=8):
+            return [FEE, Passage(text="Points are earned on every PKR 50 spent.", score=0.5, title="Cards")]
+
+    llm = FakeLLM('{"chapter_name": {"billing": "x"}}', ["Earn points on every PKR 50 spent.\nSOURCES: 1"])
+    r = asyncio.run(RAGPipeline(llm, TwoPassages(), classification_prompt).run("rewards?", "c1", []))
+    assert r.outcome == "verified" and llm.calls == ["classification", "generation"]
+
+
 def test_wrong_number_twice_gives_cannot_confirm():
     llm = FakeLLM('{"chapter_name": {"billing": "late fee"}}', ["Rs 200.\nSOURCES: 1", "Rs 300.\nSOURCES: 1"])
     r = run(llm, "late fee kitni hai?")
@@ -109,8 +119,41 @@ def test_classifier_failure_still_answers():
                 raise TimeoutError("classifier down")
             return await super().chat(messages, deployment, json_mode, temperature)
 
-    r = run(Broken("", ["Hello! How can I help?\nSOURCES: none"]), "hi")
+    r = run(Broken("", ["Hello! How can I help?\nSOURCES: none"]), "hi, are you there?")
     assert r.outcome == "small_talk" and r.answer == "Hello! How can I help?"
+
+
+@pytest.mark.parametrize("text", ["hlo", "Hi!", "hello", "Assalam o Alaikum", "salam", "السلام علیکم"])
+def test_a_plain_greeting_is_answered_without_ai(text):
+    llm = FakeLLM("{}", [])
+    r = run(llm, text)
+    assert r.outcome == "fixed" and r.answer and llm.calls == []
+
+
+@pytest.mark.parametrize("text", ["What is your name?", "who are you", "aap ka naam kya hai?", "آپ کا نام کیا ہے؟"])
+def test_orion_says_its_name_without_ai(text):
+    llm = FakeLLM("{}", [])
+    r = run(llm, text)
+    assert r.outcome == "fixed" and "ORION" in r.answer and llm.calls == []
+
+
+def test_the_sources_line_is_asked_for_after_the_question():
+    """Earlier answers in the history have no SOURCES line, and the AI copies that."""
+    sent = []
+
+    class Recording(FakeLLM):
+        async def chat(self, messages, deployment, json_mode=False, temperature=0.3):
+            sent.append(messages)
+            return await super().chat(messages, deployment, json_mode, temperature)
+
+    run(Recording('{"chapter_name": {"billing": "x"}}', ["Rs 150.\nSOURCES: 1"]))
+    assert sent[1][-2]["role"] == "user"
+    assert sent[1][-1]["role"] == "system" and "SOURCES:" in sent[1][-1]["content"]
+
+
+def test_a_greeting_with_a_question_goes_to_the_ai():
+    llm = FakeLLM('{"chapter_name": {"billing": "late fee"}}', ["Rs 150 after the 15th.\nSOURCES: 1"])
+    assert run(llm, "hi, what is the late fee?").outcome == "verified"
 
 
 def test_pii_is_masked_before_llm():
@@ -151,8 +194,10 @@ def test_both_chapters_reach_the_answer():
 
     pipeline = RAGPipeline(None, PerTopic(), None)
     found = asyncio.run(pipeline.retrieve({"deposit": "a", "schedule_of_charges": "b"}, "q"))
-    assert [p.text for p in found[:4]] == ["deposit 0", "schedule_of_charges 0", "deposit 1", "schedule_of_charges 1"]
-    assert len(found) == 2 * pipeline.s.PASSAGES_PER_TOPIC
+    limit = pipeline.s.PASSAGES_PER_TOPIC
+    assert [p.text for p in found] == [
+        f"{topic} {i}" for topic in ("deposit", "schedule_of_charges") for i in range(limit)
+    ]
 
 
 def test_missing_chapter_descriptions_are_not_hidden():

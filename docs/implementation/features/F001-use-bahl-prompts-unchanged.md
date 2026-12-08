@@ -7,7 +7,7 @@ component: backend
 story: ""
 owner: "@Hassamra800"
 created: 2026-12-05
-updated: 2026-12-07
+updated: 2026-12-08
 depends_on: []
 ---
 
@@ -49,11 +49,11 @@ expects (settings, chapter summaries) and adds ORION's sources rule after the fi
 | Where do the chapter summaries come from? | The same way as the prototypes: Redis, key `query_engine:bahl`. ORION has no bot builder, so it must write `backend/data/bahl_query_engine.json` to that key itself. |
 | The BAHL file says "do not cite". May ORION add its sources rule after it? | Yes, sources are part of the product. Measure how often the `SOURCES:` line goes missing once AI keys exist. |
 | May the file be committed to the public repository? | Yes. ORION is for Bank AL Habib, so its name and products may appear. This does not cover the bank's documents. |
-| What does the assistant call itself? | DigiMate, because the file is used unchanged (owner, 2026-12-07: "we are going to use bank's prompt"). The website widget still says ORION. |
+| What does the assistant call itself? | ORION (owner, 2026-12-08). This is the only change to the bank's prompt file (F007). |
 
 ## Acceptance Criteria
 
-- [x] The BAHL prompt file in ORION is byte-for-byte identical to the Orion-3 original.
+- [x] The BAHL prompt file in ORION is identical to the Orion-3 original, except for the assistant's name.
 - [x] The classification prompt lists the 15 chapters, read from Redis. Missing chapters stop the
       turn with an error instead of being hidden.
 - [x] The bank's "I do not have that" reply counts as `cannot_confirm`, and "yes" after it hands
@@ -62,7 +62,7 @@ expects (settings, chapter summaries) and adds ORION's sources rule after the fi
 - [x] `uv run pytest` and `uvx ruff check .` pass.
 - [x] With real AI keys: classification returns two of the 15 chapters.
 - [ ] With real AI keys: every answer from the documents has its sources, for the admin (F004).
-      Measured 2026-12-07: 7 of 9 in the first run, 16 of 18 in the last one ([report](../../testing/2026-12-07-first-real-questions.md)).
+      Measured 2026-12-07: 7 of 9 in the first run, 16 of 18 in the second, and 22 of 22 on 2026-12-09 after F007 ([first report](../../testing/2026-12-07-first-real-questions.md)).
 
 ## Technical Approach
 

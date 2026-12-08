@@ -93,3 +93,5 @@ Links to GitHub issues, parent features, related PRs.
 |-----|-------|--------|----------|
 | [B001](B001-qdrant-server-older-than-client.md) | The Qdrant server version is too old for the client | done | P1 |
 | [B002](B002-some-private-data-not-hidden.md) | Some ways of writing a PIN, OTP or CVV are not hidden from the AI | done | P0 |
+| [B003](B003-live-chat-hangs.md) | The website chat can stop responding or lose messages | review | P0 |
+| [B004](B004-table-titles-lost.md) | ORION can give the fee of the wrong card | review | P0 |

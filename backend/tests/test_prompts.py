@@ -11,7 +11,7 @@ from orion import bahl_prompts, prompts, topics
 from orion.prompts import build_classification_prompt, build_system_prompt
 from orion.topics import TopicsUnavailableError
 
-ORIGINAL_SHA256 = "f874ac0aeb2b477edebfe17971fbb50a75a89e2d7231d94f79cac575778e2dff"
+EXPECTED_SHA256 = "1fead4b07dd5b92d254fec2ef1b0b22f143e9ac24b4f657324e98d400463e574"
 STORED = json.dumps({"Deposit": {"query_engine": "deposit", "description": "Savings accounts."}})
 
 
@@ -29,8 +29,8 @@ class FakeRedis:
         return self.value if key == "query_engine:bahl" else None
 
 
-def test_bank_prompt_file_is_unchanged():
-    assert hashlib.sha256(Path(bahl_prompts.__file__).read_bytes()).hexdigest() == ORIGINAL_SHA256
+def test_bank_prompt_file_changes_only_the_name():
+    assert hashlib.sha256(Path(bahl_prompts.__file__).read_bytes()).hexdigest() == EXPECTED_SHA256
 
 
 def test_classification_prompt_lists_stored_and_routing_chapters(monkeypatch):

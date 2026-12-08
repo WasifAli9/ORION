@@ -1,16 +1,35 @@
-from orion.retrieval import Passage, rerank_by_query_terms
+import asyncio
+from types import SimpleNamespace
+
+from orion.config import Settings
+from orion.retrieval import DENSE, Retriever
 
 
-def test_exact_product_moves_up():
-    passages = [
-        Passage(text="Fibre 100 package: Rs 4,000 per month", score=0.9, heading="Fibre 100"),
-        Passage(text="Student discount: 10% on any package", score=0.8, heading="Discounts"),
-        Passage(text="Fibre 50 package: Rs 2,500 per month", score=0.5, heading="Fibre 50"),
-    ]
-    top = rerank_by_query_terms(passages, "fibre 50 price", limit=2)
-    assert top[0].heading == "Fibre 50"
+class FakeClient:
+    """Two topics; the second one has the better matches."""
+
+    async def get_collections(self):
+        return SimpleNamespace(collections=[SimpleNamespace(name="bahl__cards"), SimpleNamespace(name="bahl__loans")])
+
+    async def query_points(self, name, query, using, limit, with_payload):
+        assert using == DENSE
+        best = 0.9 if name == "bahl__loans" else 0.5
+        points = [SimpleNamespace(payload={"text": f"{name} {i}"}, score=best - i / 1000) for i in range(limit)]
+        return SimpleNamespace(points=points)
 
 
-def test_no_terms_keeps_order():
-    passages = [Passage(text="a", score=1.0), Passage(text="b", score=0.5)]
-    assert rerank_by_query_terms(passages, "?", limit=1) == passages[:1]
+class FakeEmbedder:
+    async def embed(self, texts):
+        return [[1.0] for _ in texts]
+
+
+def search(topic):
+    return asyncio.run(Retriever(FakeClient(), Settings(_env_file=None), FakeEmbedder()).search("fee", topic))
+
+
+def test_search_keeps_the_order_by_meaning_and_returns_30_passages():
+    assert [p.text for p in search("cards")] == [f"bahl__cards {i}" for i in range(30)]
+
+
+def test_search_without_a_topic_takes_the_best_of_all_topics():
+    assert [p.text for p in search(None)] == [f"bahl__loans {i}" for i in range(30)]

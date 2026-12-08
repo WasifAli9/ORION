@@ -117,7 +117,9 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
         claimsChecked: event.claimsChecked,
         intent: event.intent,
         outcome: event.outcome,
+        offerEscalation: event.outcome === 'cannot_confirm',
       })
+      setPhase((current) => (current === 'waiting' ? 'chat' : current))
       return
     }
     if (event.type === 'escalated') {

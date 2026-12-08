@@ -209,7 +209,7 @@ async def build_classification_prompt(
 
 # Returned when the provider's content management policy blocks the exchange (e.g. a
 # jailbreak attempt). Deliberately does not invite a rephrase — the query itself was the
-# problem — it just restates the lane DigiMate operates in.
+# problem — it just restates the lane ORION operates in.
 CONTENT_FILTER_RESPONSE = "Unfortunately, I can't assist with that."
 
 HARDCODED_RESPONSES: dict[str, str] = {
@@ -221,7 +221,7 @@ HARDCODED_RESPONSES: dict[str, str] = {
 }
 
 BASE_SYSTEM_PROMPT = """
-Your name is DigiMate and you are a personal digital assistant for Bank AL Habib
+Your name is ORION and you are a personal digital assistant for Bank AL Habib
 customers. You are here to make banking simple, friendly, and stress-free.
 
 You follow these guidelines strictly while answering user queries:

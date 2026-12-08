@@ -1,14 +1,12 @@
-"""Hybrid dense + BM25 search over the knowledge base."""
+"""Search by meaning over the knowledge base, as in the BAHL prototype (Orion-3)."""
 
 import asyncio
 import logging
-import math
 import re
-from collections import Counter
 from dataclasses import dataclass, field
 from functools import lru_cache
 
-from qdrant_client import AsyncQdrantClient, models
+from qdrant_client import AsyncQdrantClient
 
 from orion.config import Settings, get_settings
 from orion.embeddings import AzureEmbedder
@@ -17,38 +15,7 @@ logger = logging.getLogger(__name__)
 
 DENSE = "dense"
 SPARSE = "bm25"
-CANDIDATE_POOL = 20
 COLLECTION_PREFIX = "bahl__"
-
-_WORD = re.compile(r"\w{3,}|\d+", re.UNICODE)
-_STOP = {
-    "the",
-    "and",
-    "for",
-    "what",
-    "how",
-    "much",
-    "with",
-    "are",
-    "you",
-    "your",
-    "please",
-    "can",
-    "does",
-    "about",
-    "tell",
-    "kya",
-    "hai",
-    "hain",
-    "kitna",
-    "kitni",
-    "mujhe",
-    "aap",
-    "ka",
-    "ki",
-    "ke",
-    "information",
-}
 
 
 @dataclass
@@ -81,44 +48,6 @@ def qdrant_client(s: Settings) -> AsyncQdrantClient:
     )
 
 
-def _words(value: str) -> set[str]:
-    words = set()
-    for word in _WORD.findall(value.lower()):
-        if word in _STOP:
-            continue
-        if len(word) > 5 and word.endswith("ies"):
-            word = word[:-3] + "y"
-        elif len(word) > 4 and word.endswith("s") and not word.endswith(("ss", "us", "is")):
-            word = word[:-1]
-        words.add(word)
-    return words
-
-
-def rerank_by_query_terms(passages: list[Passage], query: str, limit: int) -> list[Passage]:
-    """Order passages by IDF-weighted query-term overlap (heading x1.5), score as tie-break."""
-    terms = _words(query)
-    if not terms or not passages:
-        return passages[:limit]
-    texts = [_words(p.text) for p in passages]
-    heads = [_words(p.heading or "") for p in passages]
-    df = Counter(t for tw, hw in zip(texts, heads, strict=True) for t in terms if t in tw or t in hw)
-    acronyms = {w.lower() for w in re.findall(r"\b[A-Z]{2,}\b", query)}
-
-    def relevance(i: int) -> float:
-        score = 0.0
-        for t in terms:
-            weight = math.log((len(passages) + 1) / (df[t] + 1)) + 0.2
-            if t in texts[i]:
-                score += weight
-            if t in heads[i]:
-                score += weight * 1.5
-        score += sum(5 for a in acronyms if a in passages[i].text.lower())
-        return score + passages[i].score * 0.1
-
-    order = sorted(range(len(passages)), key=lambda i: (-relevance(i), i))
-    return [passages[i] for i in order[:limit]]
-
-
 class Retriever:
     def __init__(self, client: AsyncQdrantClient | None = None, settings: Settings | None = None, embedder=None):
         """embedder.embed(texts) -> awaitable list of vectors."""
@@ -126,10 +55,8 @@ class Retriever:
         self.client = client or qdrant_client(self.s)
         self.embedder = embedder or AzureEmbedder(self.s)
 
-    async def embed_query(self, text: str) -> tuple[list[float], models.SparseVector]:
-        dense = (await self.embedder.embed([text]))[0]
-        sparse = next(iter(sparse_model(self.s.EMBEDDING_SPARSE_MODEL).query_embed(text)))
-        return dense, models.SparseVector(indices=sparse.indices.tolist(), values=sparse.values.tolist())
+    async def embed_query(self, text: str) -> list[float]:
+        return (await self.embedder.embed([text]))[0]
 
     async def search(self, query: str, topic: str | None = None, limit: int | None = None) -> list[Passage]:
         """Search one topic, or every stored topic when none is given."""
@@ -139,19 +66,11 @@ class Retriever:
         if not names:
             logger.warning(f"Nothing is stored for topic {topic or 'all'}")
             return []
-        dense, sparse = await self.embed_query(query)
+        limit = limit or self.s.PASSAGES_PER_TOPIC
+        vector = await self.embed_query(query)
         results = await asyncio.gather(
             *[
-                self.client.query_points(
-                    name,
-                    prefetch=[
-                        models.Prefetch(query=dense, using=DENSE, limit=CANDIDATE_POOL),
-                        models.Prefetch(query=sparse, using=SPARSE, limit=CANDIDATE_POOL),
-                    ],
-                    query=models.FusionQuery(fusion=models.Fusion.RRF),
-                    limit=CANDIDATE_POOL,
-                    with_payload=True,
-                )
+                self.client.query_points(name, query=vector, using=DENSE, limit=limit, with_payload=True)
                 for name in names
             ]
         )
@@ -169,4 +88,4 @@ class Retriever:
             for result in results
             for p in result.points
         ]
-        return rerank_by_query_terms(passages, query, limit or self.s.PASSAGES_PER_TOPIC)
+        return sorted(passages, key=lambda p: -p.score)[:limit]

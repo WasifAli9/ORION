@@ -52,7 +52,8 @@ uvx pre-commit install                     # once per clone: run the checks befo
 
 The frontend, once: `cd frontend && npm install`.
 
-`npm run dev` from the repo folder starts Redis, Qdrant, the API, and the website. The website opens after the API health check.
+`./run.sh` from the repo folder starts everything, including PostgreSQL. All commands are in `commands.txt`.
+`npm run dev` starts Redis, Qdrant, the API, and the website. The website opens after the API health check.
 
 ## How we work
 

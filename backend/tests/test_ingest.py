@@ -167,3 +167,70 @@ def test_batches_stay_within_both_limits(monkeypatch):
     assert [len(b) for b in ingest.batch_by_tokens([{"text": "fee"}] * 7)] == [3, 3, 1]
     monkeypatch.setattr(ingest, "MAX_BATCH_TOKENS", 2)
     assert [len(b) for b in ingest.batch_by_tokens([{"text": "fee"}] * 5)] == [2, 2, 1]
+
+
+FEES = """# Schedule of Charges
+
+### Credit Card
+
+**Annual Fee — Primary Card**
+
+| Card | Annual Fee | Condition for a full reversal |
+|---|---|---|
+| Platinum | Rs. 20,000 | Rs. 250,000 spend within 90 days |
+
+**Annual Fee — Supplementary Card** (one amount, *not stacked*)
+
+| Card | Annual Fee | Condition for a full reversal |
+|---|---|---|
+| Platinum | Rs. 8,000 | Rs. 150,000 spend within 90 days |
+
+A reversal is never given on the federal excise duty that was charged on the fee.
+
+| Service | Charge | When the charge is taken |
+|---|---|---|
+| Card upgrade | Rs. 1,000 | Each time a customer asks for a higher card |
+
+**Replacement Fee**
+
+| Card | Charge | When the charge is taken |
+|---|---|---|
+| Green | Rs. 1,600 | Each time a lost or stolen card is replaced |
+
+| Item | Charge | When the charge is taken |
+|---|---|---|
+| Balance inquiry | Rs. 300 | Each time it is done at a machine abroad |
+"""
+
+
+def test_a_bold_title_stays_with_its_own_table_only(tmp_path):
+    path = tmp_path / "fees.md"
+    path.write_text(FEES, encoding="utf-8")
+    chunks = ingest.chunk_document(path, "d", "Schedule of Charges", Settings(_env_file=None))
+
+    def with_text(text):
+        return next(c for c in chunks if text in c["text"] and "|" in c["text"])
+
+    names = ("20,000", "8,000", "Card upgrade", "1,600", "Balance inquiry")
+    primary, supplementary, upgrade, replacement, inquiry = map(with_text, names)
+    assert "#### Replacement Fee" in replacement["text"] and "Replacement Fee" not in inquiry["text"]
+    assert "Primary Card" in primary["text"] and "Supplementary" not in primary["text"]
+    assert "Supplementary Card" in supplementary["text"] and "Primary" not in supplementary["text"]
+    assert "Annual Fee —" not in upgrade["text"]
+    assert all("### Credit Card" in c["text"] for c in (primary, supplementary, upgrade, replacement, inquiry))
+    duty = next(c for c in chunks if "excise duty" in c["text"])
+    assert "Supplementary Card" not in duty["text"].split("A reversal")[0]
+
+
+def test_bold_text_without_a_table_is_unchanged():
+    text = "# Cards\n\n**Note**\n\nCall us.\n"
+    assert ingest.title_tables(text) == text
+
+
+def test_a_table_piece_is_named_after_its_own_section():
+    """The line above "## Cards" was carried over from the piece before."""
+    text = (
+        "# Fees\nNo reversal is given.\n\n## Cards\n### Credit Card\n#### Replacement Fee\n"
+        "| Card | Fee |\n| Gold | Rs. 1,600 |"
+    )
+    assert ingest.section_of(text, "Fees") == "Cards > Credit Card > Replacement Fee"

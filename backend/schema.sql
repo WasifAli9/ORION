@@ -8,7 +8,9 @@ CREATE TABLE IF NOT EXISTS conversations (
     outcome VARCHAR(32),
     started_at TIMESTAMPTZ NOT NULL,
     last_active_at TIMESTAMPTZ NOT NULL,
-    ended_at TIMESTAMPTZ
+    ended_at TIMESTAMPTZ,
+    summary TEXT,
+    summarized_at TIMESTAMPTZ
 );
 
 CREATE INDEX IF NOT EXISTS ix_conversations_business_id ON conversations (business_id);
@@ -23,6 +25,7 @@ CREATE TABLE IF NOT EXISTS messages (
     sources JSON,
     verification JSON,
     timings JSON,
+    model VARCHAR(64),
     created_at TIMESTAMPTZ NOT NULL
 );
 
@@ -34,5 +37,5 @@ CREATE TABLE IF NOT EXISTS alembic_version (
 );
 
 INSERT INTO alembic_version (version_num)
-SELECT '0001'
+SELECT '0002'
 WHERE NOT EXISTS (SELECT 1 FROM alembic_version);

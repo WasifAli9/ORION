@@ -38,13 +38,12 @@ section, with a link if there is one. Customers do not see it. Written in answer
 two topics) and rewrites it as a clear search question. Also spots requests for a person,
 goodbyes and questions outside the business.
 
-**Search** (hybrid search): finding the passages for a question in two ways at once, by meaning
-and by exact words, and combining the results.
+**Search**: finding the passages for a question by meaning.
 
 **Generation**: the second AI call of a turn. It writes the answer from the passages only.
 
 **Check** (verification): before an answer is shown, every number in it (price, fee, date,
-percentage) must appear in the sources it cites. A number that does not is **unsupported**.
+percentage) must appear in the passages the AI read. A number that does not is **unsupported**.
 
 **Retry**: when the check fails, ORION writes the answer once more using only the passages.
 Only one retry is allowed.

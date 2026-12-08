@@ -53,3 +53,17 @@ Both search models run locally, so search is free and fast (about 10 ms per sear
 test). Keyword search is weaker for Urdu script than for English; meaning search still covers
 Urdu. We must compare "meaning only" with "meaning and words" on the same test questions and
 report the result.
+
+## Amended by ticket F007 (2026-12-09)
+
+The owner decided to search like Orion-3: **by meaning only**, 30 passages per topic, without sorting them
+again by matching words. The comparison this ADR asked for, with the same stored documents and the AI
+reading 60 passages:
+
+| Question | Meaning only | Meaning and words |
+|---|---|---|
+| "How many debit cards": cards named, of 10 (8 tries) | 9.0 | 2.9 |
+| Annual locker fee right (5 tries) | 5 | 4 |
+
+Card fee answers were right with both. The word vectors are still stored, so this can be undone without
+storing the documents again.

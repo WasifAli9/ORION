@@ -93,8 +93,7 @@ export const copy = {
     reconnecting: 'Reconnecting',
     offline: 'Offline',
     serverError: 'ORION could not answer just now. Please try again.',
-    greeting:
-      'Ask about bills, packages, or outages. I answer from the business documents, and I will say so if I cannot confirm an answer.',
+    greeting: 'Hello! I am ORION. How can I assist you with your Bank AL Habib needs today?',
     placeholder: 'Type your question…',
     send: 'Send',
     mic: 'Dictate a message',
@@ -228,8 +227,7 @@ export const copy = {
     reconnecting: 'دوبارہ جوڑ رہے ہیں',
     offline: 'آف لائن',
     serverError: 'ORION ابھی جواب نہیں دے سکا۔ براہ کرم دوبارہ کوشش کریں۔',
-    greeting:
-      'بل، پیکجز یا بندش کے بارے میں پوچھیں۔ میں کاروباری دستاویزات سے جواب دیتا ہوں، اور اگر تصدیق نہ ہو سکے تو صاف بتا دوں گا۔',
+    greeting: 'السلام علیکم! میں ORION ہوں۔ آج میں بینک الحبیب کے حوالے سے آپ کی کیا مدد کر سکتا ہوں؟',
     placeholder: 'اپنا سوال لکھیں…',
     send: 'بھیجیں',
     mic: 'آواز سے لکھوائیں',

@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     APP_PORT: int = 8000
     ALLOWED_ORIGINS: str = "http://localhost:5173"
     ADMIN_PASSWORD: str = ""
-    PASSAGES_PER_TOPIC: int = 5
+    PASSAGES_PER_TOPIC: int = 30  # as in the BAHL prototype (Orion-3)
     CHAT_HISTORY_TURNS: int = 6
     SESSION_TTL_SECONDS: int = 1800
     MAX_UPLOAD_MB: int = 20

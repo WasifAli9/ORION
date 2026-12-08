@@ -34,6 +34,8 @@ class Conversation(Base):
     started_at: Mapped[datetime] = mapped_column(default=_now)
     last_active_at: Mapped[datetime] = mapped_column(default=_now)
     ended_at: Mapped[datetime | None]
+    summary: Mapped[str | None] = mapped_column(Text)
+    summarized_at: Mapped[datetime | None]
     messages: Mapped[list["Message"]] = relationship(back_populates="conversation", order_by="Message.id")
 
 
@@ -49,6 +51,7 @@ class Message(Base):
     sources: Mapped[list | None]
     verification: Mapped[dict | None]
     timings: Mapped[dict | None]
+    model: Mapped[str | None] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(default=_now)
     conversation: Mapped[Conversation] = relationship(back_populates="messages")
 
@@ -67,7 +70,7 @@ def start_conversation(db: Session, business_id: str, session_id: str) -> Conver
 
 
 def save_message(db: Session, conversation: Conversation, role: str, text: str, **trace) -> Message:
-    """trace: outcome, topics, sources, verification and timings of an agent answer."""
+    """trace: outcome, topics, sources, verification, timings and model of an agent answer."""
     text = mask_pii(text) if role == "customer" else text
     message = Message(conversation=conversation, role=role, text=text, **trace)
     conversation.last_active_at = _now()

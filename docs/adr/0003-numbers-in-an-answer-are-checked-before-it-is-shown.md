@@ -45,3 +45,10 @@ Numbers are compared after removing commas, currency words and Urdu digits, so "
 "5500" and "۵۵۰۰" match. A correct answer whose number is written differently from the document
 (for example "five thousand") may be refused; we accept that and will measure how often it
 happens. Every answer stores which numbers were checked and which failed, so staff can see why.
+
+## Amended by ticket F007 (2026-12-09)
+
+The numbers are now checked against **all passages the AI read**, not only the ones it cites. Since B004 the
+AI reads up to 60 passages and often leaves some out of its sources, so correct answers were refused
+("PKR 50", "24/7"). An invented number is still refused. The price: a real number used for the wrong product
+is caught less often.

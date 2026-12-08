@@ -29,9 +29,9 @@ SETTINGS = [
 
 
 async def check_embeddings(pipeline) -> str:
-    dense, sparse = await pipeline.retriever.embed_query(QUERY)
-    assert any(dense) and sparse.indices, "empty vectors"
-    return f"{len(dense)} numbers by meaning, {len(sparse.indices)} words"
+    vector = await pipeline.retriever.embed_query(QUERY)
+    assert any(vector), "empty vector"
+    return f"{len(vector)} numbers"
 
 
 async def check_classification(pipeline) -> str:

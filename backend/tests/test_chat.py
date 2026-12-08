@@ -3,11 +3,13 @@
 import asyncio
 import uuid
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 from alembic.config import Config
 from fastapi import WebSocketException
 from sqlalchemy import create_engine
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from alembic import command
@@ -15,7 +17,6 @@ from orion.chat import close_quiet, serve_chat
 from orion.config import Settings
 from orion.db import Conversation, Message, start_conversation
 from orion.sessions import SessionStore
-from pathlib import Path
 
 BACKEND = Path(__file__).parents[1]
 ORIGIN = "http://localhost:5173"
@@ -228,6 +229,7 @@ def test_a_cnic_is_hidden_and_the_source_is_saved(world):
         assert CNIC not in customer.text
         assert "[CNIC]" in customer.text
         assert agent.sources == [{"title": "Fees", "section": "Late fee"}]
+        assert agent.model == world["settings"].FOUNDRY_GENERATION_DEPLOYMENT_NAME
 
 
 def test_asking_for_a_person_escalates_without_a_pretend_reply(world):
@@ -292,7 +294,14 @@ def test_an_unknown_id_starts_an_empty_chat(world):
 def test_an_unknown_website_is_refused(world):
     async def go():
         with pytest.raises(WebSocketException):
-            await serve_chat(FakeSocket("http://evil.example"), None, world["pipeline"], world["store"], world["db"], world["settings"])
+            await serve_chat(
+                FakeSocket("http://evil.example"),
+                None,
+                world["pipeline"],
+                world["store"],
+                world["db"],
+                world["settings"],
+            )
 
     asyncio.run(go())
 
@@ -336,3 +345,73 @@ def test_quiet_chats_are_closed(world):
     assert close_quiet(world["db"], world["settings"]) == 1
     with world["db"]() as db:
         assert db.query(Conversation).one().outcome == "inactive"
+
+
+def ask(client_id, text="What is the late fee?"):
+    return {"type": "message", "client_id": client_id, "text": text, "locale": "en"}
+
+
+def down_db():
+    raise OperationalError("select 1", {}, Exception("down"))
+
+
+def test_an_expired_chat_with_an_open_socket_still_gets_an_answer(world):
+    async def go():
+        socket, task = open_chat(world)
+        await wait_for(socket, 1)
+        world["store"].redis.data.clear()
+        socket.push(ask("c-1"))
+        events = await wait_for(socket, 5)
+        task.cancel()
+        return events
+
+    first, second, *rest = asyncio.run(go())
+    assert second["type"] == "session"
+    assert second["conversation_id"] != first["conversation_id"]
+    assert [event["type"] for event in rest] == ["ack", "typing", "answer"]
+    with world["db"]() as db:
+        assert str(db.query(Conversation).one().id) == second["conversation_id"]
+
+
+def test_a_message_while_waiting_for_a_person_is_saved(world):
+    async def go():
+        socket, task = open_chat(world)
+        await wait_for(socket, 1)
+        socket.push({"type": "human_request"})
+        await wait_for(socket, 2)
+        socket.push(ask("c-1", f"My CNIC is {CNIC}"))
+        events = await wait_for(socket, 5)
+        task.cancel()
+        return events
+
+    assert asyncio.run(go())[4]["type"] == "escalated"
+    assert world["pipeline"].calls == []
+    with world["db"]() as db:
+        last = db.query(Message).order_by(Message.id.desc()).first()
+        assert last.role == "customer"
+        assert "[CNIC]" in last.text
+
+
+def test_a_database_failure_sends_an_error_and_the_next_question_works(world):
+    working = world["db"]
+    state = {"down": True}
+    world["db"] = lambda: down_db() if state["down"] else working()
+
+    async def go():
+        socket, task = open_chat(world)
+        await wait_for(socket, 1)
+        socket.push(ask("c-1"))
+        failed = await wait_for(socket, 4)
+        state["down"] = False
+        socket.push(ask("c-2"))
+        recovered = await wait_for(socket, 7)
+        task.cancel()
+        return failed[3], recovered[6]
+
+    failed, recovered = asyncio.run(go())
+    assert failed["type"] == "error"
+    assert recovered["type"] == "answer"
+
+
+def test_closing_quiet_chats_survives_a_database_failure(world):
+    assert close_quiet(down_db, world["settings"]) == 0

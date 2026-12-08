@@ -16,7 +16,12 @@ uv run uvicorn orion.api:app --reload
 uv run pytest
 ```
 
-Where each module came from: `../history.md`.
+Or run `./run.sh` from the repo folder: it starts the containers, the server and the website.
+
+`schema.sql` creates the same tables as Alembic, for an empty database. Use one or the other.
+
+The website chat connects to `/ws/chat`. `api.py` starts the parts it needs, and `chat.py` handles
+each message. Only websites listed in `ALLOWED_ORIGINS` can connect from a browser.
 
 Never commit `.env`. It is git-ignored; `.env.example` lists every variable.
 

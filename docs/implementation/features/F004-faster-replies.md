@@ -7,7 +7,7 @@ component: cross-service
 story: ""
 owner: "@Hassamra800"
 created: 2026-12-07
-updated: 2026-12-07
+updated: 2026-12-08
 depends_on: [F001-use-bahl-prompts-unchanged, F002-ingest-bahl-knowledge-base]
 ---
 
@@ -56,7 +56,7 @@ contract no longer contain sources for customers.
 - [x] Loading documents asks the backup only after an error, so nothing is paid for twice.
 - [x] The widget and the landing page show no sources.
 - [x] The API contract sends sources only to the admin.
-- [ ] The server calls `warm_up()` when it starts. Comes with the live chat (WebSocket).
+- [x] The server calls `warm_up()` when it starts (done in F005, `api.py`).
 - [ ] The admin panel shows the sources. Comes with the admin panel.
 
 ## Technical Approach

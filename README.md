@@ -7,9 +7,9 @@ ORION is a Final Year Project at COMSATS University Islamabad (BS Software Engin
 2023–2027). Customers will reach it in two ways: a chat box on the business website, and an
 ordinary phone call. The web chat is being built first.
 
-> **Current phase: Development, web chat stage** (as of 8 December 2026).
-> ORION answers real questions from the bank's documents, in a terminal. The website chat is not
-> connected yet. The chat demo is planned for 10 December 2026, and phone calls come
+> **Current phase: Development, web chat stage** (as of 9 December 2026).
+> The website chat is connected to the server, so customers' questions go to the real answer
+> engine. It was tested in a browser in English, Urdu and Roman Urdu. The chat demo is planned for 10 December 2026, and phone calls come
 > after it. See [Where the project is now](#where-the-project-is-now).
 
 ## The team
@@ -61,7 +61,7 @@ Suppose a customer asks, "What is the yearly fee for this card?"
 2. If the customer asked for a person, the chat goes to an operator.
 3. Otherwise, a first AI call works out the topic and rewrites the message as a clear search
    question.
-4. ORION searches the documents by meaning and by exact words at the same time.
+4. ORION searches the documents by meaning.
 5. A second AI call writes an answer using only the passages that were found.
 6. ORION checks every number in that answer. If one is not in the documents, it tries once
    more. If the check fails again, it says it cannot confirm the answer.
@@ -92,15 +92,15 @@ Solid lines are built. Dotted lines are planned.
 flowchart LR
     C([Customer]) --> W[Chat widget<br/>React]
     C -.-> T[Phone channel]
-    W -.-> S[Server<br/>Python, FastAPI]
+    W --> S[Server<br/>Python, FastAPI]
     T -.-> S
     O([Operator and<br/>administrator]) --> AD[Admin page<br/>sample data]
     AD -.-> S
-    S -.-> P[Answer engine]
+    S --> P[Answer engine]
     P --> Q[(Qdrant<br/>document search)]
     P --> AI[AI models<br/>Azure Foundry]
-    S -.-> R[(Redis<br/>active chats)]
-    S -.-> D[(PostgreSQL<br/>saved conversations)]
+    S --> R[(Redis<br/>active chats)]
+    S --> D[(PostgreSQL<br/>saved conversations)]
 ```
 
 ## Where the project is now
@@ -123,19 +123,19 @@ flowchart LR
 | Answer engine: search, sources, number check, one retry | Works with the real AI; a typical answer takes about 5 seconds |
 | Hiding private data | Built and tested |
 | Rules for handing over to a person | Built and tested |
-| Landing page and chat widget | Built ([F006](docs/implementation/features/F006-frontend-polish-sea-background.md)), but the chat shows sample answers |
+| Landing page and chat widget | Built ([F006](docs/implementation/features/F006-frontend-polish-sea-background.md)) |
 | Storing the bank documents for search | Done: all 15 chapters, 157 documents |
-| Bank AL Habib instructions for the AI | In use, word for word ([F001](docs/implementation/features/F001-use-bahl-prompts-unchanged.md)) |
-| Remembering and saving conversations | Built, but the live chat does not use it yet |
+| Bank AL Habib instructions for the AI | In use, word for word except the name ORION ([F001](docs/implementation/features/F001-use-bahl-prompts-unchanged.md)) |
+| Remembering and saving conversations | Built, with a short summary of each finished chat for staff ([F008](docs/implementation/features/F008-chat-summaries.md)) |
 | Daily logs, without customers' messages | Built |
-| Live connection between widget and server | **Next** |
+| Live connection between widget and server | Built ([F005](docs/implementation/features/F005-live-chat-websocket.md)) and tested in a browser |
 | Admin page | Screens built, with sample data and sample logins; not connected to the server |
 | Operator takeover | Screen built with sample data; does not work yet |
-| Speed and quality measurements | [First 11 questions](docs/testing/2026-12-07-first-real-questions.md) tried; full benchmark not built |
+| Speed and quality measurements | [40 fee answers all right, and faster than Orion-3](docs/testing/2026-12-09-answer-length-and-speed.md); full benchmark not built |
 | Phone calls | Starts after the chat demo |
 
-**What stands between us and the demo:** the live connection between the
-widget and the server. Details are in
+**What stands between us and the demo:** a rehearsal. About 30% of all modules together is done (an
+estimate, see the module table in `current-state.md`). Details are in
 [`docs/known-issues.md`](docs/known-issues.md) and
 [`docs/architecture/current-state.md`](docs/architecture/current-state.md).
 
@@ -153,10 +153,10 @@ You need Docker, [uv](https://docs.astral.sh/uv/) (installs the Python packages)
 From the repo folder, after the first-time setup below:
 
 ```bash
-npm run dev
+./run.sh
 ```
 
-That starts Redis, Qdrant, the API at http://localhost:8000, and the website at http://localhost:5173. The website opens after the API health check, so the chat is not left offline. The chat uses `ws://localhost:8000/ws/chat`. Press Ctrl+C to stop the website and the API. PostgreSQL stays the database already installed on this computer.
+That starts PostgreSQL, Redis, Qdrant, the API at http://localhost:8000, and the website at http://localhost:5173. The website opens after the API health check, so the chat is not left offline. The chat uses `ws://localhost:8000/ws/chat`. Press Ctrl+C to stop the website and the API. The containers keep running. All other commands are in [`commands.txt`](commands.txt). On Windows, use `npm run dev`, which does not start PostgreSQL.
 
 **Server**
 
@@ -169,7 +169,7 @@ uv run alembic upgrade head            # create the database tables
 uv run python scripts/data_ingestion.py # store the documents; uses Azure and costs money
 ```
 
-Health is at `http://localhost:8000/health`. You do not need to start `uvicorn` yourself when you use `npm run dev`.
+Health is at `http://localhost:8000/health`. You do not need to start `uvicorn` yourself when you use `./run.sh`.
 
 **Website and admin page** (once, from the repo folder)
 

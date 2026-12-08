@@ -21,6 +21,9 @@ flowchart LR
 > The search also makes one small embedding call per topic (see ADR-0002). If Azure is silent for a
 > few seconds, the same call is also sent to a backup address (F004); it is not a third step.
 
+> **Update, 2026-12-09:** a finished chat also gets one AI call for its summary (F008). It runs in the
+> background, per chat and not per question, so it adds no waiting time for the customer.
+
 ## Why this is not obvious
 
 Every AI call adds waiting time for the customer. Our earlier prototypes measured the

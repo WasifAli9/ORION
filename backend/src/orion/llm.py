@@ -24,9 +24,9 @@ logger = logging.getLogger(__name__)
 
 RETRIABLE = (APIConnectionError, APITimeoutError, RateLimitError, InternalServerError)
 
-# Seconds without a reply before the backup endpoint is asked too. Normal replies are faster.
-CLASSIFICATION_BACKUP_AFTER = 4
-GENERATION_BACKUP_AFTER = 7
+# Seconds without a reply before the backup endpoint is asked too. Most replies are faster.
+CLASSIFICATION_BACKUP_AFTER = 2
+GENERATION_BACKUP_AFTER = 4
 # Opening a connection to Azure takes over a second, so keep it open between a customer's messages.
 KEEP_CONNECTION_SECONDS = 180
 

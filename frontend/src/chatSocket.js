@@ -32,16 +32,13 @@ export function connectChat({ conversationId, onStatus, onSession }) {
     if (stopped) return
     const next = new WebSocket(socketUrl(currentId))
     socket = next
-    next.onopen = () => {
-      if (stopped) return
-      attempt = 0
-      onStatus('ready', 0)
-    }
     next.onmessage = (event) => {
       if (stopped) return
       const message = JSON.parse(event.data)
       if (message.type === 'session' && message.conversation_id) {
         currentId = message.conversation_id
+        attempt = 0
+        onStatus('ready', 0)
         onSession(currentId)
       }
       settle(message)
@@ -49,11 +46,11 @@ export function connectChat({ conversationId, onStatus, onSession }) {
     next.onclose = () => {
       if (socket === next) socket = null
       if (stopped) return
+      failWaiters()
       attempt += 1
       const delay = Math.min(2000, 400 * attempt)
       if (attempt > RECONNECT_LIMIT) {
         onStatus('offline', attempt)
-        failWaiters()
       } else {
         onStatus('reconnecting', attempt)
       }

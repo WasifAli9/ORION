@@ -17,6 +17,7 @@ from orion.pipeline import RAGPipeline
 from orion.prompts import build_classification_prompt
 from orion.retrieval import Retriever
 from orion.sessions import SessionStore
+from orion.summary import summarize_chats
 from orion.topics import publish_topics
 
 settings = get_settings()
@@ -52,6 +53,7 @@ async def lifespan(app: FastAPI):
             except asyncio.CancelledError:
                 return
             await asyncio.to_thread(close_quiet, app.state.db_factory, settings)
+            await summarize_chats(pipeline.llm, app.state.db_factory, settings)
 
     task = asyncio.create_task(sweep())
     try:

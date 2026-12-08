@@ -61,11 +61,16 @@ def section_of(text: str, title: str) -> str | None:
     """The headings a chunk covers, such as "Cards > Fees, Limits"."""
     open_headings: list[tuple[int, str]] = []
     paths = []
+    last_line = ""
     for line in text.splitlines():
         if heading := _heading(line):
             open_headings = [h for h in open_headings if h[0] < heading[0]] + [heading]
         elif re.search(r"\w", line):
             paths.append([name for _, name in open_headings])
+            last_line = line
+    if "|" in last_line:
+        # A table piece holds one table; text above it was carried over from the piece before.
+        paths = paths[-1:]
     shared = commonprefix(paths)
     branches = list(dict.fromkeys(path[len(shared)] for path in paths if len(path) > len(shared)))
     covered = [name for name in shared if name != title]
@@ -74,10 +79,43 @@ def section_of(text: str, title: str) -> str | None:
     return " > ".join(covered) or None
 
 
+def title_tables(text: str) -> str:
+    """Turn a bold line directly above a table into a heading, which the chunker keeps with the table.
+
+    Without it, the primary and supplementary card fees look the same to the AI (B004). After the
+    table the section heading is repeated, so the title does not cover what follows."""
+    lines = text.split("\n")
+    out: list[str] = []
+    section = ""
+    table = ""  # "titled": the title was written; "rows": inside its table; "ended": a blank line came after it
+    for i, line in enumerate(lines):
+        stripped = line.strip()
+        is_row = stripped.startswith("|")
+        if table == "rows" and not stripped:
+            table = "ended"
+        elif table == "ended" and stripped or table == "rows" and not is_row:
+            table = ""
+            if not _heading(line):
+                out += ["", section, ""]
+        elif table == "titled" and is_row:
+            table = "rows"
+        if _heading(line):
+            section = line
+        # A note may follow the bold text: "**Primary Card** (one amount)".
+        if section and re.fullmatch(r"\*\*[^*|]+\*\*:?\s*(?:\*?\([^|]*\)\*?)?", stripped):
+            following = next((later.strip() for later in lines[i + 1 :] if later.strip()), "")
+            if following.startswith("|"):
+                out += ["", f"{'#' * (_heading(section)[0] + 1)} {stripped.replace('*', '')}", ""]
+                table = "titled"
+                continue
+        out.append(line)
+    return "\n".join(out)
+
+
 def chunk_document(path: Path, document_id: str, title: str, s: Settings) -> list[dict]:
     config = ChunkingConfig(chunk_size=s.CHUNK_TOKENS, chunk_overlap=s.CHUNK_OVERLAP_TOKENS)
     meta = ChunkMetadata(document_id=document_id, title=title)
-    chunks = _chunker.chunk(read_text(path), config, meta)
+    chunks = _chunker.chunk(title_tables(read_text(path)), config, meta)
     return [{"text": chunk.text, "heading": section_of(chunk.text, title)} for chunk in chunks]
 
 

@@ -1,13 +1,13 @@
 ---
 feature: Connect the website chat to the server
-status: in-progress
+status: review
 release: "0.1"
 priority: P0
 component: cross-service
 story: ""
 owner: "@Hassamra800"
 created: 2026-12-07
-updated: 2026-12-08
+updated: 2026-12-09
 depends_on: [F001-use-bahl-prompts-unchanged, F002-ingest-bahl-knowledge-base, F003-session-memory, F004-faster-replies]
 ---
 
@@ -43,18 +43,32 @@ Add `WS /ws/chat` to the FastAPI server, following `docs/api-contract.md`. It us
 `db.py` and one shared `RAGPipeline`. The widget gets a WebSocket client in place of
 `demoEngine.js`. Covers FR2.1, FR2.6 to FR2.8 and FR2.10, and puts FR19.1 to FR19.4 into use.
 
+## Progress (2026-12-08)
+
+The server and the chat box are connected (commit `53a39f3`). The hangs, unsaved messages and unclear
+errors found afterwards are fixed in [B003](../bugs/B003-live-chat-hangs.md). A browser test with the
+real AI gave answers in all three languages, kept the product in a follow-up, and kept the chat after
+a refresh.
+
+Still open:
+
+- The speed measurement in the browser (see Latency below). Five answers took 4.0 to 5.1 seconds,
+  which is too few for a P50.
+- The chat box shows "offline" after 5 failed reconnects but keeps trying, every 2 seconds.
+- `demoEngine.js` is no longer used and can be deleted.
+
 ## Acceptance Criteria
 
-- [ ] A question typed in the browser gets a real answer, in English, Urdu and Roman Urdu.
-- [ ] A follow-up such as "and the replacement fee?" keeps the earlier product.
-- [ ] Refreshing the page keeps the chat. An expired chat starts empty.
-- [ ] Every message is saved in PostgreSQL, with private data hidden and the sources kept.
-- [ ] No message to the customer contains sources.
-- [ ] "I want to talk to a person" shows the waiting message. No pretend operator joins.
-- [ ] The customer sees a clear message when Redis or Azure is down.
-- [ ] Only the websites in `ALLOWED_ORIGINS` can connect.
-- [ ] Quiet chats are closed as `inactive` after 30 minutes.
-- [ ] `uv run pytest` and `npm run build` pass.
+- [x] A question typed in the browser gets a real answer, in English, Urdu and Roman Urdu.
+- [x] A follow-up such as "and the replacement fee?" keeps the earlier product.
+- [x] Refreshing the page keeps the chat. An expired chat starts empty.
+- [x] Every message is saved in PostgreSQL, with private data hidden and the sources kept.
+- [x] No message to the customer contains sources.
+- [x] "I want to talk to a person" shows the waiting message. No pretend operator joins.
+- [x] The customer sees a clear message when Redis or Azure is down.
+- [x] Only the websites in `ALLOWED_ORIGINS` can connect. (Programs that send no `Origin`, unlike browsers, are let in.)
+- [x] Quiet chats are closed as `inactive` after 30 minutes.
+- [x] `uv run pytest` and `npm run build` pass (178 tests, 2026-12-08).
 
 ## Technical Approach
 
@@ -97,10 +111,9 @@ None. The tables from F003 are enough.
 Operator replies and the case list (Module 10), the admin panel, voice, sentiment, and saving the
 satisfaction rating.
 
-## Open question
+## Decision
 
-- **For Hassam to decide: which name does the customer see?** The AI calls itself DigiMate; the chat box says ORION.
-  Suggestion: DigiMate in the chat box. This does not block the start.
+The customer sees the name ORION everywhere (owner, 2026-12-08, F007).
 
 ## Dependencies
 
@@ -139,12 +152,14 @@ F001 to F004. PostgreSQL, Redis and Qdrant must be running.
 ## Files Affected
 
     backend/
-      src/orion/api.py, chat.py
+      src/orion/api.py, chat.py, sessions.py
+      schema.sql (new)
       tests/test_chat.py (new)
     frontend/
-      src/chatSocket.js (new)
+      src/chatSocket.js, chatText.jsx (new)
       src/components/ChatWidget.jsx
-      src/demoEngine.js, config.js, i18n.js
+      src/config.js, i18n.js
+    package.json, scripts/dev.mjs (new)
     docs/
       api-contract.md
 

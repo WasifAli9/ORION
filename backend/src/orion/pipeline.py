@@ -7,7 +7,6 @@ import re
 import time
 from dataclasses import dataclass, field
 from datetime import datetime
-from itertools import zip_longest
 from zoneinfo import ZoneInfo
 
 from openai import BadRequestError
@@ -23,7 +22,9 @@ from orion.prompts import (
     FIXED_REPLIES,
     RETRY_INSTRUCTIONS,
     ROUTING_CHAPTERS,
+    SOURCES_REMINDER,
     build_system_prompt,
+    instant_reply,
 )
 from orion.retrieval import Passage
 from orion.timing import log_latency_summary, record_step, start_latency_tracking
@@ -36,6 +37,7 @@ MAX_TOPICS = 2
 CLASSIFICATION_HISTORY_TURNS = 2
 CLASSIFICATION_HISTORY_ASSISTANT_CHARS = 200
 CLASSIFICATION_TTL = 900
+GENERATION_TEMPERATURE = 0.7  # as in the BAHL prototype (Orion-3)
 _NO_ANSWER = re.compile(r"\bSOURCES[\s*_]*:[\s*_]*unavailable\b", re.I)
 _URDU_SCRIPT = re.compile(r"[؀-ۿ]")
 _ROMAN_URDU = re.compile(
@@ -103,7 +105,7 @@ class RAGPipeline:
             record_step(step, time.time() - start)
 
     async def warm_up(self) -> None:
-        """Open the Azure connections and load the keyword model, so the first question does not wait for them."""
+        """Open the Azure connections, so the first question does not wait for them."""
         hello = [{"role": "user", "content": "Reply with ok"}]
         results = await asyncio.gather(
             self.llm.chat(hello, generation_deployment(self.s)),
@@ -163,12 +165,10 @@ class RAGPipeline:
             ]
         )
         seen, merged = set(), []
-        # Best passage of each topic first.
-        for rank in zip_longest(*results):
-            for p in rank:
-                if p and p.text not in seen:
-                    seen.add(p.text)
-                    merged.append(p)
+        for p in (p for found in results for p in found):
+            if p.text not in seen:
+                seen.add(p.text)
+                merged.append(p)
         record_step("RetrievalTime", time.time() - start)
         return merged
 
@@ -185,8 +185,9 @@ class RAGPipeline:
             {"role": "system", "content": self._system_prompt(passages) + extra},
             *history[-self.s.CHAT_HISTORY_TURNS * 2 :],
             {"role": "user", "content": query},
+            {"role": "system", "content": SOURCES_REMINDER},
         ]
-        answer = await self._chat(messages, generation_deployment(self.s), step)
+        answer = await self._chat(messages, generation_deployment(self.s), step, temperature=GENERATION_TEMPERATURE)
         if not answer.strip():
             messages[0]["content"] = self._system_prompt(passages[:3])
             answer = await self._chat(messages, generation_deployment(self.s), "EmptyRetryTime")
@@ -220,6 +221,8 @@ class RAGPipeline:
         trigger = escalation_trigger(masked, last_agent_message, unresolved_count)
         if trigger:
             return done(answer="", outcome="escalate", escalation_trigger=trigger)
+        if reply := instant_reply(masked):
+            return done(answer=reply, outcome="fixed")
 
         try:
             chapters = await self.classify(masked, history, conversation_id)
@@ -246,18 +249,16 @@ class RAGPipeline:
         source_map = {
             str(i): {"document_name": p.title, "heading": p.heading, "url": p.url} for i, p in enumerate(passages, 1)
         }
-        cited = [passages[i - 1] for i in ids if 0 < i <= len(passages)]
 
         t = time.time()
-        check = verify_answer(answer, [p.text for p in (cited or passages)])
+        check = verify_answer(answer, [p.text for p in passages])
         record_step("VerificationTime", time.time() - t)
         outcome = "verified" if ids else "small_talk"
 
         if not check.passed:
             draft = await self.generate(masked, passages, history, extra=RETRY_INSTRUCTIONS, step="RetryGenerationTime")
             answer, ids = extract_source_ids(draft)
-            cited = [passages[i - 1] for i in ids if 0 < i <= len(passages)]
-            check = verify_answer(answer, [p.text for p in (cited or passages)])
+            check = verify_answer(answer, [p.text for p in passages])
             outcome = "retried_verified"
         if not check.passed or _NO_ANSWER.search(draft):
             return done(

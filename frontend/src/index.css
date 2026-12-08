@@ -2238,3 +2238,76 @@ header.admin-card {
     transform: none;
   }
 }
+
+/* Answers written by the AI in Markdown */
+.chat-text {
+  overflow-wrap: anywhere;
+}
+
+.chat-text > * + * {
+  margin-top: 0.6rem;
+}
+
+.chat-text :is(h1, h2, h3, h4, h5, h6) {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.chat-text > * + :is(h1, h2, h3, h4, h5, h6) {
+  margin-top: 1rem;
+}
+
+.chat-text :is(ul, ol) {
+  padding-inline-start: 1.15rem;
+}
+
+.chat-text ul {
+  list-style: disc;
+}
+
+.chat-text ol {
+  list-style: decimal;
+}
+
+.chat-text li + li,
+.chat-text li > :is(ul, ol) {
+  margin-top: 0.3rem;
+}
+
+.chat-text li::marker {
+  color: #b49a66;
+}
+
+.chat-text strong {
+  font-weight: 600;
+}
+
+.chat-text a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.chat-table {
+  overflow-x: auto;
+}
+
+.chat-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+.chat-table :is(th, td) {
+  min-width: 5.5rem;
+  padding: 0.4rem 0.5rem;
+  border-bottom: 1px solid rgba(180, 154, 102, 0.4);
+  overflow-wrap: normal;
+  text-align: start;
+  vertical-align: top;
+}
+
+.chat-table th {
+  font-weight: 600;
+}
