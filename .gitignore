@@ -24,8 +24,11 @@ history.md
 # Image archives
 *.tar.gz
 
-# Personal Claude Code settings (machine-specific hooks)
-.claude/settings.local.json
+# Local agent settings
+.claude/
 
 # Local knowledge graph (contains converted SRS text)
 graphify-out/
+
+# Local requirements, mockups, and source documents
+Requirements/

@@ -10,7 +10,8 @@ import {
 } from '../demoEngine'
 import { copy } from '../i18n'
 import { clearSession, loadSession, saveSession } from '../session'
-import { IconChat, IconClose, IconMic, IconSend } from './Icons'
+import { IconCheck, IconClose, IconMic, IconSend } from './Icons'
+import ThemeButton from './ThemeButton'
 
 function uid() {
   return crypto.randomUUID()
@@ -20,7 +21,7 @@ function greetingMessage(text) {
   return { id: 'greeting', role: 'ai', text, animate: false }
 }
 
-export default function ChatWidget({ locale, onLocale, open, onOpenChange, presentation }) {
+export default function ChatWidget({ locale, onLocale, open, onOpenChange, presentation, theme, resolved, onTheme }) {
   const t = copy[locale] ?? copy.en
   const stored = useMemo(() => loadSession(SESSION_TTL_MS), [])
   const [messages, setMessages] = useState(() => stored?.messages ?? [greetingMessage(t.greeting)])
@@ -246,14 +247,14 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
 
   if (!open) {
     return (
-      <button
-        type="button"
-        className="btn-brand fixed bottom-5 right-5 z-40 grid h-14 w-14 place-items-center rounded-full shadow-panel"
-        onClick={() => onOpenChange(true)}
-        aria-label={t.openChat}
-      >
-        <IconChat className="h-6 w-6" />
-      </button>
+        <button
+          type="button"
+          className="logo-launch fixed bottom-5 right-5 z-40 grid h-14 w-14 place-items-center rounded-full transition hover:scale-105"
+          onClick={() => onOpenChange(true)}
+          aria-label={t.openChat}
+        >
+          <img src="/logo.png" alt="" className="h-auto w-[72%] object-contain" />
+        </button>
     )
   }
 
@@ -261,37 +262,42 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
     <section
       dir={t.dir}
       lang={locale}
-      className="glass-panel panel-in fixed inset-0 z-40 flex h-[100dvh] w-full flex-col overflow-hidden md:inset-y-0 md:left-auto md:right-0 md:h-[100dvh] md:w-[480px]"
+      className="chat-panel glass-panel panel-in fixed inset-0 z-40 flex h-[100dvh] w-full flex-col overflow-hidden md:inset-y-0 md:left-auto md:right-0 md:h-[100dvh] md:w-[480px]"
       aria-label={t.widgetTitle}
     >
-      <header className="flex items-start gap-3 bg-deep px-4 py-3 text-white">
-        <span className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${statusColor}`} />
+      <header className="chat-head">
+        <img src="/logo.png" alt="" className="chat-mark" />
         <div className="min-w-0 flex-1">
-          <h2 className="font-display text-sm font-semibold">{t.widgetTitle}</h2>
-          <p className="text-xs text-white/75">
-            {t.widgetStatus} · {statusLabel}
-            {connection === 'reconnecting' ? ` · ${t.attempt} ${attempt} ${t.of} ${RECONNECT_LIMIT}` : ''}
+          <h2 className="font-display text-sm font-semibold text-navy">{t.widgetTitle}</h2>
+          <p className="mt-0.5 flex items-center gap-1.5 text-xs text-ink">
+            {connection !== 'ready' ? <span className={`live-dot h-2 w-2 shrink-0 rounded-full ${statusColor}`} /> : null}
+            <span>
+              {t.widgetStatus}
+              {connection !== 'ready' ? ` · ${statusLabel}` : ''}
+              {connection === 'reconnecting' ? ` · ${t.attempt} ${attempt} ${t.of} ${RECONNECT_LIMIT}` : ''}
+            </span>
           </p>
         </div>
         <div className="flex items-center gap-1">
+          <ThemeButton mode={theme} resolved={resolved} onTheme={onTheme} t={t} />
           {['en', 'ur'].map((code) => (
             <button
               key={code}
               type="button"
-              className={`rounded-md px-1.5 py-1 text-[11px] font-semibold uppercase ${locale === code ? 'bg-white text-deep' : 'text-white/70 hover:text-white'}`}
+              className={`chat-lang ${locale === code ? 'is-on' : ''}`}
               onClick={() => onLocale(code)}
               aria-pressed={locale === code}
             >
               {code}
             </button>
           ))}
-          <button type="button" className="rounded-md p-1.5 text-white/80 hover:bg-white/10 hover:text-white" onClick={() => onOpenChange(false)} aria-label={t.close}>
+          <button type="button" className="icon-btn" onClick={() => onOpenChange(false)} aria-label={t.close}>
             <IconClose />
           </button>
         </div>
       </header>
 
-      <p className="border-b border-navy/5 px-4 py-2 text-[11px] leading-5 text-ink">{t.disclosure}</p>
+      <p className="chat-note">{t.disclosure}</p>
       {presentation ? (
         <p className="bg-warning/20 px-4 py-1 text-[11px] font-medium text-deep">{t.presentation}</p>
       ) : null}
@@ -303,16 +309,16 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
         </p>
       ) : null}
 
-      <div ref={threadRef} className="flex-1 space-y-3 overflow-y-auto px-4 py-4" aria-live="polite">
+      <div ref={threadRef} className="chat-thread flex-1 space-y-3 overflow-y-auto px-4 py-4" aria-live="polite">
         {messages.map((message) => (
           <Message key={message.id} message={message} t={t} presentation={presentation} actionsEnabled={phase === 'chat' && !pending} onTalkHuman={onTalkHuman} onNoThanks={onNoThanks} />
         ))}
         {pending && waitKind === 'ai' ? (
           <p className="flex items-center gap-2 text-xs text-ink">
             <span className="flex gap-1" aria-hidden="true">
-              <span className="dot-pulse h-1.5 w-1.5 rounded-full bg-teal-deep" />
-              <span className="dot-pulse h-1.5 w-1.5 rounded-full bg-teal-deep [animation-delay:150ms]" />
-              <span className="dot-pulse h-1.5 w-1.5 rounded-full bg-teal-deep [animation-delay:300ms]" />
+              <span className="dot-pulse h-1.5 w-1.5 rounded-full bg-brass" />
+              <span className="dot-pulse h-1.5 w-1.5 rounded-full bg-brass [animation-delay:150ms]" />
+              <span className="dot-pulse h-1.5 w-1.5 rounded-full bg-brass [animation-delay:300ms]" />
             </span>
             {t.preparing}
           </p>
@@ -333,16 +339,16 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
 
       {phase === 'chat' || phase === 'operator' ? (
         <form
-          className="border-t border-white/80 px-3 pb-3 pt-2"
+          className="chat-compose"
           onSubmit={(event) => {
             event.preventDefault()
             sendText(draft)
           }}
         >
-          {voiceNote ? <p className="px-1 pb-1 text-xs text-teal-deep">{voiceNote}</p> : null}
+          {voiceNote ? <p className="px-1 pb-1 text-xs text-brass">{voiceNote}</p> : null}
           {voiceError ? <p className="px-1 pb-1 text-xs text-critical" role="alert">{voiceError}</p> : null}
-          {listening ? <p className="px-1 pb-1 text-xs text-navy">{t.listening}</p> : null}
-          <div className="flex items-end gap-2 rounded-card border border-navy/10 bg-white/80 p-1.5 shadow-soft">
+          {listening ? <p className="px-1 pb-1 text-xs text-[#e8e4da]">{t.listening}</p> : null}
+          <div className="chat-field">
             <label className="sr-only" htmlFor="orion-draft">{t.placeholder}</label>
             <textarea
               id="orion-draft"
@@ -351,7 +357,7 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
               maxLength={MESSAGE_MAX}
               value={draft}
               placeholder={t.placeholder}
-              className="max-h-28 flex-1 resize-none bg-transparent px-2 py-2 text-sm text-deep outline-none placeholder:text-ink/70"
+              className="max-h-28 flex-1 resize-none bg-transparent px-2 py-2 text-sm text-[#f8f7f2] outline-none placeholder:text-[#8993a1]"
               onChange={(event) => {
                 setDraft(event.target.value.slice(0, MESSAGE_MAX))
                 event.target.style.height = 'auto'
@@ -366,7 +372,7 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
             />
             <button
               type="button"
-              className={`grid h-9 w-9 place-items-center rounded-full transition hover:bg-mist ${listening ? 'bg-critical/10 text-critical' : 'text-navy'}`}
+              className={`chat-mic ${listening ? 'is-on' : ''}`}
               aria-label={t.mic}
               aria-pressed={listening}
               onClick={listening ? stopVoice : startVoice}
@@ -382,14 +388,14 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
               <IconSend />
             </button>
           </div>
-          <div className="mt-1 flex items-center justify-between px-1 text-[11px] text-ink">
+          <div className="mt-1 flex items-center justify-between px-1 text-[11px] text-[#8993a1]">
             <span>{draft.length > 0 ? `${draft.length}/${MESSAGE_MAX} ${t.chars}` : ''}</span>
           </div>
           <div className="mt-1 flex items-center justify-between px-1">
-            <button type="button" className="text-xs font-medium text-teal-deep underline-offset-2 hover:underline disabled:opacity-40" onClick={onTalkHuman} disabled={phase === 'operator' || pending}>
+            <button type="button" className="chat-chip" onClick={onTalkHuman} disabled={phase === 'operator' || pending}>
               {t.talkHuman}
             </button>
-            <button type="button" className="text-xs text-ink hover:text-deep" onClick={() => setSheet('end')}>
+            <button type="button" className="chat-end" onClick={() => setSheet('end')}>
               {t.endChat}
             </button>
           </div>
@@ -398,11 +404,11 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
 
       {sheet === 'end' ? (
         <div className="absolute inset-0 grid place-items-end bg-deep/30 p-4 backdrop-blur-sm">
-          <div className="w-full rounded-card bg-white p-4 shadow-panel" role="dialog" aria-modal="true" aria-labelledby="end-title">
+          <div className="glass-card w-full rounded-[22px] p-4" role="dialog" aria-modal="true" aria-labelledby="end-title">
             <h3 id="end-title" className="font-display text-base font-semibold">{t.endTitle}</h3>
             <p className="mt-1 text-sm text-ink">{t.endBody}</p>
             <div className="mt-4 flex justify-end gap-2">
-              <button type="button" className="rounded-control px-3 py-2 text-sm text-navy hover:bg-mist" onClick={() => setSheet(null)}>
+              <button type="button" className="rounded-control px-3 py-2 text-sm text-navy hover:bg-surface" onClick={() => setSheet(null)}>
                 {t.keepChatting}
               </button>
               <button
@@ -438,20 +444,30 @@ function Message({ message, t, presentation, actionsEnabled, onTalkHuman, onNoTh
       <div
         className={
           mine
-            ? 'rounded-card rounded-br-md bg-teal-deep px-3 py-2 text-sm leading-6 text-white'
-            : `glass-bubble rounded-card rounded-bl-md px-3 py-2 text-sm leading-6 text-deep ${operator ? 'border-s-2 border-navy' : ''}`
+            ? 'chat-bubble chat-mine rounded-[18px] rounded-br-md bg-slate px-3 py-2 text-sm leading-6 text-white'
+            : `chat-bubble glass-bubble rounded-[18px] rounded-bl-md px-3 py-2 text-sm leading-6 ${operator ? 'border-s-2 border-brass' : ''}`
         }
       >
         <p>{message.text}</p>
+        {message.sources?.length ? (
+          <ul className="mt-2 space-y-1">
+            {message.sources.map((source) => (
+              <li key={`${source.title}-${source.section}`} className="flex items-start gap-1 text-[11px] text-brass-ink">
+                <IconCheck className="mt-0.5 shrink-0" />
+                <span>{source.title} · {source.section}</span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
         {message.claimsChecked ? (
           <p className="mt-1 text-[11px] text-success">{message.claimsChecked} {t.claims}</p>
         ) : null}
         {message.offerEscalation ? (
           <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" className="rounded-control border border-navy/15 bg-white px-2.5 py-1.5 text-xs font-medium text-navy hover:border-teal disabled:opacity-40" onClick={onTalkHuman} disabled={!actionsEnabled}>
+            <button type="button" className="rounded-full border border-navy/15 bg-white/80 px-2.5 py-1.5 text-xs font-medium text-navy transition hover:-translate-y-px hover:border-brass disabled:opacity-40 dark:bg-white/10" onClick={onTalkHuman} disabled={!actionsEnabled}>
               {t.talkPerson}
             </button>
-            <button type="button" className="rounded-control px-2.5 py-1.5 text-xs font-semibold text-teal-deep hover:bg-white/70 disabled:opacity-40" onClick={onNoThanks} disabled={!actionsEnabled}>
+            <button type="button" className="rounded-control px-2.5 py-1.5 text-xs font-semibold text-brass-ink hover:bg-white/70 disabled:opacity-40" onClick={onNoThanks} disabled={!actionsEnabled}>
               {t.noThanks}
             </button>
           </div>
@@ -476,7 +492,7 @@ function RatingBar({ t, onRate, onSkip }) {
           <button
             key={score}
             type="button"
-            className="grid h-9 w-9 place-items-center rounded-control border border-navy/10 bg-white text-sm font-semibold text-navy transition hover:-translate-y-px hover:border-teal hover:bg-mist"
+            className="chat-score"
             onClick={() => onRate(score)}
           >
             {score}
