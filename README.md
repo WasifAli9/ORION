@@ -134,17 +134,40 @@ flowchart LR
 | Speed and quality measurements | [40 fee answers all right, and faster than Orion-3](docs/testing/2026-12-09-answer-length-and-speed.md); full benchmark not built |
 | Phone calls | Starts after the chat demo |
 
-**What stands between us and the demo:** a rehearsal. About 30% of all modules together is done (an
-estimate, see the module table in `current-state.md`). Details are in
+**What stands between us and the demo:** a rehearsal. Details are in
 [`docs/known-issues.md`](docs/known-issues.md) and
 [`docs/architecture/current-state.md`](docs/architecture/current-state.md).
 
+### Module progress
+
+About 30% of all modules together (9 December 2026). These are estimates of how many SRS features work today.
+[Details per module](docs/architecture/current-state.md#srs-modules).
+
+| Module | Done |
+|---|---|
+| 1. Web chat widget | 55% |
+| 2. Phone channel | 0% |
+| 3. Voice activation | 0% |
+| 4. Speech (STT and TTS) | 0% |
+| 5. Sentiment | 0% |
+| 6. Semantic analysis | 30% |
+| 7. AI orchestrator | 60% |
+| 8. Documents and search | 50% |
+| 9. Sessions and memory | 80% |
+| 10. Escalation | 25% |
+| 11. Admin dashboard | 15% |
+
 ### What comes next
 
-1. **Chat demo:** a real question answered in the browser.
-2. **After the demo:** connecting the dashboard to real data, real staff logins, and detecting when a customer is upset.
-3. **Phone channel:** customers call a normal number and speak with ORION. It will reuse the
-   same answer engine. We also plan to train a speech recognition model on Pakistani speech.
+1. **Now:** rehearse the chat demo of 10 December.
+2. **Next step, Module 10 (simple version):** when a customer asks for a person, save a case and show staff
+   the list. Today nobody sees these customers.
+3. **Module 11:** real staff logins, then real chats, sources and cases in the admin page.
+4. **Module 10 (full version):** an operator replies inside the chat.
+5. **Modules 5, 4, 2 and 3:** detecting upset customers, speech, the phone channel and voice activation. The
+   phone will use the same answer engine, with a speech model trained on Pakistani speech.
+
+Start now, because they take weeks: Urdu speech recordings and choosing a phone (SIP) provider.
 
 ## Run it on your computer
 
