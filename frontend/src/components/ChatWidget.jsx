@@ -1,13 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { connectChat } from '../chatSocket'
+import { ChatText } from '../chatText'
 import { MESSAGE_MAX, RECONNECT_LIMIT, SESSION_TTL_MS } from '../config'
-import {
-  classifyTurn,
-  declineFollowUp,
-  operatorAck,
-  operatorGreeting,
-  previewReply,
-  wantsHuman,
-} from '../demoEngine'
 import { copy } from '../i18n'
 import { clearSession, loadSession, saveSession } from '../session'
 import { IconClose, IconMic, IconSend } from './Icons'
@@ -33,15 +27,17 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
   const [voiceError, setVoiceError] = useState('')
   const [sheet, setSheet] = useState(null)
   const [rating, setRating] = useState(stored?.rating ?? null)
-  const [connection, setConnection] = useState('ready')
+  const [connection, setConnection] = useState('reconnecting')
   const [attempt, setAttempt] = useState(0)
   const [waitKind, setWaitKind] = useState(null)
   const threadRef = useRef(null)
   const inputRef = useRef(null)
   const recognitionRef = useRef(null)
-  const sessionId = useRef(stored?.id ?? uid())
-  const acked = useRef(new Set(stored?.acked ?? []))
+  const sessionId = useRef(stored?.live ? stored.id : uid())
+  const [serverId, setServerId] = useState(stored?.live ? stored.id : '')
+  const [chatKey, setChatKey] = useState(0)
   const busy = useRef(false)
+  const socketRef = useRef(null)
 
   useEffect(() => {
     setMessages((current) => {
@@ -55,13 +51,13 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
   useEffect(() => {
     if (phase === 'done') return
     saveSession({
-      id: sessionId.current,
+      id: serverId || sessionId.current,
+      live: Boolean(serverId),
       phase,
       rating,
       messages,
-      acked: [...acked.current],
     })
-  }, [messages, phase, rating])
+  }, [messages, phase, rating, serverId])
 
   useEffect(() => {
     const node = threadRef.current
@@ -92,77 +88,75 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
 
   useEffect(() => () => recognitionRef.current?.abort(), [])
 
+  useEffect(() => {
+    const conn = connectChat({
+      conversationId: serverId,
+      onStatus: (status, next) => {
+        setConnection(status)
+        setAttempt(next || 0)
+      },
+      onSession: (id) => {
+        sessionId.current = id
+        setServerId(id)
+      },
+    })
+    socketRef.current = conn
+    return () => conn.close()
+  }, [chatKey])
+
   function push(message) {
     setMessages((current) => [...current, { animate: true, ...message }])
   }
 
-  async function handoff() {
-    push({ id: uid(), role: 'system', text: t.waiting })
-    setWaitKind('human')
-    await wait(900)
-    push({ id: uid(), role: 'system', text: t.joined })
-    push({ id: uid(), role: 'operator', text: operatorGreeting(locale) })
-    setPhase('operator')
+  function showReply(event) {
+    if (event.type === 'answer') {
+      push({
+        id: event.id || uid(),
+        role: 'ai',
+        text: event.text,
+        claimsChecked: event.claimsChecked,
+        intent: event.intent,
+        outcome: event.outcome,
+      })
+      return
+    }
+    if (event.type === 'escalated') {
+      push({ id: uid(), role: 'system', text: t.waiting })
+      setPhase('waiting')
+      return
+    }
+    push({ id: uid(), role: 'system', text: event.message || t.serverError })
   }
 
   async function sendText(raw) {
     const text = raw.trim()
     if (!text || text.length > MESSAGE_MAX || busy.current || phase === 'rating' || phase === 'done') return
-    const requestId = uid()
-    if (acked.current.has(requestId)) return
     busy.current = true
-    acked.current.add(requestId)
     setPending(true)
-
-    const turn = classifyTurn(text)
-    push({ id: uid(), role: 'customer', text, requestId, ...turn })
+    setWaitKind(phase === 'waiting' ? 'human' : 'ai')
+    push({ id: uid(), role: 'customer', text })
     setDraft('')
     setVoiceNote('')
     setVoiceError('')
-
     try {
-      if (phase === 'operator') {
-        setWaitKind('human')
-        await wait(700)
-        push({ id: uid(), role: 'operator', text: operatorAck(locale) })
-        return
-      }
-
-      if (wantsHuman(text)) {
-        await handoff()
-        return
-      }
-
-      setWaitKind('ai')
-      const answer = await previewReply(text, locale)
-      push({ id: uid(), role: 'ai', ...answer })
-      setConnection('ready')
-      setAttempt(0)
-    } catch {
-      await reconnect()
+      const event = await socketRef.current.sendMessage(text, locale)
+      showReply(event)
     } finally {
       setWaitKind(null)
       setPending(false)
       busy.current = false
     }
-  }
-
-  async function reconnect() {
-    setConnection('reconnecting')
-    for (let next = 1; next <= RECONNECT_LIMIT; next += 1) {
-      setAttempt(next)
-      await wait(400 * next)
-    }
-    setConnection('offline')
   }
 
   async function onTalkHuman() {
     if (busy.current || phase !== 'chat') return
     busy.current = true
     setPending(true)
-    push({ id: uid(), role: 'customer', text: t.talkHuman, ...classifyTurn('human') })
+    setWaitKind('human')
+    push({ id: uid(), role: 'customer', text: t.talkHuman })
     try {
-      await handoff()
+      const event = await socketRef.current.requestHuman()
+      showReply(event)
     } finally {
       setWaitKind(null)
       setPending(false)
@@ -170,46 +164,37 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
     }
   }
 
-  async function onNoThanks() {
-    if (busy.current || phase !== 'chat') return
-    busy.current = true
-    setPending(true)
-    setWaitKind('ai')
-    push({ id: uid(), role: 'customer', text: t.noThanks, intent: 'general', sentiment: 'neutral' })
-    try {
-      await wait(600)
-      push({ id: uid(), role: 'ai', text: declineFollowUp(locale) })
-    } finally {
-      setWaitKind(null)
-      setPending(false)
-      busy.current = false
-    }
+  function onNoThanks() {
+    sendText(t.noThanks)
   }
 
   function finish(nextRating) {
     setRating(nextRating)
     setPhase('done')
     setSheet(null)
+    socketRef.current?.end()
     saveSession({
-      id: sessionId.current,
+      id: serverId || sessionId.current,
+      live: Boolean(serverId),
       phase: 'done',
       rating: nextRating,
       messages,
-      acked: [...acked.current],
     })
   }
 
   function startNew() {
+    socketRef.current?.end()
     clearSession()
     sessionId.current = uid()
-    acked.current = new Set()
+    setServerId('')
     setMessages([greetingMessage(t.greeting)])
     setPhase('chat')
     setRating(null)
     setDraft('')
-    setConnection('ready')
+    setConnection('reconnecting')
     setAttempt(0)
     setSheet(null)
+    setChatKey((key) => key + 1)
   }
 
   function startVoice() {
@@ -337,7 +322,7 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
         </div>
       ) : null}
 
-      {phase === 'chat' || phase === 'operator' ? (
+      {phase === 'chat' || phase === 'waiting' ? (
         <form
           className="chat-compose"
           onSubmit={(event) => {
@@ -392,7 +377,7 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
             <span>{draft.length > 0 ? `${draft.length}/${MESSAGE_MAX} ${t.chars}` : ''}</span>
           </div>
           <div className="mt-1 flex items-center justify-between px-1">
-            <button type="button" className="chat-chip" onClick={onTalkHuman} disabled={phase === 'operator' || pending}>
+            <button type="button" className="chat-chip" onClick={onTalkHuman} disabled={phase !== 'chat' || pending}>
               {t.talkHuman}
             </button>
             <button type="button" className="chat-end" onClick={() => setSheet('end')}>
@@ -448,7 +433,7 @@ function Message({ message, t, presentation, actionsEnabled, onTalkHuman, onNoTh
             : `chat-bubble glass-bubble rounded-[18px] rounded-bl-md px-3 py-2 text-sm leading-6 ${operator ? 'border-s-2 border-brass' : ''}`
         }
       >
-        <p>{message.text}</p>
+        {mine ? <p className="whitespace-pre-wrap">{message.text}</p> : <ChatText text={message.text} />}
         {message.claimsChecked ? (
           <p className="mt-1 text-[11px] chat-claims">{message.claimsChecked} {t.claims}</p>
         ) : null}
@@ -492,10 +477,4 @@ function RatingBar({ t, onRate, onSkip }) {
       <button type="button" className="mt-2 text-xs text-ink hover:text-deep" onClick={onSkip}>{t.skip}</button>
     </div>
   )
-}
-
-function wait(ms) {
-  return new Promise((resolve) => {
-    window.setTimeout(resolve, ms)
-  })
 }

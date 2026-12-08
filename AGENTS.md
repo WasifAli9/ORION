@@ -50,7 +50,9 @@ cd .. && ./build_image.sh                  # build the Docker image
 uvx pre-commit install                     # once per clone: run the checks before every commit
 ```
 
-The frontend: `cd frontend && npm install && npm run dev`.
+The frontend, once: `cd frontend && npm install`.
+
+`npm run dev` from the repo folder starts Redis, Qdrant, the API, and the website. The website opens after the API health check.
 
 ## How we work
 

@@ -1,17 +1,70 @@
 """FastAPI application."""
 
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
+import asyncio
+from contextlib import asynccontextmanager
 
+import redis.asyncio as redis
+from fastapi import FastAPI, WebSocket
+from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.orm import Session
+
+from orion.chat import close_quiet, serve_chat
 from orion.config import get_settings
+from orion.db import get_engine
+from orion.llm import FoundryLLM
 from orion.logs import setup_logging
+from orion.pipeline import RAGPipeline
+from orion.prompts import build_classification_prompt
+from orion.retrieval import Retriever
+from orion.sessions import SessionStore
+from orion.topics import publish_topics
 
 settings = get_settings()
 setup_logging(settings=settings)
-app = FastAPI(title=settings.APP_NAME)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    client = redis.Redis(
+        host=settings.REDIS_HOST,
+        port=settings.REDIS_PORT,
+        db=settings.REDIS_DB,
+        password=settings.REDIS_PASSWORD or None,
+        decode_responses=True,
+    )
+    publish_topics(settings)
+    pipeline = RAGPipeline(
+        FoundryLLM(settings),
+        Retriever(settings=settings),
+        build_classification_prompt,
+        redis=client,
+        settings=settings,
+    )
+    await pipeline.warm_up()
+    app.state.pipeline = pipeline
+    app.state.sessions = SessionStore(client, settings)
+    app.state.db_factory = lambda: Session(get_engine())
+
+    async def sweep():
+        while True:
+            try:
+                await asyncio.sleep(60)
+            except asyncio.CancelledError:
+                return
+            await asyncio.to_thread(close_quiet, app.state.db_factory, settings)
+
+    task = asyncio.create_task(sweep())
+    try:
+        yield
+    finally:
+        task.cancel()
+        await client.aclose()
+
+
+app = FastAPI(title=settings.APP_NAME, lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[o.strip() for o in settings.ALLOWED_ORIGINS.split(",") if o.strip()],
+    allow_origins=[origin.strip() for origin in settings.ALLOWED_ORIGINS.split(",") if origin.strip()],
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -20,3 +73,15 @@ app.add_middleware(
 @app.get("/health")
 def health() -> dict:
     return {"status": "ok", "app": settings.APP_NAME}
+
+
+@app.websocket("/ws/chat")
+async def ws_chat(websocket: WebSocket, conversation_id: str | None = None) -> None:
+    await serve_chat(
+        websocket,
+        conversation_id,
+        app.state.pipeline,
+        app.state.sessions,
+        app.state.db_factory,
+        settings,
+    )

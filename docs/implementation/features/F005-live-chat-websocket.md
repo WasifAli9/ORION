@@ -1,13 +1,13 @@
 ---
 feature: Connect the website chat to the server
-status: ready
+status: in-progress
 release: "0.1"
 priority: P0
 component: cross-service
 story: ""
 owner: "@Hassamra800"
 created: 2026-12-07
-updated: 2026-12-07
+updated: 2026-12-08
 depends_on: [F001-use-bahl-prompts-unchanged, F002-ingest-bahl-knowledge-base, F003-session-memory, F004-faster-replies]
 ---
 

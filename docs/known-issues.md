@@ -7,8 +7,8 @@ _Last updated: 2026-12-08._
 
 ## Open
 
-- **The website chat is not connected to the server.** Customers would see only sample answers.
-  Nothing implemented yet. This is the next piece of work (F005).
+- **A person cannot join the website chat yet.** The chat box now sends questions to the server.
+  If the customer asks for a person, ORION says they are waiting. No operator reply is sent.
 - **The admin page is not protected.** Its logins are samples, with the passwords in the website code,
   so anyone who can open the site can sign in. It shows only sample data today. Add real staff logins
   on the server before it shows real chats.

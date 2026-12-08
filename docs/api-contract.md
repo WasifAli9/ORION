@@ -22,19 +22,19 @@ Omit `conversation_id` to start a new conversation; the server replies with `ses
 
 ```json
 { "type": "session", "conversation_id": "uuid" }
-{ "type": "ack", "client_id": "c-123", "intent": "billing", "sentiment": "neutral" }
+{ "type": "ack", "client_id": "c-123" }
 { "type": "typing" }
 { "type": "answer", "id": "m-456", "text": "A late fee of Rs 150 ...",
-  "claimsChecked": 2, "outcome": "verified" }
-{ "type": "escalated", "trigger": "explicit_request", "case_id": "uuid" }
+  "claimsChecked": 2, "outcome": "verified", "intent": "billing" }
+{ "type": "escalated", "trigger": "explicit_request" }
 { "type": "operator_message", "text": "Hello, I have the summary of this chat." }
 { "type": "closed" }
 { "type": "error", "message": "..." }
 ```
 
 **Customers never receive sources.** They are saved with each message, for the admin panel only.
-`outcome` is `verified`, `retried_verified`, `cannot_confirm` (honest abstention, FR2.8) or `small_talk`.
-`ack` carries the intent and sentiment of the customer's own message (FR2.12).
+`outcome` is `verified`, `retried_verified`, `cannot_confirm` (honest abstention, FR2.8), `small_talk`, or `fixed`.
+`ack` only confirms that this `client_id` was accepted, so a reconnect does not send it again. It has no sentiment. The intent is the chosen chapter and travels on `answer`, because it is known only after the first AI call. `escalated` has no `case_id` until a person can take the chat.
 
 ## Operator: `WS /ws/operator` (admin password required)
 

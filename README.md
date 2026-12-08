@@ -150,6 +150,14 @@ widget and the server. Details are in
 
 You need Docker, [uv](https://docs.astral.sh/uv/) (installs the Python packages) and Node.js.
 
+From the repo folder, after the first-time setup below:
+
+```bash
+npm run dev
+```
+
+That starts Redis, Qdrant, the API at http://localhost:8000, and the website at http://localhost:5173. The website opens after the API health check, so the chat is not left offline. The chat uses `ws://localhost:8000/ws/chat`. Press Ctrl+C to stop the website and the API. PostgreSQL stays the database already installed on this computer.
+
 **Server**
 
 ```bash
@@ -159,17 +167,15 @@ docker compose up -d        # PostgreSQL, Redis and Qdrant
 uv sync
 uv run alembic upgrade head            # create the database tables
 uv run python scripts/data_ingestion.py # store the documents; uses Azure and costs money
-uv run uvicorn orion.api:app --reload
 ```
 
-The server currently offers only a health check, at `http://localhost:8000/health`.
+Health is at `http://localhost:8000/health`. You do not need to start `uvicorn` yourself when you use `npm run dev`.
 
-**Website, chat widget and admin page** (in a second terminal, from the repo folder)
+**Website and admin page** (once, from the repo folder)
 
 ```bash
 cd frontend
 npm install
-npm run dev
 ```
 
 Open `http://localhost:5173` for the website, and `/login` for the admin page.

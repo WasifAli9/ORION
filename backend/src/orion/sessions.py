@@ -18,6 +18,8 @@ class SessionStoreUnavailableError(RuntimeError):
 class ChatSession:
     history: list[dict] = field(default_factory=list)  # [{"role": "user" | "assistant", "content": str}]
     unresolved_count: int = 0
+    escalated: bool = False
+    seen: list[str] = field(default_factory=list)
 
 
 class SessionStore:
@@ -63,11 +65,23 @@ class SessionStore:
         ]
         session.history = session.history[-self.s.CHAT_HISTORY_TURNS * 2 :]
         session.unresolved_count = session.unresolved_count + 1 if outcome == "cannot_confirm" else 0
+        session.escalated = session.escalated or outcome == "escalate"
         # xx: a session that expired or ended since the load must not come back.
         saved = await self._redis(
             "set", self._key(session_id), json.dumps(asdict(session)), ex=self.s.SESSION_TTL_SECONDS, xx=True
         )
         return session if saved else None
+
+    async def accept_client(self, session_id: str, client_id: str) -> bool:
+        """True the first time this client_id is accepted. False when it was already seen."""
+        session = await self.load(session_id)
+        if session is None or client_id in session.seen:
+            return False
+        session.seen = [*session.seen, client_id][-50:]
+        saved = await self._redis(
+            "set", self._key(session_id), json.dumps(asdict(session)), ex=self.s.SESSION_TTL_SECONDS, xx=True
+        )
+        return bool(saved)
 
     async def end(self, session_id: str) -> None:
         key = self._key(session_id)

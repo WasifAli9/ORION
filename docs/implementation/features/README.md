@@ -16,5 +16,5 @@ test-case standard.
 | [F002](F002-ingest-bahl-knowledge-base.md) | Ingest the Bank AL Habib knowledge base | done |
 | [F003](F003-session-memory.md) | Remember active chats and save conversations | done |
 | [F004](F004-faster-replies.md) | Faster replies, and sources only for the admin | review |
-| [F005](F005-live-chat-websocket.md) | Connect the website chat to the server | ready |
+| [F005](F005-live-chat-websocket.md) | Connect the website chat to the server | in-progress |
 | [F006](F006-frontend-polish-sea-background.md) | Polish the website and admin screens, with a real sea background | review |

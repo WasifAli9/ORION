@@ -38,7 +38,7 @@ export const copy = {
     navLabel: 'Page sections',
     copyright: '© 2026 ORION',
     disclosure:
-      'You are chatting with ORION, an AI assistant. This screen is a local preview with sample answers. A live chat may be stored for quality review.',
+      'You are chatting with ORION, an AI assistant. This chat may be stored for quality review.',
     privacy: 'Privacy note',
     privacyBody:
       'ORION tells every customer they are talking to an AI assistant. Sample answers on this page are not live model output. A deployed chat may be stored for quality review and is not used to train a model without documented consent.',
@@ -92,6 +92,7 @@ export const copy = {
     ready: 'Ready',
     reconnecting: 'Reconnecting',
     offline: 'Offline',
+    serverError: 'ORION could not answer just now. Please try again.',
     greeting:
       'Ask about bills, packages, or outages. I answer from the business documents, and I will say so if I cannot confirm an answer.',
     placeholder: 'Type your question…',
@@ -113,7 +114,7 @@ export const copy = {
     rateTitle: 'How was this chat?',
     rateOptional: 'Optional, from 1 to 5',
     skip: 'Skip',
-    thanks: 'Thank you. Your rating was saved with this preview session.',
+    thanks: 'Thank you. Your rating stays on this device.',
     skipped: 'Chat ended. No rating was saved.',
     newChat: 'New chat',
     waiting: 'Waiting for a support agent. You can keep this chat open.',
@@ -172,7 +173,7 @@ export const copy = {
     navLabel: 'صفحے کے حصے',
     copyright: '© 2026 ORION',
     disclosure:
-      'آپ ORION سے بات کر رہے ہیں، جو ایک اے آئی معاون ہے۔ یہ اسکرین مقامی پیش منظر ہے اور جوابات نمونے ہیں۔ لائیو چیٹ معیار کے جائزے کے لیے محفوظ ہو سکتی ہے۔',
+      'آپ ORION سے بات کر رہے ہیں، جو ایک اے آئی معاون ہے۔ یہ چیٹ معیار کے جائزے کے لیے محفوظ ہو سکتی ہے۔',
     privacy: 'رازداری نوٹ',
     privacyBody:
       'ORION ہر گاہک کو بتاتا ہے کہ وہ اے آئی معاون سے بات کر رہا ہے۔ اس صفحے کے نمونہ جواب لائیو ماڈل کے نہیں۔ تعینات چیٹ معیار کے جائزے کے لیے محفوظ ہو سکتی ہے اور دستاویزی رضامندی کے بغیر تربیت کے لیے استعمال نہیں ہوتی۔',
@@ -226,6 +227,7 @@ export const copy = {
     ready: 'تیار',
     reconnecting: 'دوبارہ جوڑ رہے ہیں',
     offline: 'آف لائن',
+    serverError: 'ORION ابھی جواب نہیں دے سکا۔ براہ کرم دوبارہ کوشش کریں۔',
     greeting:
       'بل، پیکجز یا بندش کے بارے میں پوچھیں۔ میں کاروباری دستاویزات سے جواب دیتا ہوں، اور اگر تصدیق نہ ہو سکے تو صاف بتا دوں گا۔',
     placeholder: 'اپنا سوال لکھیں…',
@@ -247,7 +249,7 @@ export const copy = {
     rateTitle: 'یہ گفتگو کیسی رہی؟',
     rateOptional: 'اختیاری، 1 سے 5',
     skip: 'چھوڑ دیں',
-    thanks: 'شکریہ۔ آپ کا درجہ اس پیش منظر سیشن کے ساتھ محفوظ ہو گیا۔',
+    thanks: 'شکریہ۔ آپ کا درجہ اسی ڈیوائس پر رہتا ہے۔',
     skipped: 'گفتگو ختم ہو گئی۔ کوئی درجہ محفوظ نہیں ہوا۔',
     newChat: 'نئی گفتگو',
     waiting: 'ایک سپورٹ ایجنٹ کا انتظار ہے۔ یہ چیٹ کھلی رکھیں۔',
