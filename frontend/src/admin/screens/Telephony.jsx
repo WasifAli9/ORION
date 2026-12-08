@@ -139,7 +139,7 @@ export default function Telephony() {
           {numbers.map((item) => (
             <li key={item.number}>
               <span>
-                <strong>{item.number}</strong>
+                <strong><bdi dir="ltr">{item.number}</bdi></strong>
                 <span className="admin-muted">
                   {t.rule}: {item.rule}
                 </span>
@@ -184,7 +184,7 @@ export default function Telephony() {
               <tbody>
                 {calls.map((call) => (
                   <tr key={call.id}>
-                    <td>{call.caller}</td>
+                    <td><bdi dir="ltr">{call.caller}</bdi></td>
                     <td>{call.started}</td>
                     <td>{formatDuration(call.seconds)}</td>
                     <td>{t[call.state]}</td>

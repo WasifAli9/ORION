@@ -67,7 +67,7 @@ export default function StaffLogin() {
         >
           <div className="mb-5 flex items-center justify-between gap-3">
             <span className="logo-plate">
-              <img className="logo-plate-mark" src="/logo.png" alt="ORION" />
+              <img className="logo-plate-mark" src="/logo.webp" alt="ORION" />
             </span>
             <span className="flex items-center gap-2">
               <button
@@ -135,10 +135,12 @@ export default function StaffLogin() {
               <ul className="mt-2 space-y-2">
                 {SAMPLE_STAFF.map((staff) => (
                   <li key={staff.email} className="flex items-center justify-between gap-2 text-sm text-navy">
-                    <span>
+                    <span className="min-w-0 break-words">
                       {staffName(staff, locale)}
                       <span className="block text-xs text-ink">
-                        {staff.email} · {staff.password}
+                        {staff.email}
+                        <br />
+                        {staff.password}
                       </span>
                     </span>
                     <button
@@ -157,14 +159,14 @@ export default function StaffLogin() {
               </ul>
             </div>
           )}
-          <Link className="mt-6 inline-block text-sm font-semibold text-navy underline" to="/">
+          <Link className="mt-5 inline-block py-1 text-sm font-semibold text-navy underline" to="/">
             {t.backHome}
           </Link>
         </form>
       </section>
       <aside className="login-story">
           <span className="logo-plate login-story-logo">
-            <img className="logo-plate-mark" src="/logo.png" alt="" />
+            <img className="logo-plate-mark" src="/logo.webp" alt="" />
           </span>
           <h2 className="login-story-title font-display">
             {t.storyTitle}

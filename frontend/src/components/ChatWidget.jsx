@@ -10,7 +10,7 @@ import {
 } from '../demoEngine'
 import { copy } from '../i18n'
 import { clearSession, loadSession, saveSession } from '../session'
-import { IconCheck, IconClose, IconMic, IconSend } from './Icons'
+import { IconClose, IconMic, IconSend } from './Icons'
 import ThemeButton from './ThemeButton'
 
 function uid() {
@@ -253,7 +253,7 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
           onClick={() => onOpenChange(true)}
           aria-label={t.openChat}
         >
-          <img src="/logo.png" alt="" className="h-auto w-[72%] object-contain" />
+          <img src="/logo.webp" alt="" className="h-auto w-[72%] object-contain" />
         </button>
     )
   }
@@ -266,7 +266,7 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
       aria-label={t.widgetTitle}
     >
       <header className="chat-head">
-        <img src="/logo.png" alt="" className="chat-mark" />
+        <img src="/logo.webp" alt="" className="chat-mark" />
         <div className="min-w-0 flex-1">
           <h2 className="font-display text-sm font-semibold text-navy">{t.widgetTitle}</h2>
           <p className="mt-0.5 flex items-center gap-1.5 text-xs text-ink">
@@ -405,7 +405,7 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
       {sheet === 'end' ? (
         <div className="absolute inset-0 grid place-items-end bg-deep/30 p-4 backdrop-blur-sm">
           <div className="glass-card w-full rounded-[22px] p-4" role="dialog" aria-modal="true" aria-labelledby="end-title">
-            <h3 id="end-title" className="font-display text-base font-semibold">{t.endTitle}</h3>
+            <h3 id="end-title" className="text-deep font-display text-base font-semibold">{t.endTitle}</h3>
             <p className="mt-1 text-sm text-ink">{t.endBody}</p>
             <div className="mt-4 flex justify-end gap-2">
               <button type="button" className="rounded-control px-3 py-2 text-sm text-navy hover:bg-surface" onClick={() => setSheet(null)}>
@@ -449,25 +449,15 @@ function Message({ message, t, presentation, actionsEnabled, onTalkHuman, onNoTh
         }
       >
         <p>{message.text}</p>
-        {message.sources?.length ? (
-          <ul className="mt-2 space-y-1">
-            {message.sources.map((source) => (
-              <li key={`${source.title}-${source.section}`} className="flex items-start gap-1 text-[11px] text-brass-ink">
-                <IconCheck className="mt-0.5 shrink-0" />
-                <span>{source.title} · {source.section}</span>
-              </li>
-            ))}
-          </ul>
-        ) : null}
         {message.claimsChecked ? (
-          <p className="mt-1 text-[11px] text-success">{message.claimsChecked} {t.claims}</p>
+          <p className="mt-1 text-[11px] chat-claims">{message.claimsChecked} {t.claims}</p>
         ) : null}
         {message.offerEscalation ? (
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" className="rounded-full border border-navy/15 bg-white/80 px-2.5 py-1.5 text-xs font-medium text-navy transition hover:-translate-y-px hover:border-brass disabled:opacity-40 dark:bg-white/10" onClick={onTalkHuman} disabled={!actionsEnabled}>
               {t.talkPerson}
             </button>
-            <button type="button" className="rounded-control px-2.5 py-1.5 text-xs font-semibold text-brass-ink hover:bg-white/70 disabled:opacity-40" onClick={onNoThanks} disabled={!actionsEnabled}>
+            <button type="button" className="rounded-control px-2.5 py-1.5 text-xs font-semibold text-brass-ink hover:bg-white/70 dark:text-alabaster dark:hover:bg-white/10 disabled:opacity-40" onClick={onNoThanks} disabled={!actionsEnabled}>
               {t.noThanks}
             </button>
           </div>

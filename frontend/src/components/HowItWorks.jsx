@@ -13,9 +13,8 @@ const STARS = [
   { top: '58%', left: '64%', delay: '2.8s', duration: '6s' },
 ]
 
-export default function HowItWorks({ t, locale }) {
+export default function HowItWorks({ t }) {
   const reduce = useReducedMotion()
-  const rtl = locale === 'ur'
   const steps = [
     { index: '01', kind: 'chat', icon: <IconChat className="h-5 w-5" />, title: t.stepAsk, body: t.stepAskBody },
     { index: '02', kind: 'shield', icon: <IconShield className="h-5 w-5" />, title: t.stepCheck, body: t.stepCheckBody },
@@ -43,24 +42,7 @@ export default function HowItWorks({ t, locale }) {
         >
           {t.howTitle}
         </motion.h2>
-        <div className="relative mt-5">
-          <div className={`how-rail ${rtl ? 'is-rtl' : ''}`} aria-hidden="true">
-            <motion.span
-              className="how-rail-line"
-              initial={reduce ? false : { scaleX: 0 }}
-              whileInView={{ scaleX: 1 }}
-              viewport={VIEWPORT}
-              transition={{ duration: reduce ? 0 : 0.9, ease: EASE, delay: reduce ? 0 : 1.05 }}
-              style={{ originX: rtl ? 1 : 0 }}
-            />
-            <motion.span
-              className="how-rail-dot"
-              initial={reduce ? false : { x: 0, opacity: 0 }}
-              whileInView={{ x: rtl ? 'calc(-100cqi + 8px)' : 'calc(100cqi - 8px)', opacity: [0, 1, 1, 0] }}
-              viewport={VIEWPORT}
-              transition={{ duration: reduce ? 0 : 0.9, ease: EASE, delay: reduce ? 0 : 1.05, times: [0, 0.08, 0.82, 1] }}
-            />
-          </div>
+        <div className="relative mt-8">
           <ol className="grid gap-4 md:grid-cols-3">
             {steps.map((step, index) => (
               <motion.li
@@ -77,9 +59,6 @@ export default function HowItWorks({ t, locale }) {
                 viewport={VIEWPORT}
                 transition={{ duration: 0.3, ease: 'easeOut' }}
               >
-                <span className="how-sheen-clip" aria-hidden="true">
-                  <span className="how-sheen" />
-                </span>
                 <div className="flex items-center justify-between">
                   <div className="how-icon relative grid h-10 w-10 place-items-center">
                     {step.kind === 'person' ? <span className="how-pulse" aria-hidden="true" /> : null}

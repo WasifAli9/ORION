@@ -87,7 +87,6 @@ export default function ModuleOrbit({ t, onOpenChat }) {
   return (
     <section className="orbit" aria-label={t.orbitTitle}>
       <div className="orbit-head">
-        <p className="orbit-eye">{t.orbitEye}</p>
         <h2>{t.orbitTitle}</h2>
         <p>{t.orbitBody}</p>
       </div>
@@ -107,7 +106,7 @@ export default function ModuleOrbit({ t, onOpenChat }) {
           ))}
         </svg>
         <div className="orbit-core" ref={coreRef}>
-          <img src="/logo.png" alt={business.name} className="orbit-logo" />
+          <img src="/logo.webp" alt={business.name} className="orbit-logo" />
         </div>
         {NODES.map((node, index) => {
           const spot = node.side === 'l' ? LEFT[index] : RIGHT[index - 5]

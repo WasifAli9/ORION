@@ -39,9 +39,8 @@ export default function Dashboard() {
   return (
     <div className="admin-grid">
       <header className="admin-card admin-span">
-        <p className="admin-kicker">{greet}</p>
         <h1>{t.navDashboard}</h1>
-        <p className="admin-muted">{t.dashIntro}</p>
+        <p className="admin-muted">{greet}{locale === 'ur' ? '۔' : '.'} {t.dashIntro}</p>
         <div className="admin-row">
           <label>
             {t.period}

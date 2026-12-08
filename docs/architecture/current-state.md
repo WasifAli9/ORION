@@ -1,6 +1,6 @@
 # Current state of ORION
 
-_Last updated: 2026-12-07. F001 to F003 are merged into `develop`; F004 is in review. Chat demo due
+_Last updated: 2026-12-08. F001 to F003 are merged into `develop`; F004 and F006 are in review. Chat demo due
 2026-12-10; voice comes after it (ADR-0004)._
 
 ## In plain words
@@ -10,9 +10,13 @@ in a terminal. The chat widget on the website still shows sample answers, becaus
 connected to the server. A typical answer takes about 5 seconds. Sources are kept for the admin
 panel; customers do not see them.
 
+The admin page has all its screens, in English and Urdu, but they show sample data and use sample
+logins. Nothing in the browser talks to the server yet.
+
 ```mermaid
 flowchart LR
     W[Chat widget<br/>sample answers] -.NEXT: connect.-> API[Server<br/>health check only]
+    AD[Admin page<br/>sample data] -.later.-> API
     API -.-> P[Answer engine<br/>works]
     API -.-> M[Sessions and saved chats<br/>built, not used yet]
     P --> S[(Qdrant<br/>15 chapters stored)]
@@ -29,7 +33,7 @@ flowchart LR
 | 3 | Fix the wrong-product answer and confusing document titles | Quality |
 | 4 | Rehearse the demo, and lock Qdrant before using a shared network | Safety |
 
-After the demo: operator takeover, admin page, benchmark, sentiment, then voice.
+After the demo: operator takeover, connecting the admin page, real staff logins, benchmark, sentiment, then voice.
 
 ## SRS modules
 
@@ -40,19 +44,22 @@ After the demo: operator takeover, admin page, benchmark, sentiment, then voice.
 | 7. AI orchestrator | Core flow works with the real AI |
 | 8. RAG and knowledge base | Works: loading, search, sources, number check. No document versions |
 | 9. Session and memory | About half: built and tested, not connected |
-| 10. Escalation engine | Rules only: no cases, no operator |
-| 2, 3, 4, 5, 11. Phone, voice activation, speech, sentiment, dashboard | Not started |
+| 10. Escalation engine | Rules only; the operator screens show sample data |
+| 11. Dashboard | Screens built, with sample data |
+| 2, 3, 4, 5. Phone, voice activation, speech, sentiment | Not started. The phone screen in the admin page shows sample data |
 
 ## What is built
 
 | Part | State | Where |
 |---|---|---|
-| Chat widget (React) | Sample answers; sources are not shown to customers | `frontend/` |
+| Landing page, with a sea video behind it (F006) | Built; not yet tested on a real phone or in Firefox | `frontend/src/components/HostPage.jsx` |
+| Chat widget (React) | Sample answers; sources are not shown to customers | `frontend/src/components/ChatWidget.jsx` |
+| Admin page: login and 11 screens | Sample data and sample logins | `frontend/src/admin/` |
 | One question from start to finish | Works with the real AI | `backend/src/orion/pipeline.py` |
 | Bank AL Habib prompts, word for word (F001) | In use | `backend/src/orion/bahl_prompts.py` |
 | Hiding private data (CNIC, card, OTP…) | Built, tested | `backend/src/orion/pii.py` |
 | Hand-over-to-human rules | Built, tested | `backend/src/orion/escalation.py` |
-| Sources, for the admin panel | Work, but missing on some answers; the panel is not built | `backend/src/orion/citations.py` |
+| Sources, for the admin panel | Work, but missing on some answers; the admin page does not show real ones yet | `backend/src/orion/citations.py` |
 | Number check before showing an answer | Works | `backend/src/orion/verify.py` |
 | Search by meaning (Azure) and by words | Works on the full data | `backend/src/orion/retrieval.py` |
 | Storing documents (F002) | Done: 157 documents, 4,268 chunks, 15 chapters | `backend/scripts/data_ingestion.py` |

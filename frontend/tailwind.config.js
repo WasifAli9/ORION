@@ -22,8 +22,8 @@ export default {
         info: '#3378B3',
       },
       fontFamily: {
-        sans: ['Inter', 'system-ui', 'sans-serif'],
-        display: ['Poppins', 'Inter', 'sans-serif'],
+        sans: ['Inter', 'Noto Naskh Arabic', 'system-ui', 'sans-serif'],
+        display: ['Poppins', 'Inter', 'Noto Naskh Arabic', 'sans-serif'],
       },
       borderRadius: {
         control: '11px',

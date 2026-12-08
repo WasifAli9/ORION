@@ -42,7 +42,6 @@ export const copy = {
     privacy: 'Privacy note',
     privacyBody:
       'ORION tells every customer they are talking to an AI assistant. Sample answers on this page are not live model output. A deployed chat may be stored for quality review and is not used to train a model without documented consent.',
-    orbitEye: 'One assistant at the core',
     orbitTitle: 'The parts around ORION',
     orbitBody: 'Web chat, phone, your documents, and a person when an answer cannot be confirmed.',
     orbitCoreA: 'One assistant',
@@ -177,7 +176,6 @@ export const copy = {
     privacy: 'رازداری نوٹ',
     privacyBody:
       'ORION ہر گاہک کو بتاتا ہے کہ وہ اے آئی معاون سے بات کر رہا ہے۔ اس صفحے کے نمونہ جواب لائیو ماڈل کے نہیں۔ تعینات چیٹ معیار کے جائزے کے لیے محفوظ ہو سکتی ہے اور دستاویزی رضامندی کے بغیر تربیت کے لیے استعمال نہیں ہوتی۔',
-    orbitEye: 'مرکز میں ایک معاون',
     orbitTitle: 'ORION کے گرد حصے',
     orbitBody: 'ویب چیٹ، فون، آپ کے دستاویز، اور انسان جب جواب کی تصدیق نہ ہو۔',
     orbitCoreA: 'ایک معاون',

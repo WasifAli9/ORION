@@ -17,3 +17,4 @@ test-case standard.
 | [F003](F003-session-memory.md) | Remember active chats and save conversations | done |
 | [F004](F004-faster-replies.md) | Faster replies, and sources only for the admin | review |
 | [F005](F005-live-chat-websocket.md) | Connect the website chat to the server | ready |
+| [F006](F006-frontend-polish-sea-background.md) | Polish the website and admin screens, with a real sea background | review |

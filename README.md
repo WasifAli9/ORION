@@ -7,7 +7,7 @@ ORION is a Final Year Project at COMSATS University Islamabad (BS Software Engin
 2023–2027). Customers will reach it in two ways: a chat box on the business website, and an
 ordinary phone call. The web chat is being built first.
 
-> **Current phase: Development, web chat stage** (as of 7 December 2026).
+> **Current phase: Development, web chat stage** (as of 8 December 2026).
 > ORION answers real questions from the bank's documents, in a terminal. The website chat is not
 > connected yet. The chat demo is planned for 10 December 2026, and phone calls come
 > after it. See [Where the project is now](#where-the-project-is-now).
@@ -94,7 +94,7 @@ flowchart LR
     C -.-> T[Phone channel]
     W -.-> S[Server<br/>Python, FastAPI]
     T -.-> S
-    O([Operator and<br/>administrator]) -.-> AD[Admin page]
+    O([Operator and<br/>administrator]) --> AD[Admin page<br/>sample data]
     AD -.-> S
     S -.-> P[Answer engine]
     P --> Q[(Qdrant<br/>document search)]
@@ -123,13 +123,14 @@ flowchart LR
 | Answer engine: search, sources, number check, one retry | Works with the real AI; a typical answer takes about 5 seconds |
 | Hiding private data | Built and tested |
 | Rules for handing over to a person | Built and tested |
-| Chat widget | Built, but shows sample answers |
+| Landing page and chat widget | Built ([F006](docs/implementation/features/F006-frontend-polish-sea-background.md)), but the chat shows sample answers |
 | Storing the bank documents for search | Done: all 15 chapters, 157 documents |
 | Bank AL Habib instructions for the AI | In use, word for word ([F001](docs/implementation/features/F001-use-bahl-prompts-unchanged.md)) |
 | Remembering and saving conversations | Built, but the live chat does not use it yet |
 | Daily logs, without customers' messages | Built |
 | Live connection between widget and server | **Next** |
-| Operator takeover and admin page | Not built |
+| Admin page | Screens built, with sample data and sample logins; not connected to the server |
+| Operator takeover | Screen built with sample data; does not work yet |
 | Speed and quality measurements | [First 11 questions](docs/testing/2026-12-07-first-real-questions.md) tried; full benchmark not built |
 | Phone calls | Starts after the chat demo |
 
@@ -141,7 +142,7 @@ widget and the server. Details are in
 ### What comes next
 
 1. **Chat demo:** a real question answered in the browser.
-2. **After the demo:** a fuller dashboard, staff roles, and detecting when a customer is upset.
+2. **After the demo:** connecting the dashboard to real data, real staff logins, and detecting when a customer is upset.
 3. **Phone channel:** customers call a normal number and speak with ORION. It will reuse the
    same answer engine. We also plan to train a speech recognition model on Pakistani speech.
 
@@ -163,13 +164,15 @@ uv run uvicorn orion.api:app --reload
 
 The server currently offers only a health check, at `http://localhost:8000/health`.
 
-**Chat widget** (in a second terminal, from the repo folder)
+**Website, chat widget and admin page** (in a second terminal, from the repo folder)
 
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
+
+Open `http://localhost:5173` for the website, and `/login` for the admin page.
 
 **Tests** (from the repo folder)
 
@@ -183,7 +186,7 @@ Never commit `backend/.env`. It holds passwords and keys.
 
 | Place | What is there |
 |---|---|
-| [`frontend/`](frontend/) | The chat widget |
+| [`frontend/`](frontend/) | The landing page, chat widget and admin page |
 | [`backend/`](backend/) | The server and answer engine |
 | [`CONTEXT.md`](CONTEXT.md) | What each ORION word means |
 | [`docs/adr/`](docs/adr/) | Important decisions and the reasons for them |

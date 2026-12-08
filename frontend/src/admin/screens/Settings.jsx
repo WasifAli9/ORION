@@ -82,7 +82,7 @@ export default function Settings() {
           }}
         >
           <p className="admin-muted">{t.promptHint}</p>
-          <textarea className="admin-input" rows="8" maxLength="8000" value={prompt} onChange={(event) => setPrompt(event.target.value)} />
+          <textarea className="admin-input" aria-label={t.tabPrompt} rows="8" maxLength="8000" value={prompt} onChange={(event) => setPrompt(event.target.value)} />
           <p className="admin-muted">{fill(t.chars, { n: prompt.length })}</p>
           <button type="submit" className="admin-btn">{t.save}</button>
         </form>

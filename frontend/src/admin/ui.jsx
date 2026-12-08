@@ -14,15 +14,28 @@ export function EmptyState({ title, body }) {
   )
 }
 
-export function ConfirmDialog({ title, body, confirmLabel, cancelLabel, danger = false, onConfirm, onClose }) {
-  const ref = useRef(null)
+function useDialog(onClose) {
+  const boxRef = useRef(null)
+  const focusRef = useRef(null)
   const closeRef = useRef(onClose)
   closeRef.current = onClose
   useEffect(() => {
     const previous = document.activeElement
-    ref.current?.focus()
+    focusRef.current?.focus()
     const onKey = (event) => {
       if (event.key === 'Escape') closeRef.current()
+      if (event.key !== 'Tab') return
+      const items = boxRef.current.querySelectorAll('a[href], button:enabled, input:enabled, select:enabled, textarea:enabled')
+      const first = items[0]
+      const last = items[items.length - 1]
+      const outside = !boxRef.current.contains(document.activeElement)
+      if (event.shiftKey && (outside || document.activeElement === first)) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && (outside || document.activeElement === last)) {
+        event.preventDefault()
+        first.focus()
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => {
@@ -30,10 +43,16 @@ export function ConfirmDialog({ title, body, confirmLabel, cancelLabel, danger =
       if (previous instanceof HTMLElement) previous.focus()
     }
   }, [])
+  return { boxRef, focusRef }
+}
+
+export function ConfirmDialog({ title, body, confirmLabel, cancelLabel, danger = false, onConfirm, onClose }) {
+  const { boxRef, focusRef } = useDialog(onClose)
 
   return (
     <div className="admin-modal" role="presentation" onMouseDown={onClose}>
       <div
+        ref={boxRef}
         className="admin-dialog"
         role="dialog"
         aria-modal="true"
@@ -46,7 +65,7 @@ export function ConfirmDialog({ title, body, confirmLabel, cancelLabel, danger =
           <button type="button" className="admin-btn admin-btn-ghost" onClick={onClose}>
             {cancelLabel}
           </button>
-          <button type="button" className={`admin-btn ${danger ? 'admin-btn-danger' : ''}`} ref={ref} onClick={onConfirm}>
+          <button type="button" className={`admin-btn ${danger ? 'admin-btn-danger' : ''}`} ref={focusRef} onClick={onConfirm}>
             {confirmLabel}
           </button>
         </div>
@@ -56,25 +75,12 @@ export function ConfirmDialog({ title, body, confirmLabel, cancelLabel, danger =
 }
 
 export function Drawer({ title, onClose, children, closeLabel }) {
-  const ref = useRef(null)
-  const closeRef = useRef(onClose)
-  closeRef.current = onClose
-  useEffect(() => {
-    const previous = document.activeElement
-    ref.current?.focus()
-    const onKey = (event) => {
-      if (event.key === 'Escape') closeRef.current()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => {
-      window.removeEventListener('keydown', onKey)
-      if (previous instanceof HTMLElement) previous.focus()
-    }
-  }, [])
+  const { boxRef, focusRef } = useDialog(onClose)
 
   return (
     <div className="admin-modal" role="presentation" onMouseDown={onClose}>
       <aside
+        ref={boxRef}
         className="admin-drawer"
         role="dialog"
         aria-modal="true"
@@ -83,7 +89,7 @@ export function Drawer({ title, onClose, children, closeLabel }) {
       >
         <header className="admin-row">
           <h2 id="drawer-title">{title}</h2>
-          <button type="button" className="admin-btn admin-btn-ghost" ref={ref} onClick={onClose}>
+          <button type="button" className="admin-btn admin-btn-ghost" ref={focusRef} onClick={onClose}>
             {closeLabel}
           </button>
         </header>
@@ -96,7 +102,7 @@ export function Drawer({ title, onClose, children, closeLabel }) {
 export function MetricTile({ label, value, detail }) {
   return (
     <article className="admin-card admin-metric">
-      <p className="admin-kicker">{label}</p>
+      <p className="admin-metric-label">{label}</p>
       <p className="admin-metric-value">{value}</p>
       <p className="admin-muted">{detail}</p>
     </article>

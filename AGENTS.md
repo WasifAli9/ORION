@@ -28,7 +28,7 @@ flowchart LR
 
 | Folder or file | What is in it |
 |---|---|
-| `frontend/` | The chat widget the customer sees (React) |
+| `frontend/` | The landing page and chat widget the customer sees, and the admin page (React) |
 | `backend/` | The server: chat, search, AI calls, checks (Python, FastAPI) |
 | `backend/src/orion/pipeline.py` | One customer question from start to finish (the flowchart above) |
 | `backend/tests/` | Automatic tests |

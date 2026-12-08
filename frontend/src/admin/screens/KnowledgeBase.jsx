@@ -197,13 +197,13 @@ export default function KnowledgeBase() {
                 <tr key={doc.id}>
                   <td>{doc.title}</td>
                   <td>{doc.type}</td>
-                  <td>{formatSize(doc.size)}</td>
+                  <td className="whitespace-nowrap">{formatSize(doc.size)}</td>
                   <td>{doc.version}</td>
                   <td>
                     <StatusPill tone={tone[doc.status] || 'info'}>{t[doc.status.toLowerCase()] || t[doc.status === 'Uploaded' ? 'uploadedStatus' : doc.status.toLowerCase()] || doc.status}</StatusPill>
                   </td>
                   <td>{doc.uploader}</td>
-                  <td>{doc.uploaded}</td>
+                  <td className="whitespace-nowrap">{doc.uploaded}</td>
                   <td className="admin-row">
                     <button type="button" className="admin-btn admin-btn-ghost" onClick={() => setHistory(doc.id)}>
                       {t.history}

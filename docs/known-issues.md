@@ -3,12 +3,21 @@
 Running log of open and recently fixed issues. Each entry: ticket id, one-line title, what
 breaks for whom, and the fix (or "nothing implemented"), linking the ticket.
 
-_Last updated: 2026-12-07._
+_Last updated: 2026-12-08._
 
 ## Open
 
 - **The website chat is not connected to the server.** Customers would see only sample answers.
-  Nothing implemented yet. This is the next piece of work.
+  Nothing implemented yet. This is the next piece of work (F005).
+- **The admin page is not protected.** Its logins are samples, with the passwords in the website code,
+  so anyone who can open the site can sign in. It shows only sample data today. Add real staff logins
+  on the server before it shows real chats.
+- **F006: the sea video is not tested on a real phone or in Firefox.** It stalled on a phone before.
+  The likely causes are fixed, but only checked in Chromium. See
+  [`implementation/features/F006-frontend-polish-sea-background.md`](implementation/features/F006-frontend-polish-sea-background.md).
+- **React Router 6 has known security warnings** (`npm audit`: 1 high, 1 moderate). The risk is low,
+  because ORION does not use the affected parts, except that a very long link could freeze the
+  visitor's own tab. Move to version 7 before going live. Do not use `npm audit fix --force`.
 - **F001: some answers have no source.** In the last run, 2 of 18 bank answers had none and were
   saved as small talk. Customers no longer see sources, so this affects only the admin panel. The
   likely cause is the bank's "do not cite" rule. See
@@ -25,6 +34,10 @@ _Last updated: 2026-12-07._
 
 ## Recently fixed
 
+- **F006: customers could have seen sources again.** The dashboard commit (`2d7e8b8`) put back the
+  source list that F004 removed from the chat box. It is removed again.
+- **F006: admin screens were broken on phones.** The closed Urdu menu covered the page, and several
+  screens scrolled sideways.
 - **F004: answers were too slow.** A typical answer took 8.0 seconds and now takes 5.1, on the same
   questions. ORION keeps its Azure connections open and asks the backup endpoint when the main one
   is silent. See the [test report](testing/2026-12-07-first-real-questions.md).

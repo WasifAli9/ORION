@@ -44,7 +44,7 @@ export default function ConfidenceReport() {
           </table>
         </div>
       </section>
-      <section className="admin-card">
+      <section className="admin-card admin-wide">
         <h2 className="admin-card-title">{t.ece}</h2>
         <p className="admin-metric-value">{t.eceValue}</p>
         <p className="admin-muted">{sampleLine(t, bandN)}</p>

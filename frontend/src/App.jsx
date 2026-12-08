@@ -1,24 +1,25 @@
-import { useContext, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useContext, useEffect, useMemo, useState } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
-import AdminShell from './admin/AdminShell'
-import StaffLogin from './admin/StaffLogin'
-import Analytics from './admin/screens/Analytics'
-import ConfidenceReport from './admin/screens/ConfidenceReport'
-import ConversationLog from './admin/screens/ConversationLog'
-import Dashboard from './admin/screens/Dashboard'
-import Escalations from './admin/screens/Escalations'
-import Evaluation from './admin/screens/Evaluation'
-import KnowledgeBase from './admin/screens/KnowledgeBase'
-import OperatorChat from './admin/screens/OperatorChat'
-import ScorecardReview from './admin/screens/ScorecardReview'
-import Settings from './admin/screens/Settings'
-import Telephony from './admin/screens/Telephony'
 import { canAccess } from './admin/nav'
 import { PortalContext } from './admin/portal'
 import { homeFor, readSession } from './admin/session'
 import ChatWidget from './components/ChatWidget'
 import HostPage from './components/HostPage'
 import { applyTheme, readTheme, resolveDark, storeTheme, systemIsDark } from './theme'
+
+const AdminShell = lazy(() => import('./admin/AdminShell'))
+const StaffLogin = lazy(() => import('./admin/StaffLogin'))
+const Analytics = lazy(() => import('./admin/screens/Analytics'))
+const ConfidenceReport = lazy(() => import('./admin/screens/ConfidenceReport'))
+const ConversationLog = lazy(() => import('./admin/screens/ConversationLog'))
+const Dashboard = lazy(() => import('./admin/screens/Dashboard'))
+const Escalations = lazy(() => import('./admin/screens/Escalations'))
+const Evaluation = lazy(() => import('./admin/screens/Evaluation'))
+const KnowledgeBase = lazy(() => import('./admin/screens/KnowledgeBase'))
+const OperatorChat = lazy(() => import('./admin/screens/OperatorChat'))
+const ScorecardReview = lazy(() => import('./admin/screens/ScorecardReview'))
+const Settings = lazy(() => import('./admin/screens/Settings'))
+const Telephony = lazy(() => import('./admin/screens/Telephony'))
 
 function PublicSite() {
   const portal = useContext(PortalContext)
@@ -97,24 +98,26 @@ export default function App() {
   return (
     <PortalContext.Provider value={portal}>
       <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<PublicSite />} />
-          <Route path="/login" element={<StaffLogin />} />
-          <Route path="/admin" element={<RequireStaff />}>
-            <Route index element={<Dashboard />} />
-            <Route path="telephony" element={<Telephony />} />
-            <Route path="logs" element={<ConversationLog />} />
-            <Route path="escalations" element={<Escalations />} />
-            <Route path="live" element={<OperatorChat />} />
-            <Route path="knowledge" element={<KnowledgeBase />} />
-            <Route path="analytics" element={<Analytics />} />
-            <Route path="settings" element={<Settings />} />
-            <Route path="evaluation" element={<Evaluation />} />
-            <Route path="scorecards" element={<ScorecardReview />} />
-            <Route path="confidence" element={<ConfidenceReport />} />
-          </Route>
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+        <Suspense fallback={null}>
+          <Routes>
+            <Route path="/" element={<PublicSite />} />
+            <Route path="/login" element={<StaffLogin />} />
+            <Route path="/admin" element={<RequireStaff />}>
+              <Route index element={<Dashboard />} />
+              <Route path="telephony" element={<Telephony />} />
+              <Route path="logs" element={<ConversationLog />} />
+              <Route path="escalations" element={<Escalations />} />
+              <Route path="live" element={<OperatorChat />} />
+              <Route path="knowledge" element={<KnowledgeBase />} />
+              <Route path="analytics" element={<Analytics />} />
+              <Route path="settings" element={<Settings />} />
+              <Route path="evaluation" element={<Evaluation />} />
+              <Route path="scorecards" element={<ScorecardReview />} />
+              <Route path="confidence" element={<ConfidenceReport />} />
+            </Route>
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Suspense>
       </BrowserRouter>
     </PortalContext.Provider>
   )

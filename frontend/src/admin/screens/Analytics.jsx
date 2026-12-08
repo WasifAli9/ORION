@@ -56,7 +56,7 @@ export default function Analytics() {
             <ChartFrame title={t.trend} summary={summary}>
               <ResponsiveContainer width="100%" height={240}>
                 <LineChart data={trend}>
-                  <CartesianGrid stroke="rgba(23,38,61,0.08)" />
+                  <CartesianGrid />
                   <XAxis dataKey="day" />
                   <YAxis allowDecimals={false} />
                   <Tooltip />
@@ -65,42 +65,48 @@ export default function Analytics() {
               </ResponsiveContainer>
             </ChartFrame>
           </div>
-          <ChartFrame title={t.byChannel} summary={summary}>
-            <ResponsiveContainer width="100%" height={220}>
-              <BarChart data={channelBars}>
-                <CartesianGrid stroke="rgba(23,38,61,0.08)" />
-                <XAxis dataKey="name" />
-                <YAxis allowDecimals={false} />
-                <Tooltip />
-                <Bar dataKey="count" fill="#30445B" radius={[8, 8, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </ChartFrame>
-          <ChartFrame title={t.byIntent} summary={sampleLine(t, INTENT_COUNTS.reduce((sum, row) => sum + row.count, 0))}>
-            <ul className="admin-legend">
-              {INTENT_COUNTS.map((row) => (
-                <li key={row.key}>
-                  <span>{t[row.key]}</span>
-                  <strong>{row.count}</strong>
-                </li>
-              ))}
-            </ul>
-          </ChartFrame>
-          <ChartFrame title={t.byOutcome} summary={sampleLine(t, OUTCOME_COUNTS.reduce((sum, row) => sum + row.count, 0))}>
-            <ul className="admin-legend">
-              {OUTCOME_COUNTS.map((row) => (
-                <li key={row.key}>
-                  <span>{t[row.key]}</span>
-                  <strong>{row.count}</strong>
-                </li>
-              ))}
-            </ul>
-          </ChartFrame>
+          <div className="admin-wide">
+            <ChartFrame title={t.byChannel} summary={summary}>
+              <ResponsiveContainer width="100%" height={220}>
+                <BarChart data={channelBars}>
+                  <CartesianGrid />
+                  <XAxis dataKey="name" />
+                  <YAxis allowDecimals={false} />
+                  <Tooltip />
+                  <Bar dataKey="count" fill="#7BA3C9" radius={[8, 8, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </ChartFrame>
+          </div>
+          <div className="admin-wide">
+            <ChartFrame title={t.byIntent} summary={sampleLine(t, INTENT_COUNTS.reduce((sum, row) => sum + row.count, 0))}>
+              <ul className="admin-legend">
+                {INTENT_COUNTS.map((row) => (
+                  <li key={row.key}>
+                    <span>{t[row.key]}</span>
+                    <strong>{row.count}</strong>
+                  </li>
+                ))}
+              </ul>
+            </ChartFrame>
+          </div>
+          <div className="admin-wide">
+            <ChartFrame title={t.byOutcome} summary={sampleLine(t, OUTCOME_COUNTS.reduce((sum, row) => sum + row.count, 0))}>
+              <ul className="admin-legend">
+                {OUTCOME_COUNTS.map((row) => (
+                  <li key={row.key}>
+                    <span>{t[row.key]}</span>
+                    <strong>{row.count}</strong>
+                  </li>
+                ))}
+              </ul>
+            </ChartFrame>
+          </div>
           <div className="admin-span">
             <ChartFrame title={t.latency} summary={t.latencyNote}>
               <ResponsiveContainer width="100%" height={240}>
                 <BarChart data={LATENCY_STAGES.map((row) => ({ name: row.key, ms: row.ms }))}>
-                  <CartesianGrid stroke="rgba(23,38,61,0.08)" />
+                  <CartesianGrid />
                   <XAxis dataKey="name" />
                   <YAxis />
                   <Tooltip />

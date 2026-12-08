@@ -1,6 +1,5 @@
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
-import ThemeButton from '../components/ThemeButton'
 import { copy } from '../i18n'
 import { NAV_ITEMS } from './nav'
 import { useAdminCopy, usePortal } from './portal'
@@ -44,12 +43,12 @@ export default function AdminShell() {
   }
 
   return (
-    <div className={`admin-root ${open ? 'nav-open' : ''}`}>
+    <div className={`admin-root ${open ? 'nav-open' : ''}`} dir={publicCopy.dir} lang={portal.locale}>
       <button type="button" className="admin-backdrop" aria-label={t.closeMenu} onClick={() => setOpen(false)} />
       <aside className="admin-rail" aria-label={publicCopy.navLabel}>
         <div className="admin-brand">
           <span className="logo-plate">
-            <img className="logo-plate-mark" src="/logo.png" alt="ORION" />
+            <img className="logo-plate-mark" src="/logo.webp" alt="ORION" />
           </span>
         </div>
         <nav className="admin-nav">
@@ -87,15 +86,16 @@ export default function AdminShell() {
             >
               {publicCopy.otherLang}
             </button>
-            <ThemeButton mode={portal.theme} resolved={portal.resolved} onTheme={portal.onTheme} t={publicCopy} />
-            <button type="button" className="admin-btn admin-btn-brass" onClick={leave}>
+            <button type="button" className="admin-btn admin-btn-ghost" onClick={leave}>
               {t.signOut}
             </button>
           </span>
         </header>
         <div className="admin-stage">
           <p className="admin-banner">{t.previewNote}</p>
-          <Outlet />
+          <Suspense fallback={null}>
+            <Outlet />
+          </Suspense>
         </div>
       </div>
     </div>
