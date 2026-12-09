@@ -27,6 +27,9 @@ history.md
 # Local agent settings
 .claude/
 
+# Lightsail SSH key created on this computer. Never commit it.
+*.pem
+
 # Local knowledge graph (contains converted SRS text)
 graphify-out/
 

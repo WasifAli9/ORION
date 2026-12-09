@@ -1,0 +1,61 @@
+name: Deploy to Lightsail
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: lightsail-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build the website
+        working-directory: frontend
+        run: npm ci && npm run build
+
+      - name: Copy the app and restart it
+        env:
+          LIGHTSAIL_HOST: ${{ secrets.LIGHTSAIL_HOST }}
+          LIGHTSAIL_SSH_KEY: ${{ secrets.LIGHTSAIL_SSH_KEY }}
+          ORION_ENV: ${{ secrets.ORION_ENV }}
+        run: |
+          if [ -z "$LIGHTSAIL_HOST" ] || [ -z "$LIGHTSAIL_SSH_KEY" ] || [ -z "$ORION_ENV" ]; then
+            echo "Add LIGHTSAIL_HOST, LIGHTSAIL_SSH_KEY, and ORION_ENV in the repository secrets."
+            exit 1
+          fi
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$LIGHTSAIL_SSH_KEY" > ~/.ssh/orion
+          chmod 600 ~/.ssh/orion
+          SSH=(ssh -i ~/.ssh/orion -o StrictHostKeyChecking=accept-new "ubuntu@${LIGHTSAIL_HOST}")
+          "${SSH[@]}" "sudo mkdir -p /opt/orion && sudo chown ubuntu:ubuntu /opt/orion"
+          rsync -az --delete \
+            --filter 'protect backend/data/***' \
+            --filter 'protect backend/logs/***' \
+            --filter 'protect backend/.env' \
+            --exclude '.git/' \
+            --exclude 'node_modules/' \
+            --exclude 'frontend/node_modules/' \
+            --exclude 'backend/.venv/' \
+            --exclude 'backend/data/' \
+            --exclude 'backend/logs/' \
+            --exclude 'backend/.env' \
+            --exclude '*.pem' \
+            -e "ssh -i ~/.ssh/orion -o StrictHostKeyChecking=accept-new" \
+            ./ "ubuntu@${LIGHTSAIL_HOST}:/opt/orion/"
+          umask 077
+          printf '%s\n' "$ORION_ENV" > /tmp/orion.env
+          scp -i ~/.ssh/orion -o StrictHostKeyChecking=accept-new /tmp/orion.env "ubuntu@${LIGHTSAIL_HOST}:/opt/orion/backend/.env"
+          rm -f /tmp/orion.env
+          "${SSH[@]}" "chmod 600 /opt/orion/backend/.env && sed -i 's/\r$//' /opt/orion/scripts/lightsail-remote.sh && bash /opt/orion/scripts/lightsail-remote.sh"

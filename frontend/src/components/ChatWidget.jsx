@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { connectChat } from '../chatSocket'
+import { newId } from '../id'
 import { ChatText } from '../chatText'
 import { MESSAGE_MAX, RECONNECT_LIMIT, SESSION_TTL_MS } from '../config'
 import { copy } from '../i18n'
@@ -8,7 +9,7 @@ import { IconClose, IconMic, IconSend } from './Icons'
 import ThemeButton from './ThemeButton'
 
 function uid() {
-  return crypto.randomUUID()
+  return newId()
 }
 
 function greetingMessage(text) {

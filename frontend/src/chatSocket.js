@@ -1,4 +1,5 @@
 import { CHAT_WS_URL, RECONNECT_LIMIT } from './config'
+import { newId } from './id'
 
 function socketUrl(conversationId) {
   if (!conversationId) return CHAT_WS_URL
@@ -74,16 +75,16 @@ export function connectChat({ conversationId, onStatus, onSession, onEvent }) {
 
   return {
     sendMessage(text, locale) {
-      return send({ type: 'message', client_id: crypto.randomUUID(), text, locale })
+      return send({ type: 'message', client_id: newId(), text, locale })
     },
     requestHuman() {
-      return send({ type: 'human_request', client_id: crypto.randomUUID() })
+      return send({ type: 'human_request', client_id: newId() })
     },
     resumeAi() {
-      return send({ type: 'resume_ai', client_id: crypto.randomUUID() })
+      return send({ type: 'resume_ai', client_id: newId() })
     },
     requestCallback(phone, preferredTime, consent) {
-      return send({ type: 'callback', client_id: crypto.randomUUID(), phone, preferred_time: preferredTime, consent })
+      return send({ type: 'callback', client_id: newId(), phone, preferred_time: preferredTime, consent })
     },
     end() {
       if (socket && socket.readyState === WebSocket.OPEN) {
