@@ -8,6 +8,7 @@ from datetime import UTC, datetime, timedelta
 from fastapi import WebSocket, WebSocketDisconnect, WebSocketException
 from sqlalchemy.exc import SQLAlchemyError
 
+from orion.cases import active_case, current_settings, mark_continued, open_case, resume_notice, save_callback
 from orion.config import Settings
 from orion.db import Conversation, close_conversation, close_inactive, save_message, start_conversation
 from orion.sessions import SessionStore, SessionStoreUnavailableError
@@ -22,9 +23,10 @@ _locks: dict[str, asyncio.Lock] = {}
 
 def close_quiet(db_factory, settings: Settings) -> int:
     """Close chats with no message for the session lifetime. Returns how many."""
-    cutoff = datetime.now(UTC) - timedelta(seconds=settings.SESSION_TTL_SECONDS)
     try:
         with db_factory() as db:
+            minutes = current_settings(db).idle_minutes
+            cutoff = datetime.now(UTC) - timedelta(minutes=minutes)
             count = close_inactive(db, settings.BUSINESS_ID, cutoff)
             db.commit()
             return count
@@ -65,18 +67,25 @@ async def serve_chat(
     sessions: SessionStore,
     db_factory,
     settings: Settings,
+    hub=None,
 ) -> None:
     if not _allowed(websocket.headers.get("origin"), settings):
         raise WebSocketException(code=1008, reason="This website is not allowed to connect.")
     await websocket.accept()
+    session_id = None
     try:
         session_id = await _open_session(websocket, conversation_id, sessions)
     except SessionStoreUnavailableError:
         await websocket.send_json(MEMORY_DOWN)
         await websocket.close()
         return
+    except WebSocketDisconnect:
+        return
     if session_id is None:
         return
+    if hub is not None:
+        hub.attach_customer(session_id, websocket)
+        await _announce(websocket, db_factory, session_id)
 
     try:
         while True:
@@ -85,8 +94,13 @@ async def serve_chat(
                 async with _locks.setdefault(session_id, asyncio.Lock()):
                     ending = isinstance(incoming, dict) and incoming.get("type") == "end"
                     if not ending and await sessions.load(session_id) is None:
+                        if hub is not None:
+                            hub.detach_customer(session_id, websocket)
                         session_id = await _open_session(websocket, None, sessions)
-                    await _handle(websocket, incoming, session_id, pipeline, sessions, db_factory, settings)
+                        if hub is not None and session_id:
+                            hub.attach_customer(session_id, websocket)
+                            await _announce(websocket, db_factory, session_id)
+                    await _handle(websocket, incoming, session_id, pipeline, sessions, db_factory, settings, hub)
             except WebSocketDisconnect:
                 return
             except SessionStoreUnavailableError:
@@ -97,6 +111,20 @@ async def serve_chat(
                 await websocket.send_json(TURN_FAILED)
     except Exception:
         return
+    finally:
+        if hub is not None and session_id:
+            hub.detach_customer(session_id, websocket)
+
+
+def _resume_notice(db_factory, session_id) -> dict | None:
+    with db_factory() as db:
+        return resume_notice(db, session_id)
+
+
+async def _announce(websocket, db_factory, session_id) -> None:
+    notice = await asyncio.to_thread(_resume_notice, db_factory, session_id)
+    if notice:
+        await websocket.send_json(notice)
 
 
 async def _open_session(websocket, conversation_id, sessions: SessionStore) -> str | None:
@@ -106,7 +134,45 @@ async def _open_session(websocket, conversation_id, sessions: SessionStore) -> s
     return session_id
 
 
-async def _handle(websocket, incoming, session_id, pipeline, sessions, db_factory, settings) -> None:
+def _limits(db_factory):
+    with db_factory() as db:
+        row = current_settings(db)
+        values = (row.unresolved_limit, row.idle_minutes)
+        db.commit()
+        return values
+
+
+def _open_case(db_factory, settings, session_id, text, trigger) -> int:
+    with db_factory() as db:
+        conversation = db.get(Conversation, uuid.UUID(session_id))
+        summary = conversation.summary if conversation is not None else None
+        case = open_case(db, session_id, trigger, summary)
+        db.commit()
+        return case.id
+
+
+def _case_phase(db_factory, session_id) -> str | None:
+    with db_factory() as db:
+        case = active_case(db, session_id)
+        return case.phase if case else None
+
+
+def _save_callback(db_factory, session_id, phone, preferred) -> bool:
+    with db_factory() as db:
+        row = save_callback(db, session_id, phone, preferred)
+        if row is None:
+            return False
+        db.commit()
+        return True
+
+
+def _continue_ai(db_factory, session_id) -> None:
+    with db_factory() as db:
+        mark_continued(db, session_id)
+        db.commit()
+
+
+async def _handle(websocket, incoming, session_id, pipeline, sessions, db_factory, settings, hub=None) -> None:
     kind = incoming.get("type") if isinstance(incoming, dict) else None
     if kind == "end":
         await sessions.end(session_id)
@@ -115,8 +181,29 @@ async def _handle(websocket, incoming, session_id, pipeline, sessions, db_factor
         return
     if kind == "human_request":
         await _escalate(
-            websocket, session_id, "I want to talk to a person", "explicit_request", sessions, db_factory, settings
+            websocket, session_id, "I want to talk to a person", "explicit_request", sessions, db_factory, settings, hub=hub
         )
+        return
+    if kind == "resume_ai":
+        await sessions.set_escalated(session_id, False)
+        await asyncio.to_thread(_continue_ai, db_factory, session_id)
+        await websocket.send_json({"type": "resumed"})
+        return
+    if kind == "callback":
+        if not incoming.get("consent"):
+            await websocket.send_json({"type": "error", "message": "A callback number is saved only with your consent."})
+            return
+        phone = "".join(ch for ch in str(incoming.get("phone") or "") if ch.isdigit())
+        if len(phone) < 7 or len(phone) > 15:
+            await websocket.send_json({"type": "error", "message": "Enter a phone number so the business can call you back."})
+            return
+        saved = await asyncio.to_thread(
+            _save_callback, db_factory, session_id, phone, str(incoming.get("preferred_time") or "")[:80] or None
+        )
+        if not saved:
+            await websocket.send_json({"type": "error", "message": "There is no open case for this chat."})
+            return
+        await websocket.send_json({"type": "callback_saved"})
         return
     if kind != "message":
         await websocket.send_json({"type": "error", "message": "ORION did not understand that message."})
@@ -142,12 +229,22 @@ async def _handle(websocket, incoming, session_id, pipeline, sessions, db_factor
         await websocket.send_json({"type": "error", "message": "This chat has ended. Please start a new one."})
         return
     if session.escalated:
+        phase = await asyncio.to_thread(_case_phase, db_factory, session_id)
         await asyncio.to_thread(_record, db_factory, settings, session_id, "customer", text)
+        if phase == "operator" and hub is not None:
+            await sessions.remember_line(session_id, "user", text)
+            await hub.push_operators({"type": "customer_message", "conversation_id": session_id, "text": text})
+            await websocket.send_json({"type": "received"})
+            return
         await websocket.send_json({"type": "escalated", "trigger": "explicit_request"})
         return
 
     last = session.history[-1]["content"] if session.history else None
-    result = await pipeline.run(text, session_id, session.history, last, session.unresolved_count)
+    unresolved_limit, idle = await asyncio.to_thread(_limits, db_factory)
+    sessions.ttl_seconds = idle * 60
+    result = await pipeline.run(
+        text, session_id, session.history, last, session.unresolved_count, unresolved_limit
+    )
 
     if result.outcome == "escalate":
         await _escalate(
@@ -159,6 +256,7 @@ async def _handle(websocket, incoming, session_id, pipeline, sessions, db_factor
             db_factory,
             settings,
             trace=_trace(result, settings),
+            hub=hub,
         )
         return
 
@@ -191,7 +289,9 @@ def _trace(result, settings: Settings) -> dict:
     }
 
 
-async def _escalate(websocket, session_id, text, trigger, sessions, db_factory, settings, trace=None) -> None:
+async def _escalate(websocket, session_id, text, trigger, sessions, db_factory, settings, trace=None, hub=None) -> None:
+    _, idle = await asyncio.to_thread(_limits, db_factory)
+    sessions.ttl_seconds = idle * 60
     await asyncio.to_thread(_record, db_factory, settings, session_id, "customer", text)
     await asyncio.to_thread(
         _record,
@@ -202,5 +302,10 @@ async def _escalate(websocket, session_id, text, trigger, sessions, db_factory, 
         "Waiting for a person.",
         **(trace or {"outcome": "escalate"}),
     )
+    case_id = await asyncio.to_thread(_open_case, db_factory, settings, session_id, text, trigger)
     await sessions.add_turn(session_id, text, "Waiting for a person.", "escalate")
     await websocket.send_json({"type": "escalated", "trigger": trigger})
+    if hub is not None:
+        await hub.push_operators(
+            {"type": "new_case", "case": {"id": case_id, "conversation_id": session_id, "trigger": trigger}}
+        )

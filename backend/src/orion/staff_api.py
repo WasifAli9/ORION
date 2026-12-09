@@ -1,0 +1,457 @@
+"""Staff sign-in, conversation and escalation routes, and the operator socket."""
+
+import uuid
+from datetime import UTC, datetime, timedelta
+
+from fastapi import APIRouter, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from orion.auth import check_password, hash_password, issue_token, read_token
+from orion.cases import (
+    accept_case,
+    case_payload,
+    current_settings,
+    end_case,
+    record_attempt,
+    resolve_case,
+    return_to_ai,
+    save_settings,
+)
+from orion.db import Conversation, EscalationCase, Message, StaffUser, save_message
+
+router = APIRouter()
+
+
+class LoginBody(BaseModel):
+    email: str
+    password: str
+
+
+class SettingsBody(BaseModel):
+    unresolved_limit: int = Field(ge=2, le=5)
+    wait_seconds: int = Field(ge=30, le=600)
+    idle_minutes: int = Field(ge=10, le=60)
+    negative_streak: int = Field(ge=2, le=5)
+
+
+class ResolveBody(BaseModel):
+    category: str = Field(min_length=1, max_length=64)
+    note: str = Field(min_length=1, max_length=2000)
+
+
+class AttemptBody(BaseModel):
+    result: str
+
+
+def seed_staff(db: Session, settings) -> None:
+    specs = (
+        (settings.STAFF_OPERATOR_EMAIL, settings.STAFF_OPERATOR_PASSWORD, "operator", "Operator"),
+        (settings.STAFF_ADMIN_EMAIL, settings.STAFF_ADMIN_PASSWORD, "administrator", "Administrator"),
+    )
+    for email, password, role, name in specs:
+        email = (email or "").strip().lower()
+        if not email or not password:
+            continue
+        row = db.query(StaffUser).filter_by(email=email).one_or_none()
+        digest = hash_password(password, email)
+        if row is None:
+            db.add(StaffUser(email=email, password_hash=digest, role=role, name=name))
+        else:
+            row.password_hash = digest
+            row.role = role
+            row.active = True
+    db.commit()
+
+
+def _staff(request: Request, admin: bool = False) -> tuple[StaffUser, Session]:
+    db = request.app.state.db_factory()
+    header = request.headers.get("authorization") or ""
+    secret = request.app.state.settings.STAFF_TOKEN_SECRET
+    parsed = read_token(header[7:].strip(), secret) if header.lower().startswith("bearer ") else None
+    staff = db.get(StaffUser, parsed[0]) if parsed else None
+    if staff is None or not staff.active or staff.role != parsed[1]:
+        db.close()
+        raise HTTPException(status_code=401, detail="Sign in again.")
+    if admin and staff.role != "administrator":
+        db.close()
+        raise HTTPException(status_code=403, detail="You cannot open this.")
+    return staff, db
+
+
+def _view(db: Session, case: EscalationCase) -> dict:
+    owner = db.get(StaffUser, case.owner_id) if case.owner_id else None
+    return case_payload(case, owner)
+
+
+@router.post("/api/staff/login")
+def login(body: LoginBody, request: Request) -> dict:
+    db = request.app.state.db_factory()
+    try:
+        email = body.email.strip().lower()
+        staff = db.query(StaffUser).filter_by(email=email, active=True).one_or_none()
+        if staff is None or not check_password(body.password, staff):
+            raise HTTPException(status_code=401, detail="Those details were not recognised.")
+        token = issue_token(staff, request.app.state.settings.STAFF_TOKEN_SECRET)
+        return {"token": token, "role": staff.role, "email": staff.email, "name": staff.name}
+    finally:
+        db.close()
+
+
+@router.get("/api/settings")
+def read_settings(request: Request) -> dict:
+    _staff_user, db = _staff(request, admin=True)
+    try:
+        row = current_settings(db)
+        db.commit()
+        return {
+            "unresolved_limit": row.unresolved_limit,
+            "wait_seconds": row.wait_seconds,
+            "idle_minutes": row.idle_minutes,
+            "negative_streak": row.negative_streak,
+            "negative_streak_used": False,
+        }
+    finally:
+        db.close()
+
+
+@router.post("/api/settings")
+def write_settings(body: SettingsBody, request: Request) -> dict:
+    _staff_user, db = _staff(request, admin=True)
+    try:
+        row = save_settings(db, body.unresolved_limit, body.wait_seconds, body.idle_minutes, body.negative_streak)
+        db.commit()
+        return {
+            "unresolved_limit": row.unresolved_limit,
+            "wait_seconds": row.wait_seconds,
+            "idle_minutes": row.idle_minutes,
+            "negative_streak": row.negative_streak,
+            "negative_streak_used": False,
+        }
+    finally:
+        db.close()
+
+
+@router.get("/api/conversations")
+def list_conversations(
+    request: Request,
+    date_from: str | None = Query(None, alias="from"),
+    date_to: str | None = Query(None, alias="to"),
+) -> dict:
+    _staff_user, db = _staff(request)
+    try:
+        query = db.query(Conversation).filter(Conversation.business_id == request.app.state.settings.BUSINESS_ID)
+        if date_from:
+            query = query.filter(Conversation.started_at >= _parse_day(date_from))
+        if date_to:
+            query = query.filter(Conversation.started_at < _parse_day(date_to) + timedelta(days=1))
+        rows = query.order_by(Conversation.started_at.desc()).limit(200).all()
+        return {"items": [_conversation(row) for row in rows]}
+    finally:
+        db.close()
+
+
+@router.get("/api/conversations/{conversation_id}")
+def read_conversation(conversation_id: str, request: Request) -> dict:
+    _staff_user, db = _staff(request)
+    try:
+        row = db.get(Conversation, uuid.UUID(conversation_id))
+        if row is None or row.business_id != request.app.state.settings.BUSINESS_ID:
+            raise HTTPException(status_code=404, detail="That conversation was not found.")
+        messages = db.query(Message).filter_by(conversation_id=row.id).order_by(Message.id).all()
+        case = (
+            db.query(EscalationCase)
+            .filter_by(conversation_id=row.id)
+            .order_by(EscalationCase.id.desc())
+            .first()
+        )
+        return {
+            "conversation": _conversation(row),
+            "messages": [_message(item) for item in messages],
+            "case": _view(db, case) if case else None,
+        }
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail="That conversation was not found.") from exc
+    finally:
+        db.close()
+
+
+@router.get("/api/escalations")
+def list_escalations(request: Request, status: str | None = None) -> dict:
+    _staff_user, db = _staff(request)
+    try:
+        business = request.app.state.settings.BUSINESS_ID
+        query = db.query(EscalationCase).join(Conversation).filter(Conversation.business_id == business)
+        if status:
+            query = query.filter(EscalationCase.status == status)
+        rows = query.order_by(EscalationCase.created_at.desc()).limit(200).all()
+        return {"items": [_view(db, row) for row in rows]}
+    finally:
+        db.close()
+
+
+@router.post("/api/escalations/{case_id}/accept")
+async def accept(case_id: int, request: Request) -> dict:
+    staff, db = _staff(request)
+    try:
+        outcome = accept_case(db, case_id, staff.id)
+        if outcome == "missing":
+            raise HTTPException(status_code=404, detail="That case was not found.")
+        if outcome == "taken":
+            raise HTTPException(status_code=409, detail="Another operator already took this case.")
+        db.commit()
+        case = db.get(EscalationCase, case_id)
+        await request.app.state.hub.push_customer(
+            str(case.conversation_id), {"type": "operator_joined", "name": staff.name}
+        )
+        await request.app.state.hub.push_operators({"type": "case_update", "case": _view(db, case)})
+        return _view(db, case)
+    finally:
+        db.close()
+
+
+@router.post("/api/escalations/{case_id}/resolve")
+async def resolve(case_id: int, body: ResolveBody, request: Request) -> dict:
+    staff, db = _staff(request)
+    try:
+        case = resolve_case(db, case_id, staff.id, body.category.strip(), body.note.strip())
+        if case is None:
+            raise HTTPException(status_code=409, detail="You cannot resolve this case.")
+        db.commit()
+        return _view(db, case)
+    finally:
+        db.close()
+
+
+@router.post("/api/escalations/{case_id}/attempts")
+def attempt(case_id: int, body: AttemptBody, request: Request) -> dict:
+    staff, db = _staff(request)
+    try:
+        outcome = record_attempt(db, case_id, staff.id, body.result)
+        if outcome == "denied":
+            raise HTTPException(status_code=409, detail="That callback attempt was not recorded.")
+        if outcome == "full":
+            raise HTTPException(status_code=409, detail="This callback already has three attempts.")
+        db.commit()
+        return _view(db, db.get(EscalationCase, case_id))
+    finally:
+        db.close()
+
+
+@router.get("/api/metrics")
+def metrics(
+    request: Request,
+    date_from: str | None = Query(None, alias="from"),
+    date_to: str | None = Query(None, alias="to"),
+) -> dict:
+    _staff_user, db = _staff(request)
+    try:
+        start = _parse_day(date_from) if date_from else datetime.now(UTC) - timedelta(days=7)
+        end = _parse_day(date_to) + timedelta(days=1) if date_to else datetime.now(UTC) + timedelta(days=1)
+        business = request.app.state.settings.BUSINESS_ID
+        conversations = (
+            db.query(Conversation)
+            .filter(Conversation.business_id == business, Conversation.started_at >= start, Conversation.started_at < end)
+            .all()
+        )
+        ids = [row.id for row in conversations]
+        cases = db.query(EscalationCase).filter(EscalationCase.conversation_id.in_(ids)).all() if ids else []
+        messages = db.query(Message).filter(Message.conversation_id.in_(ids)).all() if ids else []
+        idle = current_settings(db).idle_minutes
+        cutoff = datetime.now(UTC) - timedelta(minutes=idle)
+        open_sessions = (
+            db.query(Conversation)
+            .filter(Conversation.business_id == business, Conversation.status == "open", Conversation.last_active_at >= cutoff)
+            .count()
+        )
+        return {
+            "conversations": len(conversations),
+            "open_sessions": open_sessions,
+            "escalations": len(cases),
+            "recent": [_view(db, row) for row in sorted(cases, key=lambda item: item.created_at or start, reverse=True)[:8]],
+            "daily": _daily(conversations),
+            "outcomes": _counts(messages, lambda item: item.outcome or "unknown"),
+            "intents": _counts(messages, _intent),
+            "latency": _latency(messages),
+            "sentiment_measured": False,
+        }
+    finally:
+        db.close()
+
+
+@router.get("/api/knowledge/search")
+async def search_knowledge(request: Request, q: str = "") -> dict:
+    _staff(request)[1].close()
+    query = q.strip()
+    if len(query) < 2:
+        return {"items": []}
+    passages = await request.app.state.pipeline.retriever.search(query, limit=5)
+    return {
+        "items": [
+            {"title": item.title or "", "heading": item.heading or "", "text": item.text[:500], "url": item.url}
+            for item in passages
+        ]
+    }
+
+
+@router.websocket("/ws/operator")
+async def operator_socket(websocket: WebSocket, token: str = "") -> None:
+    settings = websocket.app.state.settings
+    parsed = read_token(token, settings.STAFF_TOKEN_SECRET)
+    db = websocket.app.state.db_factory()
+    staff = db.get(StaffUser, parsed[0]) if parsed else None
+    if staff is None or not staff.active or staff.role != parsed[1]:
+        db.close()
+        await websocket.close(code=1008)
+        return
+    await websocket.accept()
+    hub = websocket.app.state.hub
+    hub.operators.add(websocket)
+    try:
+        while True:
+            incoming = await websocket.receive_json()
+            await _operator_event(websocket, incoming, staff.id, staff.name)
+    except WebSocketDisconnect:
+        return
+    finally:
+        hub.operators.discard(websocket)
+        db.close()
+
+
+async def _operator_event(websocket: WebSocket, incoming: dict, staff_id: int, staff_name: str) -> None:
+    kind = incoming.get("type") if isinstance(incoming, dict) else None
+    db = websocket.app.state.db_factory()
+    hub = websocket.app.state.hub
+    sessions = websocket.app.state.sessions
+    try:
+        case_id = int(incoming.get("case_id") or 0)
+        case = db.get(EscalationCase, case_id)
+        if case is None or case.owner_id != staff_id:
+            await websocket.send_json({"type": "error", "message": "You do not own this case."})
+            return
+        if kind == "reply":
+            text = str(incoming.get("text") or "").strip()
+            if not text or len(text) > 1000:
+                await websocket.send_json({"type": "error", "message": "Write a reply under 1,000 characters."})
+                return
+            conversation = db.get(Conversation, case.conversation_id)
+            save_message(db, conversation, "operator", text)
+            if case.status == "accepted":
+                case.status = "in_progress"
+            db.commit()
+            await sessions.remember_line(str(case.conversation_id), "assistant", text)
+            await hub.push_customer(str(case.conversation_id), {"type": "operator_message", "text": text, "name": staff_name})
+            await websocket.send_json({"type": "ok", "action": "reply", "text": text})
+            return
+        if kind == "return_to_ai":
+            returned = return_to_ai(db, case.id, staff_id)
+            if returned is None:
+                await websocket.send_json({"type": "error", "message": "This case is not with you."})
+                return
+            db.commit()
+            await sessions.set_escalated(str(case.conversation_id), False)
+            await hub.push_customer(str(case.conversation_id), {"type": "operator_left"})
+            await websocket.send_json({"type": "ok", "action": "return_to_ai"})
+            return
+        if kind == "end":
+            ended = end_case(db, case.id, staff_id)
+            if ended is None:
+                await websocket.send_json({"type": "error", "message": "This case is not with you."})
+                return
+            conversation = db.get(Conversation, case.conversation_id)
+            if conversation is not None and conversation.status == "open":
+                from orion.db import close_conversation
+
+                close_conversation(conversation, "operator_ended")
+            db.commit()
+            await sessions.end(str(case.conversation_id))
+            await hub.push_customer(str(case.conversation_id), {"type": "operator_left"})
+            await hub.push_customer(str(case.conversation_id), {"type": "closed"})
+            await websocket.send_json({"type": "ok", "action": "end"})
+            return
+        await websocket.send_json({"type": "error", "message": "ORION did not understand that message."})
+    finally:
+        db.close()
+
+
+def _parse_day(value: str) -> datetime:
+    return datetime.fromisoformat(value).replace(tzinfo=UTC)
+
+
+def _conversation(row: Conversation) -> dict:
+    return {
+        "id": str(row.id),
+        "channel": row.channel,
+        "status": row.status,
+        "outcome": row.outcome,
+        "summary": row.summary or "",
+        "started_at": row.started_at.isoformat() if row.started_at else "",
+        "last_active_at": row.last_active_at.isoformat() if row.last_active_at else "",
+    }
+
+
+def _message(row: Message) -> dict:
+    topics = row.topics if isinstance(row.topics, dict) else {}
+    return {
+        "id": row.id,
+        "role": row.role,
+        "text": row.text,
+        "outcome": row.outcome,
+        "topics": topics,
+        "sources": row.sources or [],
+        "verification": row.verification or {},
+        "created_at": row.created_at.isoformat() if row.created_at else "",
+    }
+
+
+def _intent(message: Message) -> str:
+    if isinstance(message.topics, dict) and message.topics:
+        return next(iter(message.topics))
+    return ""
+
+
+def _counts(messages: list[Message], key) -> list[dict]:
+    totals: dict[str, int] = {}
+    for message in messages:
+        name = key(message)
+        if not name:
+            continue
+        totals[name] = totals.get(name, 0) + 1
+    return [{"key": name, "count": count} for name, count in sorted(totals.items(), key=lambda item: -item[1])]
+
+
+def _daily(rows: list[Conversation]) -> list[dict]:
+    totals: dict[str, int] = {}
+    for row in rows:
+        if row.started_at is None:
+            continue
+        day = row.started_at.date().isoformat()
+        totals[day] = totals.get(day, 0) + 1
+    return [{"day": day, "count": totals[day]} for day in sorted(totals)]
+
+
+def _latency(messages: list[Message]) -> dict:
+    totals = [item.timings.get("TotalTime") for item in messages if isinstance(item.timings, dict) and item.timings.get("TotalTime")]
+    values = sorted(float(item) * 1000 for item in totals)
+    stages: dict[str, list[float]] = {}
+    for message in messages:
+        if not isinstance(message.timings, dict):
+            continue
+        for name, seconds in message.timings.items():
+            if name == "TotalTime" or not isinstance(seconds, (int, float)):
+                continue
+            stages.setdefault(name, []).append(float(seconds) * 1000)
+    return {
+        "n": len(values),
+        "p50": _percentile(values, 0.5),
+        "p90": _percentile(values, 0.9),
+        "p95": _percentile(values, 0.95),
+        "stages": [{"key": name, "ms": round(sum(items) / len(items))} for name, items in stages.items() if items],
+    }
+
+
+def _percentile(values: list[float], fraction: float) -> int | None:
+    if not values:
+        return None
+    index = min(len(values) - 1, max(0, round(fraction * (len(values) - 1))))
+    return round(values[index])

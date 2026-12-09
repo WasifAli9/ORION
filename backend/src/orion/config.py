@@ -21,6 +21,11 @@ class Settings(BaseSettings):
     APP_PORT: int = 8000
     ALLOWED_ORIGINS: str = "http://localhost:5173"
     ADMIN_PASSWORD: str = ""
+    STAFF_OPERATOR_EMAIL: str = ""
+    STAFF_OPERATOR_PASSWORD: str = ""
+    STAFF_ADMIN_EMAIL: str = ""
+    STAFF_ADMIN_PASSWORD: str = ""
+    STAFF_TOKEN_SECRET: str = "change-me"
     PASSAGES_PER_TOPIC: int = 30  # as in the BAHL prototype (Orion-3)
     CHAT_HISTORY_TURNS: int = 6
     SESSION_TTL_SECONDS: int = 1800

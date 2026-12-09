@@ -1,103 +1,136 @@
-import { useState } from 'react'
-import { ESCALATIONS, cloneSample } from '../sampleData'
+import { useEffect, useState } from 'react'
+import { staffFetch } from '../api'
 import { readSession } from '../session'
-import { Drawer, StatusPill, sampleLine } from '../ui'
-import { fill, localize, useAdminCopy, usePortal } from '../portal'
+import { Drawer, EmptyState, PageHeader, StatusPill, when } from '../ui'
+import { fill, useAdminCopy } from '../portal'
 
 export default function Escalations() {
   const t = useAdminCopy()
-  const { locale } = usePortal()
   const session = readSession()
-  const [cases, setCases] = useState(() => cloneSample(ESCALATIONS))
-  const [openId, setOpenId] = useState('')
+  const [cases, setCases] = useState([])
+  const [openId, setOpenId] = useState(null)
   const [notice, setNotice] = useState('')
+  const [note, setNote] = useState('')
+  const [category, setCategory] = useState('resolved')
   const selected = cases.find((item) => item.id === openId)
 
-  function accept(id) {
-    setCases((rows) =>
-      rows.map((row) => {
-        if (row.id !== id) return row
-        if (row.owner && row.owner !== session.email) return row
-        return { ...row, owner: session.email, status: 'accepted' }
-      }),
-    )
-    const current = cases.find((row) => row.id === id)
-    setNotice(current?.owner && current.owner !== session.email ? t.taken : t.youOwn)
+  async function load() {
+    const body = await staffFetch('/api/escalations')
+    setCases(body.items || [])
   }
 
-  function resolve(id) {
-    setCases((rows) => rows.map((row) => (row.id === id ? { ...row, status: 'resolved' } : row)))
+  useEffect(() => {
+    load().catch((error) => setNotice(error.message))
+  }, [])
+
+  async function accept(id) {
+    try {
+      await staffFetch(`/api/escalations/${id}/accept`, { method: 'POST' })
+      setNotice(t.youOwn)
+      await load()
+    } catch (error) {
+      setNotice(error.message)
+    }
   }
 
-  function attempt(id) {
-    setCases((rows) =>
-      rows.map((row) => {
-        if (row.id !== id || row.attempts >= 3) return row
-        const attempts = row.attempts + 1
-        return { ...row, attempts, status: attempts >= 3 ? 'unreachable' : row.status }
-      }),
-    )
+  async function resolve(id) {
+    try {
+      await staffFetch(`/api/escalations/${id}/resolve`, {
+        method: 'POST',
+        body: JSON.stringify({ category, note }),
+      })
+      setNote('')
+      await load()
+    } catch (error) {
+      setNotice(error.message)
+    }
+  }
+
+  async function attempt(id, result) {
+    try {
+      await staffFetch(`/api/escalations/${id}/attempts`, {
+        method: 'POST',
+        body: JSON.stringify({ result }),
+      })
+      await load()
+    } catch (error) {
+      setNotice(error.message)
+    }
   }
 
   return (
     <div className="admin-stack">
-      <header className="admin-card">
-        <h1>{t.escTitle}</h1>
-        <p className="admin-muted">{t.escBody}</p>
+      <PageHeader title={t.escTitle} body={t.escBody}>
         {notice ? <p role="status">{notice}</p> : null}
-      </header>
-      <div className="admin-cards">
-        {cases.map((item) => (
-          <article key={item.id} className={`admin-card ${item.priority === 'high' ? 'priority-high' : ''}`}>
-            <div className="admin-row">
-              <h2 className="admin-card-title">{item.ref}</h2>
-              <StatusPill tone={item.priority === 'high' ? 'critical' : 'warning'}>{t[item.priority]}</StatusPill>
-            </div>
-            <p className="admin-muted">
-              {item.at} · {t[item.channel]} · {t[item.trigger]}
-            </p>
-            <p>{localize(item.summary, locale)}</p>
-            <p>
-              {t.status}: {t[item.status] || item.status}
-            </p>
-            <p>{fill(t.attemptLeft, { n: item.attempts })}</p>
-            <div className="admin-row">
-              <button type="button" className="admin-btn admin-btn-ghost" onClick={() => setOpenId(item.id)}>
-                {t.openCase}
-              </button>
-              <button
-                type="button"
-                className="admin-btn"
-                disabled={item.status === 'resolved' || item.status === 'unreachable' || (item.owner && item.owner !== session.email)}
-                onClick={() => accept(item.id)}
-              >
-                {t.accept}
-              </button>
-            </div>
-          </article>
-        ))}
-      </div>
+      </PageHeader>
+      {cases.length === 0 ? (
+        <EmptyState title={t.liveEmptyTitle} body={t.liveEmptyBody} />
+      ) : (
+        <div className="admin-cards">
+          {cases.map((item) => (
+            <article key={item.id} className={`admin-card ${item.priority === 'high' ? 'priority-high' : ''}`}>
+              <div className="admin-row">
+                <h2 className="admin-card-title">C-{item.id}</h2>
+                <StatusPill tone={item.priority === 'high' ? 'critical' : 'warning'}>{t[item.priority] || item.priority}</StatusPill>
+              </div>
+              <p className="admin-muted">
+                {when(item.created_at)} · {t[item.channel] || item.channel} · {t[item.trigger] || item.trigger}
+              </p>
+              {item.summary ? <p>{item.summary}</p> : null}
+              <p>
+                {t.status}: {item.phase === 'ai' ? t.agent : t[item.status] || item.status}
+              </p>
+              <p>{fill(t.attemptLeft, { n: item.attempts })}</p>
+              <div className="admin-row">
+                <button type="button" className="admin-btn admin-btn-ghost" onClick={() => setOpenId(item.id)}>
+                  {t.openCase}
+                </button>
+                <button
+                  type="button"
+                  className="admin-btn"
+                  disabled={item.owner_email || !['pending', 'callback_scheduled'].includes(item.status)}
+                  onClick={() => accept(item.id)}
+                >
+                  {t.accept}
+                </button>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
       {selected ? (
-        <Drawer title={selected.ref} closeLabel={t.close} onClose={() => setOpenId('')}>
-          <p className="admin-muted">{sampleLine(t, 1)}</p>
-          <p>{localize(selected.summary, locale)}</p>
+        <Drawer title={`C-${selected.id}`} closeLabel={t.close} onClose={() => setOpenId(null)}>
+          {selected.summary ? <p>{selected.summary}</p> : null}
           <p>
             {t.attempts}: {selected.attempts} / 3
           </p>
+          {selected.phone ? (
+            <p>
+              {selected.phone} · {selected.preferred_time || t.none}
+            </p>
+          ) : null}
           {selected.attempts >= 3 ? <p>{t.unreachable}</p> : null}
+          <label>
+            {t.category || 'Category'}
+            <input className="admin-input" value={category} onChange={(event) => setCategory(event.target.value)} />
+          </label>
+          <label>
+            {t.note}
+            <textarea className="admin-input" rows="3" value={note} onChange={(event) => setNote(event.target.value)} />
+          </label>
           <div className="admin-row">
             <button
               type="button"
               className="admin-btn admin-btn-ghost"
-              disabled={selected.owner !== session.email || selected.attempts >= 3 || selected.channel !== 'phone'}
-              onClick={() => attempt(selected.id)}
+              disabled={selected.owner_email !== session.email || !selected.phone || selected.attempts >= 3}
+              onClick={() => attempt(selected.id, 'no_answer')}
             >
               {t.recordAttempt}
             </button>
             <button
               type="button"
               className="admin-btn"
-              disabled={selected.owner !== session.email || selected.status === 'resolved'}
+              disabled={selected.owner_email !== session.email || selected.status === 'resolved' || !category.trim() || !note.trim()}
               onClick={() => resolve(selected.id)}
             >
               {t.resolve}

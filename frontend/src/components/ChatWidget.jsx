@@ -30,6 +30,9 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
   const [connection, setConnection] = useState('reconnecting')
   const [attempt, setAttempt] = useState(0)
   const [waitKind, setWaitKind] = useState(null)
+  const [callbackPhone, setCallbackPhone] = useState('')
+  const [callbackTime, setCallbackTime] = useState('')
+  const [callbackConsent, setCallbackConsent] = useState(false)
   const threadRef = useRef(null)
   const inputRef = useRef(null)
   const recognitionRef = useRef(null)
@@ -99,6 +102,22 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
         sessionId.current = id
         setServerId(id)
       },
+      onEvent: (event) => {
+        if (event.type === 'operator_joined') {
+          push({ id: uid(), role: 'system', text: t.joined })
+          setPhase('operator')
+        } else if (event.type === 'operator_message') {
+          push({ id: uid(), role: 'operator', text: event.text })
+          setPhase('operator')
+        } else if (event.type === 'operator_left') {
+          push({ id: uid(), role: 'system', text: t.left })
+          setPhase((current) => (current === 'done' || current === 'rating' ? current : 'chat'))
+        } else if (event.type === 'wait_expired') {
+          setPhase('timeout')
+        } else if (event.type === 'closed') {
+          setPhase((current) => (current === 'done' ? current : 'rating'))
+        }
+      },
     })
     socketRef.current = conn
     return () => conn.close()
@@ -127,15 +146,20 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
       setPhase('waiting')
       return
     }
+    if (event.type === 'received' || event.type === 'resumed' || event.type === 'closed') return
+    if (event.type === 'callback_saved') {
+      push({ id: uid(), role: 'system', text: t.callbackSaved })
+      return
+    }
     push({ id: uid(), role: 'system', text: event.message || t.serverError })
   }
 
   async function sendText(raw) {
     const text = raw.trim()
-    if (!text || text.length > MESSAGE_MAX || busy.current || phase === 'rating' || phase === 'done') return
+    if (!text || text.length > MESSAGE_MAX || busy.current || phase === 'rating' || phase === 'done' || phase === 'timeout') return
     busy.current = true
     setPending(true)
-    setWaitKind(phase === 'waiting' ? 'human' : 'ai')
+    setWaitKind(phase === 'chat' ? 'ai' : 'human')
     push({ id: uid(), role: 'customer', text })
     setDraft('')
     setVoiceNote('')
@@ -324,7 +348,57 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
         </div>
       ) : null}
 
-      {phase === 'chat' || phase === 'waiting' ? (
+      {phase === 'timeout' ? (
+        <form
+          className="border-t border-navy/5 px-4 py-3"
+          onSubmit={async (event) => {
+            event.preventDefault()
+            if (!callbackConsent || busy.current) return
+            busy.current = true
+            try {
+              const reply = await socketRef.current.requestCallback(callbackPhone, callbackTime, true)
+              showReply(reply)
+            } finally {
+              busy.current = false
+            }
+          }}
+        >
+          <p className="text-sm text-deep">{t.waitExpired}</p>
+          <button
+            type="button"
+            className="btn-brand mt-3 rounded-control px-3 py-2 text-sm font-semibold"
+            onClick={async () => {
+              if (busy.current) return
+              busy.current = true
+              try {
+                const reply = await socketRef.current.resumeAi()
+                if (reply.type === 'resumed') setPhase('chat')
+                else showReply(reply)
+              } finally {
+                busy.current = false
+              }
+            }}
+          >
+            {t.continueAi}
+          </button>
+          <label className="mt-3 block text-sm text-deep">
+            {t.callbackPhone}
+            <input className="mt-1 w-full rounded-control border border-line px-3 py-2" value={callbackPhone} onChange={(event) => setCallbackPhone(event.target.value)} />
+          </label>
+          <label className="mt-2 block text-sm text-deep">
+            {t.callbackTime}
+            <input className="mt-1 w-full rounded-control border border-line px-3 py-2" value={callbackTime} onChange={(event) => setCallbackTime(event.target.value)} />
+          </label>
+          <label className="mt-2 flex items-start gap-2 text-sm text-deep">
+            <input type="checkbox" checked={callbackConsent} onChange={(event) => setCallbackConsent(event.target.checked)} />
+            {t.callbackConsent}
+          </label>
+          <button type="submit" className="btn-brand mt-3 rounded-control px-3 py-2 text-sm font-semibold" disabled={!callbackConsent}>
+            {t.requestCallback}
+          </button>
+        </form>
+      ) : null}
+      {phase === 'chat' || phase === 'waiting' || phase === 'operator' ? (
         <form
           className="chat-compose"
           onSubmit={(event) => {

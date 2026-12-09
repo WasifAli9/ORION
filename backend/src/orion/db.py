@@ -83,6 +83,74 @@ def close_conversation(conversation: Conversation, outcome: str) -> None:
     conversation.status, conversation.outcome, conversation.ended_at = "closed", outcome, _now()
 
 
+class StaffUser(Base):
+    __tablename__ = "staff_users"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(String(255), unique=True)
+    password_hash: Mapped[str] = mapped_column(String(128))
+    role: Mapped[str] = mapped_column(String(32))
+    name: Mapped[str] = mapped_column(String(120))
+    active: Mapped[bool] = mapped_column(default=True)
+
+
+class SettingVersion(Base):
+    __tablename__ = "setting_versions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    unresolved_limit: Mapped[int] = mapped_column(default=2)
+    wait_seconds: Mapped[int] = mapped_column(default=120)
+    idle_minutes: Mapped[int] = mapped_column(default=30)
+    negative_streak: Mapped[int] = mapped_column(default=3)
+    created_at: Mapped[datetime] = mapped_column(default=_now)
+
+
+class EscalationCase(Base):
+    __tablename__ = "escalation_cases"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    conversation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("conversations.id"), index=True)
+    channel: Mapped[str] = mapped_column(String(16), default="web")
+    trigger: Mapped[str] = mapped_column(String(32))
+    priority: Mapped[str] = mapped_column(String(16))
+    status: Mapped[str] = mapped_column(String(32), default="pending")
+    phase: Mapped[str] = mapped_column(String(16), default="waiting")
+    summary: Mapped[str | None] = mapped_column(Text)
+    owner_id: Mapped[int | None] = mapped_column(ForeignKey("staff_users.id"))
+    resolution_category: Mapped[str | None] = mapped_column(String(64))
+    resolution_note: Mapped[str | None] = mapped_column(Text)
+    wait_deadline: Mapped[datetime | None]
+    wait_notified: Mapped[bool] = mapped_column(default=False)
+    created_at: Mapped[datetime] = mapped_column(default=_now)
+    accepted_at: Mapped[datetime | None]
+    resolved_at: Mapped[datetime | None]
+    conversation: Mapped[Conversation] = relationship()
+    owner: Mapped[StaffUser | None] = relationship()
+    callbacks: Mapped[list["CallbackRequest"]] = relationship(back_populates="case")
+
+
+class CallbackRequest(Base):
+    __tablename__ = "callback_requests"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    case_id: Mapped[int] = mapped_column(ForeignKey("escalation_cases.id"), index=True)
+    phone: Mapped[str] = mapped_column(String(32))
+    preferred_time: Mapped[str | None] = mapped_column(String(80))
+    created_at: Mapped[datetime] = mapped_column(default=_now)
+    case: Mapped[EscalationCase] = relationship(back_populates="callbacks")
+    attempts: Mapped[list["CallbackAttempt"]] = relationship(back_populates="callback")
+
+
+class CallbackAttempt(Base):
+    __tablename__ = "callback_attempts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    callback_id: Mapped[int] = mapped_column(ForeignKey("callback_requests.id"), index=True)
+    result: Mapped[str] = mapped_column(String(32))
+    created_at: Mapped[datetime] = mapped_column(default=_now)
+    callback: Mapped[CallbackRequest] = relationship(back_populates="attempts")
+
+
 def close_inactive(db: Session, business_id: str, cutoff: datetime) -> int:
     """Close open conversations with no message since cutoff. Returns how many."""
     result = db.execute(

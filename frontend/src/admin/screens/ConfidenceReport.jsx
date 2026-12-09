@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { CONFIDENCE_BANDS, HIGH_CONFIDENCE_ERRORS, RELIABILITY, TASK_TOTALS, THRESHOLDS } from '../sampleData'
-import { ChartFrame, sampleLine } from '../ui'
+import { ChartFrame, ChartTooltip, PageHeader, sampleLine } from '../ui'
 import { localize, percent, useAdminCopy, usePortal } from '../portal'
 
 export default function ConfidenceReport() {
@@ -14,10 +14,7 @@ export default function ConfidenceReport() {
 
   return (
     <div className="admin-grid">
-      <header className="admin-card admin-span">
-        <h1>{t.confTitle}</h1>
-        <p className="admin-muted">{t.confBody}</p>
-      </header>
+      <PageHeader title={t.confTitle} body={t.confBody} />
       <section className="admin-card admin-wide">
         <h2 className="admin-card-title">{t.band}</h2>
         <p className="admin-muted">{sampleLine(t, bandN)}</p>
@@ -58,7 +55,7 @@ export default function ConfidenceReport() {
               <CartesianGrid stroke="rgba(23,38,61,0.08)" />
               <XAxis dataKey="band" />
               <YAxis unit="%" />
-              <Tooltip />
+              <Tooltip content={ChartTooltip} />
               <Line type="monotone" dataKey="accuracy" stroke="#2E8B75" strokeWidth={2} />
             </LineChart>
           </ResponsiveContainer>

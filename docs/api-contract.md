@@ -4,9 +4,10 @@ Agreed shapes between `frontend/` and `backend/`. Change this file first, then b
 
 | Part | State |
 |---|---|
-| `WS /ws/chat` | Built (F005), except `operator_message` |
+| `WS /ws/chat` | Built |
 | `GET /health` | Built |
-| `WS /ws/operator` and everything under `/api/` | Planned |
+| `WS /ws/operator`, staff login, conversations, escalations, metrics, settings, knowledge search | Built |
+| Document upload | Not built |
 
 ## Customer chat: `WS /ws/chat?conversation_id=<uuid>`
 
@@ -17,6 +18,8 @@ Omit `conversation_id` to start a new conversation; the server replies with `ses
 ```json
 { "type": "message", "client_id": "c-123", "text": "What is the late fee?", "locale": "en" }
 { "type": "human_request", "client_id": "c-124" }
+{ "type": "resume_ai" }
+{ "type": "callback", "phone": "042111000777", "preferred_time": "morning", "consent": true }
 { "type": "end" }
 ```
 
@@ -31,30 +34,53 @@ Omit `conversation_id` to start a new conversation; the server replies with `ses
 { "type": "answer", "id": "m-456", "text": "A late fee of Rs 150 ...",
   "claimsChecked": 2, "outcome": "verified", "intent": "billing" }
 { "type": "escalated", "trigger": "explicit_request" }
+{ "type": "operator_joined", "name": "Operator" }
 { "type": "operator_message", "text": "Hello, I have the summary of this chat." }
+{ "type": "operator_left" }
+{ "type": "wait_expired" }
+{ "type": "received" }
+{ "type": "resumed" }
+{ "type": "callback_saved" }
 { "type": "closed" }
 { "type": "error", "message": "..." }
 ```
 
 **Customers never receive sources.** They are saved with each message, for the admin panel only.
 `outcome` is `verified`, `retried_verified`, `cannot_confirm` (honest abstention, FR2.8), `small_talk`, or `fixed`.
-`ack` only confirms that this `client_id` was accepted, so a reconnect does not send it again. It has no sentiment. The intent is the chosen chapter and travels on `answer`, because it is known only after the first AI call. `escalated` has no `case_id` until a person can take the chat.
+`ack` only confirms that this `client_id` was accepted, so a reconnect does not send it again. It has no sentiment. The intent is the chosen chapter and travels on `answer`, because it is known only after the first AI call. `escalated` has no `case_id`. The case is stored for staff. `received` means an operator already owns the chat and the customer's text was saved. `wait_expired` means nobody accepted before the wait limit. A callback is stored only when `consent` is true.
 
-## Operator: `WS /ws/operator` (planned, admin password required)
+## Operator: `WS /ws/operator?token=<staff token>`
 
-Server → operator: `{ "type": "new_case", "case": {...} }`, `{ "type": "customer_message", "conversation_id": "...", "text": "..." }`
-Operator → server: `{ "type": "reply", "conversation_id": "...", "text": "..." }`
+The token comes from `POST /api/staff/login`. A missing or bad token closes the socket.
 
-## REST
+Server → operator: `{ "type": "new_case", "case": { "id", "conversation_id", "trigger" } }`, `{ "type": "customer_message", "conversation_id", "text" }`
+Operator → server: `{ "type": "reply", "case_id", "text" }`, `{ "type": "return_to_ai", "case_id" }`, `{ "type": "end", "case_id" }`
+
+## Staff REST
+
+Bearer token required. Settings writes are administrator only.
+
+| Method and path | Result |
+|---|---|
+| `POST /api/staff/login` | `{ token, role, email, name }` |
+| `GET /api/conversations?from=&to=` | `{ items }` |
+| `GET /api/conversations/{id}` | conversation, messages with sources, and the case if any |
+| `GET /api/escalations?status=` | `{ items }` |
+| `POST /api/escalations/{id}/accept` | first pending accept wins |
+| `POST /api/escalations/{id}/resolve` | `{ category, note }` |
+| `POST /api/escalations/{id}/attempts` | `{ result }` is `completed`, `no_answer`, or `wrong_number` |
+| `GET /api/metrics?from=&to=` | counts, daily totals, outcomes, intents, latency percentiles |
+| `GET /api/knowledge/search?q=` | active passages |
+| `GET /api/settings` and `POST /api/settings` | unresolved limit, wait seconds, idle minutes, unused negative streak |
+
+## Not built
 
 | Method and path | Body / result |
 |---|---|
 | `POST /api/documents` | multipart `file` (PDF or MD, ≤ 20 MB) → `{ id, status: "Processing" }` |
-| `GET /api/documents` | `[{ id, title, file_type, size_bytes, status, chunk_count, uploaded_at, error }]` |
+| `GET /api/documents` | document list |
 | `DELETE /api/documents/{id}` | `204` |
-| `GET /api/conversations?from=&to=&status=` | list |
-| `GET /api/conversations/{id}` | admin only: conversation + messages with `sources` (`title`, `section`, `url`; the last two can be `null`), `verification`, `timings` |
-| `GET /api/escalations?status=` | list |
-| `POST /api/escalations/{id}/accept` | `{ operator_name }` |
-| `POST /api/escalations/{id}/resolve` | `{ resolution_note }` |
-| `GET /health` | `{ status: "ok", app: "<APP_NAME>" }` |
+
+## Health
+
+`GET /health` returns `{ status: "ok", app: "<APP_NAME>" }`.

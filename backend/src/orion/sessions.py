@@ -28,6 +28,10 @@ class SessionStore:
     def __init__(self, redis, settings: Settings | None = None):
         self.redis = redis
         self.s = settings or get_settings()
+        self.ttl_seconds = None
+
+    def _ex(self) -> int:
+        return self.ttl_seconds or self.s.SESSION_TTL_SECONDS
 
     def _key(self, session_id: str) -> str | None:
         try:
@@ -44,7 +48,7 @@ class SessionStore:
     async def create(self) -> str:
         session_id = str(uuid.uuid4())
         await self._redis(
-            "set", self._key(session_id), json.dumps(asdict(ChatSession())), ex=self.s.SESSION_TTL_SECONDS
+            "set", self._key(session_id), json.dumps(asdict(ChatSession())), ex=self._ex()
         )
         return session_id
 
@@ -68,7 +72,7 @@ class SessionStore:
         session.escalated = session.escalated or outcome == "escalate"
         # xx: a session that expired or ended since the load must not come back.
         saved = await self._redis(
-            "set", self._key(session_id), json.dumps(asdict(session)), ex=self.s.SESSION_TTL_SECONDS, xx=True
+            "set", self._key(session_id), json.dumps(asdict(session)), ex=self._ex(), xx=True
         )
         return session if saved else None
 
@@ -79,9 +83,27 @@ class SessionStore:
             return False
         session.seen = [*session.seen, client_id][-50:]
         saved = await self._redis(
-            "set", self._key(session_id), json.dumps(asdict(session)), ex=self.s.SESSION_TTL_SECONDS, xx=True
+            "set", self._key(session_id), json.dumps(asdict(session)), ex=self._ex(), xx=True
         )
         return bool(saved)
+
+    async def set_escalated(self, session_id: str, value: bool) -> None:
+        session = await self.load(session_id)
+        if session is None:
+            return
+        session.escalated = value
+        await self._redis(
+            "set", self._key(session_id), json.dumps(asdict(session)), ex=self._ex(), xx=True
+        )
+
+    async def remember_line(self, session_id: str, role: str, content: str) -> None:
+        session = await self.load(session_id)
+        if session is None:
+            return
+        session.history = [*session.history, {"role": role, "content": content}][-self.s.CHAT_HISTORY_TURNS * 2 :]
+        await self._redis(
+            "set", self._key(session_id), json.dumps(asdict(session)), ex=self._ex(), xx=True
+        )
 
     async def end(self, session_id: str) -> None:
         key = self._key(session_id)

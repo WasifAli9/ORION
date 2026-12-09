@@ -1,10 +1,76 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts'
-import { ACTIVE_SESSIONS, ESCALATIONS, PERIODS, cloneSample } from '../sampleData'
-import { Drawer, MetricTile, SampleMark, StatusPill, sampleLine } from '../ui'
-import { fill, formatDuration, localize, percent, useAdminCopy, usePortal } from '../portal'
+import { useEffect, useState } from 'react'
+import { MessageSquare, PhoneCall, ShieldAlert, Frown } from 'lucide-react'
+import { Cell, Pie, PieChart, ResponsiveContainer } from 'recharts'
+import { staffFetch } from '../api'
+import { Drawer, MetricTile, PageHeader, StatusPill, when } from '../ui'
+import { fill, percent, useAdminCopy, usePortal } from '../portal'
 
-const COLORS = { positive: '#2E8B75', neutral: '#3378B3', negative: '#D94F4F' }
+const OUTCOME_COLOR = {
+  unknown: '#30445B',
+  small_talk: '#B49A66',
+  fixed: '#2E8B75',
+  escalate: '#3378B3',
+  cannot_confirm: '#D94F4F',
+  verified: '#6E5428',
+  customer_ended: '#17263D',
+  operator_ended: '#7BA3C9',
+  inactive: '#8A8172',
+}
+
+function OutcomeRing({ rows, t }) {
+  const slices = rows
+    .filter((row) => row.count > 0)
+    .map((row) => ({
+      key: row.key,
+      name: t[row.key] || row.key,
+      count: row.count,
+      fill: OUTCOME_COLOR[row.key] || '#30445B',
+    }))
+  const total = slices.reduce((sum, row) => sum + row.count, 0)
+  if (!total) return <p className="admin-muted">{t.none}</p>
+  return (
+    <div className="sentiment-panel">
+      <div className="sentiment-ring">
+        <ResponsiveContainer width="100%" height={220}>
+          <PieChart>
+            <Pie data={slices} dataKey="count" nameKey="name" innerRadius={68} outerRadius={90} paddingAngle={2} stroke="none">
+              {slices.map((slice) => (
+                <Cell key={slice.key} fill={slice.fill} />
+              ))}
+            </Pie>
+          </PieChart>
+        </ResponsiveContainer>
+        <div className="sentiment-center">
+          <strong>{total}</strong>
+          <span>{t.chartCount}</span>
+        </div>
+      </div>
+      <ul className="sentiment-key">
+        {slices.map((slice) => (
+          <li key={slice.key}>
+            <span className="sentiment-swatch" style={{ background: slice.fill }} />
+            <span>{slice.name}</span>
+            <strong>{slice.count}</strong>
+            <span className="sentiment-track">
+              <span style={{ width: `${Math.round((slice.count / total) * 100)}%`, background: slice.fill }} />
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function rangeFor(period, from, to) {
+  const today = new Date()
+  const end = today.toISOString().slice(0, 10)
+  if (period === 'custom') return { from, to }
+  const start = new Date(today)
+  if (period === 'week') start.setDate(start.getDate() - 6)
+  if (period === 'month') start.setDate(start.getDate() - 29)
+  if (period === 'today') return { from: end, to: end }
+  return { from: start.toISOString().slice(0, 10), to: end }
+}
 
 export default function Dashboard() {
   const t = useAdminCopy()
@@ -12,35 +78,35 @@ export default function Dashboard() {
   const [period, setPeriod] = useState('today')
   const [from, setFrom] = useState('2026-12-01')
   const [to, setTo] = useState('2026-12-08')
-  const [sessions, setSessions] = useState(() => cloneSample(ACTIVE_SESSIONS))
-  const [openId, setOpenId] = useState('')
+  const [metrics, setMetrics] = useState(null)
+  const [openId, setOpenId] = useState(null)
+  const [notice, setNotice] = useState('')
   const hour = new Date().getHours()
   const greet = hour < 12 ? t.greetMorning : hour < 17 ? t.greetAfternoon : t.greetEvening
   const invalidRange = period === 'custom' && to < from
-  const figures = PERIODS[period]
-  const turnTotal = figures.turns.positive + figures.turns.neutral + figures.turns.negative
-  const sentiment = useMemo(
-    () => [
-      { key: 'positive', name: t.positive, value: figures.turns.positive },
-      { key: 'neutral', name: t.neutral, value: figures.turns.neutral },
-      { key: 'negative', name: t.negative, value: figures.turns.negative },
-    ],
-    [figures, t.negative, t.neutral, t.positive],
-  )
-  const selected = ESCALATIONS.find((item) => item.id === openId)
+  const selected = metrics?.recent?.find((item) => item.id === openId)
 
   useEffect(() => {
-    const timer = window.setInterval(() => {
-      setSessions((rows) => rows.map((row) => ({ ...row, seconds: row.seconds + 5 })))
-    }, 5000)
-    return () => window.clearInterval(timer)
-  }, [])
+    if (invalidRange) return undefined
+    const range = rangeFor(period, from, to)
+    const params = new URLSearchParams(range)
+    let stop = false
+    staffFetch(`/api/metrics?${params}`)
+      .then((body) => {
+        if (!stop) setMetrics(body)
+      })
+      .catch((error) => setNotice(error.message))
+    return () => {
+      stop = true
+    }
+  }, [period, from, to, invalidRange])
+
+  const conversations = metrics?.conversations || 0
+  const escalations = metrics?.escalations || 0
 
   return (
     <div className="admin-grid">
-      <header className="admin-card admin-span">
-        <h1>{t.navDashboard}</h1>
-        <p className="admin-muted">{greet}{locale === 'ur' ? '۔' : '.'} {t.dashIntro}</p>
+      <PageHeader title={t.navDashboard} body={`${greet}${locale === 'ur' ? '۔' : '.'} ${t.dashIntro}`}>
         <div className="admin-row">
           <label>
             {t.period}
@@ -65,103 +131,49 @@ export default function Dashboard() {
           ) : null}
         </div>
         {period === 'custom' ? <p className="admin-muted">{invalidRange ? t.rangeInvalid : t.customNote}</p> : null}
-      </header>
+        {notice ? <p role="status">{notice}</p> : null}
+      </PageHeader>
       {invalidRange ? null : (
         <>
-          <MetricTile label={t.metricConversations} value={figures.conversations} detail={sampleLine(t, figures.conversations)} />
-          <MetricTile label={t.metricSessions} value={figures.sessions} detail={sampleLine(t, figures.sessions)} />
-          <MetricTile
-            label={t.metricEscalation}
-            value={percent(figures.escalations, figures.conversations)}
-            detail={sampleLine(t, figures.conversations)}
-          />
-          <MetricTile
-            label={t.metricNegative}
-            value={percent(figures.turns.negative, turnTotal)}
-            detail={sampleLine(t, turnTotal)}
-          />
+          <MetricTile icon={MessageSquare} label={t.metricConversations} value={conversations} detail={fill(t.liveRows, { n: conversations })} />
+          <MetricTile icon={PhoneCall} label={t.metricSessions} value={metrics?.open_sessions ?? 0} detail={t.web} />
+          <MetricTile icon={ShieldAlert} label={t.metricEscalation} value={percent(escalations, conversations)} detail={fill(t.liveRows, { n: escalations })} />
+          <MetricTile icon={Frown} label={t.metricNegative} value="—" detail={t.notMeasured} />
           <section className="admin-card admin-wide">
-            <div className="admin-row">
-              <h2 className="admin-card-title">{t.sentimentTitle}</h2>
-              <SampleMark>{sampleLine(t, turnTotal)}</SampleMark>
-            </div>
-            <div className="admin-chart" dir="ltr">
-              <ResponsiveContainer width="100%" height={220}>
-                <PieChart>
-                  <Pie data={sentiment} dataKey="value" nameKey="name" innerRadius={52} outerRadius={80} paddingAngle={3}>
-                    {sentiment.map((entry) => (
-                      <Cell key={entry.key} fill={COLORS[entry.key]} />
-                    ))}
-                  </Pie>
-                  <Tooltip />
-                </PieChart>
-              </ResponsiveContainer>
-            </div>
-            <ul className="admin-legend">
-              {sentiment.map((entry) => (
-                <li key={entry.key}>
-                  <StatusPill tone={entry.key === 'positive' ? 'success' : entry.key === 'negative' ? 'critical' : 'info'}>
-                    {entry.name}
-                  </StatusPill>
-                  <span>
-                    {entry.value} · {percent(entry.value, turnTotal)}
-                  </span>
-                </li>
-              ))}
-            </ul>
+            <h2 className="admin-card-title">{t.byOutcome}</h2>
+            <OutcomeRing rows={metrics?.outcomes || []} t={t} />
           </section>
           <section className="admin-card admin-wide">
             <h2 className="admin-card-title">{t.recentEscalations}</h2>
-            <ul className="admin-list">
-              {ESCALATIONS.map((item) => (
-                <li key={item.id}>
-                  <button type="button" className="admin-list-btn" onClick={() => setOpenId(item.id)}>
-                    <span>
-                      <strong>{item.id}</strong>
-                      <span className="admin-muted">
-                        {item.at} · {t[item.channel]} · {t[item.trigger]}
+            {(metrics?.recent || []).length === 0 ? (
+              <p className="admin-muted">{t.none}</p>
+            ) : (
+              <ul className="admin-list">
+                {metrics.recent.map((item) => (
+                  <li key={item.id}>
+                    <button type="button" className="admin-list-btn" onClick={() => setOpenId(item.id)}>
+                      <span>
+                        <strong>C-{item.id}</strong>
+                        <span className="admin-muted">
+                          {when(item.created_at)} · {t[item.channel] || item.channel} · {t[item.trigger] || item.trigger}
+                        </span>
                       </span>
-                    </span>
-                    <StatusPill tone={item.priority === 'high' ? 'critical' : 'warning'}>{t[item.priority]}</StatusPill>
-                  </button>
-                </li>
-              ))}
-            </ul>
+                      <StatusPill tone={item.priority === 'high' ? 'critical' : 'warning'}>{t[item.priority] || item.priority}</StatusPill>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
           <section className="admin-card admin-span">
-            <div className="admin-row">
-              <h2 className="admin-card-title">{t.activeSessions}</h2>
-              <p className="admin-muted">{t.refreshNote}</p>
-            </div>
-            <div className="admin-table-wrap">
-              <table className="admin-table">
-                <thead>
-                  <tr>
-                    <th>{t.channel}</th>
-                    <th>{t.intent}</th>
-                    <th>{t.sentiment}</th>
-                    <th>{t.duration}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {sessions.map((row) => (
-                    <tr key={row.id}>
-                      <td>{t[row.channel]}</td>
-                      <td>{t[row.intent]}</td>
-                      <td>{t[row.sentiment]}</td>
-                      <td>{formatDuration(row.seconds)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <h2 className="admin-card-title">{t.activeSessions}</h2>
+            <p>{metrics?.open_sessions ?? 0}</p>
           </section>
         </>
       )}
       {selected ? (
-        <Drawer title={selected.id} closeLabel={t.close} onClose={() => setOpenId('')}>
-          <p className="admin-muted">{fill(t.sampleN, { n: 1 })}</p>
-          <p>{localize(selected.summary, locale)}</p>
+        <Drawer title={`C-${selected.id}`} closeLabel={t.close} onClose={() => setOpenId(null)}>
+          <p>{selected.summary || t.none}</p>
           <p>
             {t.status}: {t[selected.status] || selected.status}
           </p>

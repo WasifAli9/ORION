@@ -2,15 +2,16 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { business } from '../config'
 import { copy } from '../i18n'
+import { Headset, MapPinned, Package } from 'lucide-react'
 import { IconClose, IconMenu, IconPhone } from './Icons'
 import HowItWorks from './HowItWorks'
 import ModuleOrbit from './ModuleOrbit'
 import ThemeButton from './ThemeButton'
 
 const SECTION_LINKS = [
-  { href: '#packages', key: 'navPackages' },
-  { href: '#coverage', key: 'navCoverage' },
-  { href: '#support', key: 'navSupport' },
+  { href: '#packages', key: 'navPackages', icon: Package },
+  { href: '#coverage', key: 'navCoverage', icon: MapPinned },
+  { href: '#support', key: 'navSupport', icon: Headset },
 ]
 
 export default function HostPage({ locale, onLocale, onOpenChat, theme, resolved, onTheme }) {
@@ -57,6 +58,7 @@ export default function HostPage({ locale, onLocale, onOpenChat, theme, resolved
   return (
     <div ref={rootRef} dir={t.dir} lang={locale} className="page-shell min-h-screen text-deep">
       <HeroSea />
+      <SceneSky />
       <header className="nav-pill glass-pill relative w-full">
         <div className="page-frame flex items-center gap-3 py-2">
           <a href="#top" className="group flex min-w-0 items-center">
@@ -64,11 +66,15 @@ export default function HostPage({ locale, onLocale, onOpenChat, theme, resolved
           </a>
 
           <nav className="hidden items-center gap-1 lg:flex" aria-label={t.navLabel}>
-            {SECTION_LINKS.map((link) => (
-              <a key={link.href} href={link.href} className="nav-link rounded-lg px-3 py-2 text-sm font-medium text-ink transition hover:bg-navy/5">
-                {t[link.key]}
-              </a>
-            ))}
+            {SECTION_LINKS.map((link) => {
+              const Icon = link.icon
+              return (
+                <a key={link.href} href={link.href} className="nav-link">
+                  <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
+                  {t[link.key]}
+                </a>
+              )
+            })}
           </nav>
 
           <div className="ms-auto flex shrink-0 items-center gap-2">
@@ -100,9 +106,10 @@ export default function HostPage({ locale, onLocale, onOpenChat, theme, resolved
                 <a
                   key={link.href}
                   href={link.href}
-                  className="block rounded-lg px-3 py-2.5 text-sm font-medium text-ink transition hover:bg-navy/5"
+                  className="nav-link"
                   onClick={closeMenu}
                 >
+                  <link.icon size={16} strokeWidth={1.75} aria-hidden="true" />
                   {t[link.key]}
                 </a>
               ))}
@@ -146,7 +153,7 @@ export default function HostPage({ locale, onLocale, onOpenChat, theme, resolved
 
           <ModuleOrbit t={t} onOpenChat={onOpenChat} />
 
-          <HowItWorks t={t} />
+          <HowItWorks t={t} onOpenChat={onOpenChat} />
 
           <section id="support" className="ocean-copy py-16 text-center">
             <h2 className="reveal font-display text-4xl font-medium leading-tight text-deep sm:text-5xl">{t.humanTitle}</h2>
@@ -196,6 +203,58 @@ export default function HostPage({ locale, onLocale, onOpenChat, theme, resolved
 
 // The last 1.5 seconds of the clip repeat its first 1.5 seconds.
 const SEA_OVERLAP_SECONDS = 1.5
+
+function SceneSky() {
+  const galaxyRef = useRef(null)
+  const nightRef = useRef(null)
+
+  useEffect(() => {
+    const ocean = document.querySelector('.page-shell > .hero-sea')
+    const galaxy = galaxyRef.current
+    const night = nightRef.current
+    if (!ocean || !galaxy || !night) return undefined
+    let frame = 0
+
+    const update = () => {
+      frame = 0
+      const height = window.innerHeight || 1
+      const blend = (id) => {
+        const section = document.getElementById(id)
+        if (!section) return 0
+        const start = height * 0.86
+        const end = height * 0.2
+        return Math.min(1, Math.max(0, (start - section.getBoundingClientRect().top) / (start - end)))
+      }
+      const intoGalaxy = blend('parts')
+      const intoNight = blend('how')
+      ocean.style.opacity = String(1 - intoGalaxy)
+      galaxy.style.opacity = String(intoGalaxy * (1 - intoNight))
+      night.style.opacity = String(intoNight)
+    }
+    const onScroll = () => {
+      if (!frame) frame = window.requestAnimationFrame(update)
+    }
+    update()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll)
+    return () => {
+      window.cancelAnimationFrame(frame)
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
+    }
+  }, [])
+
+  return (
+    <>
+      <div ref={galaxyRef} className="scene-layer scene-galaxy" aria-hidden="true">
+        <div className="scene-stars" />
+      </div>
+      <div ref={nightRef} className="scene-layer scene-night" aria-hidden="true">
+        <div className="scene-stars scene-stars-dim" />
+      </div>
+    </>
+  )
+}
 
 function HeroSea() {
   const seaRef = useRef(null)

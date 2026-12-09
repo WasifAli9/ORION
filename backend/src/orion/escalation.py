@@ -43,6 +43,7 @@ def escalation_trigger(
     text: str,
     last_agent_message: str | None = None,
     unresolved_count: int = 0,
+    unresolved_limit: int = UNRESOLVED_LIMIT,
 ) -> str | None:
     """Return the trigger name if this customer turn must escalate, else None."""
     # An unanswered question always ends with an offer of a person, in the AI's own words.
@@ -53,6 +54,6 @@ def escalation_trigger(
         return "explicit_request"
     if _SENSITIVE_TOPIC.search(text or ""):
         return "sensitive_topic"
-    if unresolved_count >= UNRESOLVED_LIMIT:
+    if unresolved_count >= unresolved_limit:
         return "unresolved_turns"
     return None

@@ -33,6 +33,7 @@ def test_sensitive_topics_escalate():
 def test_unresolved_turns_escalate_at_limit():
     assert escalation_trigger("what about the router?", unresolved_count=1) is None
     assert escalation_trigger("what about the router?", unresolved_count=2) == "unresolved_turns"
+    assert escalation_trigger("what about the router?", unresolved_count=1, unresolved_limit=1) == "unresolved_turns"
 
 
 def test_ordinary_questions_do_not_escalate():

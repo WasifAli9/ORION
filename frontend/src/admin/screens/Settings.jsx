@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { staffFetch } from '../api'
 import { directory, markPasswordReset, readSession, saveStaffAccount, setStaffActive, staffName } from '../session'
-import { ConfirmDialog, StatusPill } from '../ui'
+import { ConfirmDialog, PageHeader, StatusPill } from '../ui'
 import { fill, useAdminCopy, usePortal } from '../portal'
 
 const TABS = ['prompt', 'rules', 'policy', 'widget', 'voice', 'retention', 'staff', 'history']
@@ -19,9 +20,10 @@ export default function Settings() {
   const [rules, setRules] = useState({
     askHuman: true,
     negative: 3,
-    unresolved: 3,
+    unresolved: 2,
     verifyFail: true,
     wait: 120,
+    idle: 30,
   })
   const [policy, setPolicy] = useState({ retries: 1, score: 0.55 })
   const [widget, setWidget] = useState({
@@ -45,6 +47,20 @@ export default function Settings() {
     setNotice(t.saved)
   }
 
+  useEffect(() => {
+    staffFetch('/api/settings')
+      .then((body) =>
+        setRules((current) => ({
+          ...current,
+          negative: body.negative_streak,
+          unresolved: body.unresolved_limit,
+          wait: body.wait_seconds,
+          idle: body.idle_minutes,
+        })),
+      )
+      .catch(() => {})
+  }, [])
+
   function refreshStaff() {
     setStaff(directory())
   }
@@ -62,8 +78,7 @@ export default function Settings() {
 
   return (
     <div className="admin-stack">
-      <header className="admin-card">
-        <h1>{t.settingsTitle}</h1>
+      <PageHeader title={t.settingsTitle}>
         {notice ? <p role="status">{notice}</p> : null}
         <div className="admin-tabs" role="tablist">
           {TABS.map((id) => (
@@ -72,7 +87,7 @@ export default function Settings() {
             </button>
           ))}
         </div>
-      </header>
+      </PageHeader>
       {tab === 'prompt' ? (
         <form
           className="admin-card"
@@ -92,7 +107,17 @@ export default function Settings() {
           className="admin-card"
           onSubmit={(event) => {
             event.preventDefault()
-            remember(t.tabRules)
+            staffFetch('/api/settings', {
+              method: 'POST',
+              body: JSON.stringify({
+                unresolved_limit: rules.unresolved,
+                wait_seconds: rules.wait,
+                idle_minutes: rules.idle,
+                negative_streak: rules.negative,
+              }),
+            })
+              .then(() => remember(t.tabRules))
+              .catch((error) => setNotice(error.message))
           }}
         >
           <label className="admin-check">
@@ -115,6 +140,10 @@ export default function Settings() {
           <label>
             {t.waitLimit}
             <input className="admin-input" type="number" min="30" max="600" value={rules.wait} onChange={(event) => setRules({ ...rules, wait: Number(event.target.value) })} />
+          </label>
+          <label>
+            {t.inactivity}
+            <input className="admin-input" type="number" min="10" max="60" value={rules.idle} onChange={(event) => setRules({ ...rules, idle: Number(event.target.value) })} />
           </label>
           <p className="admin-muted">{t.waitHint}</p>
           <button type="submit" className="admin-btn">{t.save}</button>
@@ -260,7 +289,6 @@ export default function Settings() {
               <select className="admin-input" value={draft.role} onChange={(event) => setDraft({ ...draft, role: event.target.value })}>
                 <option value="operator">{t.roleOperator}</option>
                 <option value="administrator">{t.roleAdmin}</option>
-                <option value="evaluator">{t.roleEvaluator}</option>
               </select>
             </label>
             <label>
@@ -298,7 +326,6 @@ export default function Settings() {
                       >
                         <option value="operator">{t.roleOperator}</option>
                         <option value="administrator">{t.roleAdmin}</option>
-                        <option value="evaluator">{t.roleEvaluator}</option>
                       </select>
                     </td>
                     <td>

@@ -67,7 +67,7 @@ class FakePipeline:
         self.calls = []
         self.fail = False
 
-    async def run(self, query, conversation_id, history, last_agent_message, unresolved_count):
+    async def run(self, query, conversation_id, history, last_agent_message, unresolved_count, unresolved_limit=2):
         self.calls.append(
             {
                 "query": query,
@@ -130,10 +130,10 @@ def world(tmp_path):
     engine.dispose()
 
 
-def open_chat(world, conversation_id=None, origin=ORIGIN):
+def open_chat(world, conversation_id=None, origin=ORIGIN, hub=None):
     socket = FakeSocket(origin)
     task = asyncio.create_task(
-        serve_chat(socket, conversation_id, world["pipeline"], world["store"], world["db"], world["settings"])
+        serve_chat(socket, conversation_id, world["pipeline"], world["store"], world["db"], world["settings"], hub)
     )
     return socket, task
 
@@ -415,3 +415,231 @@ def test_a_database_failure_sends_an_error_and_the_next_question_works(world):
 
 def test_closing_quiet_chats_survives_a_database_failure(world):
     assert close_quiet(down_db, world["settings"]) == 0
+
+
+def test_one_case_for_two_requests(world):
+    async def go():
+        socket, task = open_chat(world)
+        await wait_for(socket, 1)
+        socket.push({"type": "human_request"})
+        await wait_for(socket, 2)
+        socket.push({"type": "human_request"})
+        await wait_for(socket, 3)
+        task.cancel()
+
+    asyncio.run(go())
+    with world["db"]() as db:
+        from orion.db import EscalationCase
+
+        assert db.query(EscalationCase).count() == 1
+
+
+def test_first_accept_wins_and_a_reply_reaches_the_customer(world):
+    from types import SimpleNamespace
+
+    from orion.auth import hash_password
+    from orion.cases import accept_case
+    from orion.db import EscalationCase, StaffUser
+    from orion.live import LiveHub
+    from orion.staff_api import _operator_event
+
+    hub = LiveHub()
+
+    async def go():
+        socket, task = open_chat(world, hub=hub)
+        await wait_for(socket, 1)
+        socket.push({"type": "human_request"})
+        await wait_for(socket, 2)
+        db = world["db"]()
+        first = StaffUser(email="one@test", password_hash=hash_password("secret-pass", "one@test"), role="operator", name="One")
+        second = StaffUser(email="two@test", password_hash=hash_password("secret-pass", "two@test"), role="operator", name="Two")
+        db.add_all([first, second])
+        db.commit()
+        case = db.query(EscalationCase).one()
+        assert accept_case(db, case.id, first.id) == "ok"
+        db.commit()
+        assert accept_case(db, case.id, second.id) == "taken"
+        db.commit()
+        app = SimpleNamespace(
+            state=SimpleNamespace(db_factory=world["db"], hub=hub, sessions=world["store"], settings=world["settings"])
+        )
+
+        class OperatorSocket:
+            async def send_json(self, payload):
+                return None
+
+        operator = OperatorSocket()
+        operator.app = app
+        await _operator_event(operator, {"type": "reply", "case_id": case.id, "text": "I can help."}, first.id, "One")
+        task.cancel()
+        db.close()
+        return socket.sent[-1]
+
+    event = asyncio.run(go())
+    assert event == {"type": "operator_message", "text": "I can help.", "name": "One"}
+
+
+def test_a_reconnected_customer_hears_that_the_operator_joined(world):
+    from orion.auth import hash_password
+    from orion.cases import accept_case
+    from orion.db import EscalationCase, StaffUser
+    from orion.live import LiveHub
+
+    hub = LiveHub()
+
+    async def go():
+        socket, task = open_chat(world, hub=hub)
+        await wait_for(socket, 1)
+        conversation_id = socket.sent[0]["conversation_id"]
+        socket.push({"type": "human_request"})
+        await wait_for(socket, 2)
+        db = world["db"]()
+        staff = StaffUser(email="one@test", password_hash=hash_password("secret-pass", "one@test"), role="operator", name="One")
+        db.add(staff)
+        db.commit()
+        case = db.query(EscalationCase).one()
+        accept_case(db, case.id, staff.id)
+        db.commit()
+        db.close()
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+        again, second = open_chat(world, conversation_id, hub=hub)
+        events = await wait_for(again, 2)
+        second.cancel()
+        await asyncio.gather(second, return_exceptions=True)
+        return events
+
+    session, joined = asyncio.run(go())
+    assert session["type"] == "session"
+    assert joined == {"type": "operator_joined", "name": "One"}
+
+
+def test_return_to_ai_leaves_the_case_open_and_end_closes_it(world):
+    from types import SimpleNamespace
+
+    from orion.auth import hash_password
+    from orion.cases import accept_case
+    from orion.db import Conversation, EscalationCase, StaffUser
+    from orion.live import LiveHub
+    from orion.staff_api import _operator_event
+
+    async def handoff(kind):
+        hub = LiveHub()
+        socket, task = open_chat(world, hub=hub)
+        await wait_for(socket, 1)
+        socket.push({"type": "human_request"})
+        await wait_for(socket, 2)
+        db = world["db"]()
+        staff = StaffUser(
+            email=f"{kind}@test",
+            password_hash=hash_password("secret-pass", f"{kind}@test"),
+            role="operator",
+            name="Op",
+        )
+        db.add(staff)
+        db.commit()
+        case = db.query(EscalationCase).order_by(EscalationCase.id.desc()).first()
+        accept_case(db, case.id, staff.id)
+        db.commit()
+        app = SimpleNamespace(
+            state=SimpleNamespace(db_factory=world["db"], hub=hub, sessions=world["store"], settings=world["settings"])
+        )
+
+        class OperatorSocket:
+            async def send_json(self, payload):
+                return None
+
+        operator = OperatorSocket()
+        operator.app = app
+        await _operator_event(operator, {"type": kind, "case_id": case.id}, staff.id, "Op")
+        case_id = case.id
+        conversation_id = case.conversation_id
+        task.cancel()
+        db.close()
+        check = world["db"]()
+        status = check.get(EscalationCase, case_id).status
+        conversation = check.get(Conversation, conversation_id).status
+        check.close()
+        return status, conversation, socket.sent[-1]["type"]
+
+    async def go():
+        returned = await handoff("return_to_ai")
+        ended = await handoff("end")
+        return returned, ended
+
+    returned, ended = asyncio.run(go())
+    assert returned == ("accepted", "open", "operator_left")
+    assert ended[0] == "resolved"
+    assert ended[1] == "closed"
+    assert ended[2] == "closed"
+
+
+def test_wait_timeout_and_callback_stop_at_three(world):
+    from orion.auth import hash_password
+    from orion.cases import accept_case, due_timeouts, record_attempt, return_to_ai
+    from orion.db import CallbackRequest, EscalationCase, StaffUser
+
+    async def go():
+        socket, task = open_chat(world)
+        await wait_for(socket, 1)
+        socket.push({"type": "human_request"})
+        await wait_for(socket, 2)
+        socket.push({"type": "callback", "consent": False, "phone": "042111000777"})
+        denied = await wait_for(socket, 3)
+        socket.push({"type": "callback", "consent": True, "phone": "042111000777", "preferred_time": "morning"})
+        saved = await wait_for(socket, 4)
+        task.cancel()
+        return denied[-1], saved[-1]
+
+    denied, saved = asyncio.run(go())
+    assert denied["type"] == "error"
+    assert saved["type"] == "callback_saved"
+    with world["db"]() as db:
+        staff = StaffUser(email="op@test", password_hash=hash_password("secret-pass", "op@test"), role="operator", name="Op")
+        db.add(staff)
+        db.commit()
+        case = db.query(EscalationCase).one()
+        assert case.status == "callback_scheduled"
+        assert accept_case(db, case.id, staff.id) == "ok"
+        db.commit()
+        db.refresh(case)
+        assert case.status == "callback_scheduled" and case.phase == "operator"
+        assert return_to_ai(db, case.id, staff.id) is not None
+        db.refresh(case)
+        assert case.phase == "ai" and case.status == "callback_scheduled"
+        case.status = "pending"
+        case.owner_id = None
+        case.phase = "waiting"
+        case.wait_deadline = datetime.now(UTC) - timedelta(seconds=5)
+        case.wait_notified = False
+        db.commit()
+        assert due_timeouts(db) == [str(case.conversation_id)]
+        db.commit()
+        assert due_timeouts(db) == []
+        accept_case(db, case.id, staff.id)
+        db.commit()
+        assert db.query(CallbackRequest).count() == 1
+        assert record_attempt(db, case.id, staff.id, "no_answer") == "ok"
+        assert record_attempt(db, case.id, staff.id, "wrong_number") == "ok"
+        assert record_attempt(db, case.id, staff.id, "no_answer") == "closed"
+        db.commit()
+        closed = db.get(EscalationCase, case.id)
+        assert closed.status == "unreachable" and closed.phase == "ai"
+        assert record_attempt(db, case.id, staff.id, "no_answer") == "full"
+
+
+def test_a_call_without_a_token_is_rejected(world):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from orion.live import LiveHub
+    from orion.staff_api import router
+
+    app = FastAPI()
+    app.include_router(router)
+    app.state.db_factory = world["db"]
+    app.state.settings = world["settings"]
+    app.state.hub = LiveHub()
+    app.state.sessions = world["store"]
+    client = TestClient(app)
+    assert client.get("/api/conversations").status_code == 401

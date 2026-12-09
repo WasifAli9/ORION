@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { DOCUMENTS, cloneSample } from '../sampleData'
-import { ConfirmDialog, Drawer, StatusPill, sampleLine } from '../ui'
+import { ConfirmDialog, Drawer, PageHeader, StatusPill, sampleLine } from '../ui'
 import { useAdminCopy } from '../portal'
 
 const MAX_BYTES = 20 * 1024 * 1024
@@ -147,9 +147,7 @@ export default function KnowledgeBase() {
 
   return (
     <div className="admin-stack">
-      <header className="admin-card">
-        <h1>{t.kbTitle}</h1>
-        <p className="admin-muted">{t.kbBody}</p>
+      <PageHeader title={t.kbTitle} body={t.kbBody}>
         <label
           className={`admin-drop ${busy ? 'is-busy' : ''}`}
           onDragOver={(event) => event.preventDefault()}
@@ -175,7 +173,7 @@ export default function KnowledgeBase() {
           </div>
         ) : null}
         {error ? <p role="alert">{error}</p> : null}
-      </header>
+      </PageHeader>
       <section className="admin-card">
         <h2 className="admin-card-title">{t.documents}</h2>
         <div className="admin-table-wrap">

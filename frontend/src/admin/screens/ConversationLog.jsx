@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react'
-import { CONVERSATIONS, maskEmail, maskPhone } from '../sampleData'
+import { useEffect, useMemo, useState } from 'react'
+import { staffFetch } from '../api'
 import { readSession } from '../session'
-import { Drawer, EmptyState, StatusPill, sampleLine } from '../ui'
-import { fill, localize, useAdminCopy, usePortal } from '../portal'
+import { Drawer, EmptyState, PageHeader, when } from '../ui'
+import { fill, useAdminCopy } from '../portal'
 
 const PAGE_SIZE = 25
 
@@ -16,57 +16,76 @@ function download(filename, text) {
   URL.revokeObjectURL(url)
 }
 
+function dayOf(value) {
+  return (value || '').slice(0, 10)
+}
+
 export default function ConversationLog() {
   const t = useAdminCopy()
-  const { locale } = usePortal()
   const session = readSession()
-  const operator = session?.role === 'operator'
   const admin = session?.role === 'administrator'
+  const [rows, setRows] = useState([])
+  const [detail, setDetail] = useState(null)
   const [channel, setChannel] = useState('all')
   const [outcome, setOutcome] = useState('all')
-  const [sentiment, setSentiment] = useState('all')
-  const [intent, setIntent] = useState('all')
   const [keyword, setKeyword] = useState('')
-  const [from, setFrom] = useState('2026-11-01')
-  const [to, setTo] = useState('2026-12-08')
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
   const [page, setPage] = useState(1)
   const [openId, setOpenId] = useState('')
-  const [playing, setPlaying] = useState(false)
+  const [notice, setNotice] = useState('')
+
+  useEffect(() => {
+    const params = new URLSearchParams()
+    if (from) params.set('from', from)
+    if (to) params.set('to', to)
+    const query = params.toString()
+    staffFetch(`/api/conversations${query ? `?${query}` : ''}`)
+      .then((body) => setRows(body.items || []))
+      .catch((error) => setNotice(error.message))
+  }, [from, to])
+
+  useEffect(() => {
+    if (!openId) {
+      setDetail(null)
+      return undefined
+    }
+    let stop = false
+    staffFetch(`/api/conversations/${openId}`)
+      .then((body) => {
+        if (!stop) setDetail(body)
+      })
+      .catch((error) => setNotice(error.message))
+    return () => {
+      stop = true
+    }
+  }, [openId])
 
   const filtered = useMemo(() => {
     const needle = keyword.trim().toLowerCase()
-    return CONVERSATIONS.filter((row) => {
+    return rows.filter((row) => {
       if (channel !== 'all' && row.channel !== channel) return false
       if (outcome !== 'all' && row.outcome !== outcome) return false
-      if (sentiment !== 'all' && row.sentiment !== sentiment) return false
-      if (intent !== 'all' && row.intent !== intent) return false
-      if (row.start < from || row.start > to) return false
       if (!needle) return true
-      const blob = row.turns.map((turn) => `${localize(turn.text, 'en')} ${localize(turn.text, 'ur')}`).join(' ').toLowerCase()
-      return row.id.toLowerCase().includes(needle) || blob.includes(needle) || t[row.intent].toLowerCase().includes(needle)
+      return row.id.toLowerCase().includes(needle) || (row.summary || '').toLowerCase().includes(needle)
     })
-  }, [channel, outcome, sentiment, intent, keyword, from, to, t])
+  }, [rows, channel, outcome, keyword])
 
   const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
   const safePage = Math.min(page, pages)
-  const rows = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE)
-  const selected = CONVERSATIONS.find((row) => row.id === openId)
-  const reveal = selected && (!operator || selected.assigned === session.email)
+  const visible = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE)
 
   function exportRows() {
-    const header = ['id', 'channel', 'intent', 'outcome', 'sentiment', 'start', 'duration']
-    const lines = filtered.map((row) =>
-      [row.id, row.channel, row.intent, row.outcome, row.sentiment, row.start, row.duration].join(','),
-    )
-    download('orion-sample-conversations.csv', [header.join(','), ...lines].join('\n'))
+    const header = ['id', 'channel', 'outcome', 'status', 'started_at']
+    const lines = filtered.map((row) => [row.id, row.channel, row.outcome || '', row.status, row.started_at].join(','))
+    download('orion-conversations.csv', [header.join(','), ...lines].join('\n'))
   }
 
   return (
     <div className="admin-stack">
-      <header className="admin-card">
-        <h1>{t.logsTitle}</h1>
-        <p className="admin-muted">{t.logsBody}</p>
-        <p className="admin-muted">{fill(t.rows, { n: filtered.length })}</p>
+      <PageHeader title={t.logsTitle} body={t.logsBody}>
+        <p className="admin-muted">{fill(t.liveRows, { n: filtered.length })}</p>
+        {notice ? <p role="status">{notice}</p> : null}
         <div className="admin-filters">
           <label>
             {t.dateFrom}
@@ -85,30 +104,12 @@ export default function ConversationLog() {
             </select>
           </label>
           <label>
-            {t.intent}
-            <select className="admin-input" value={intent} onChange={(event) => { setIntent(event.target.value); setPage(1) }}>
-              <option value="all">{t.all}</option>
-              {['billing', 'packages', 'outage', 'human'].map((key) => (
-                <option key={key} value={key}>{t[key]}</option>
-              ))}
-            </select>
-          </label>
-          <label>
             {t.outcome}
             <select className="admin-input" value={outcome} onChange={(event) => { setOutcome(event.target.value); setPage(1) }}>
               <option value="all">{t.all}</option>
-              {['answered', 'abstained', 'escalated', 'callback'].map((key) => (
-                <option key={key} value={key}>{t[key]}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            {t.sentiment}
-            <select className="admin-input" value={sentiment} onChange={(event) => { setSentiment(event.target.value); setPage(1) }}>
-              <option value="all">{t.all}</option>
-              {['positive', 'neutral', 'negative'].map((key) => (
-                <option key={key} value={key}>{t[key]}</option>
-              ))}
+              <option value="customer_ended">{t.customer_ended}</option>
+              <option value="operator_ended">{t.operator_ended}</option>
+              <option value="inactive">{t.inactive}</option>
             </select>
           </label>
           <label>
@@ -124,10 +125,10 @@ export default function ConversationLog() {
             <p className="admin-muted">{t.exportNote}</p>
           </div>
         ) : null}
-      </header>
+      </PageHeader>
       <section className="admin-card">
-        {rows.length === 0 ? (
-          <EmptyState title={t.emptyTitle} body={t.emptyBody} />
+        {visible.length === 0 ? (
+          <EmptyState title={t.liveEmptyTitle} body={t.liveEmptyBody} />
         ) : (
           <div className="admin-table-wrap">
             <table className="admin-table">
@@ -135,29 +136,23 @@ export default function ConversationLog() {
                 <tr>
                   <th>ID</th>
                   <th>{t.channel}</th>
-                  <th>{t.intent}</th>
                   <th>{t.outcome}</th>
-                  <th>{t.sentiment}</th>
+                  <th>{t.status}</th>
                   <th>{t.time}</th>
-                  <th>{t.duration}</th>
                 </tr>
               </thead>
               <tbody>
-                {rows.map((row) => (
+                {visible.map((row) => (
                   <tr key={row.id}>
                     <td>
-                      <button type="button" className="admin-text-btn" onClick={() => { setOpenId(row.id); setPlaying(false) }}>
-                        {row.id}
+                      <button type="button" className="admin-text-btn" onClick={() => setOpenId(row.id)}>
+                        {row.id.slice(0, 8)}
                       </button>
                     </td>
-                    <td>{t[row.channel]}</td>
-                    <td>{t[row.intent]}</td>
-                    <td>{t[row.outcome]}</td>
-                    <td>{t[row.sentiment]}</td>
-                    <td>
-                      {row.start} {row.clock}
-                    </td>
-                    <td>{row.duration}</td>
+                    <td>{t[row.channel] || row.channel}</td>
+                    <td>{row.outcome ? t[row.outcome] || row.outcome : t.open}</td>
+                    <td>{t[row.status] || row.status}</td>
+                    <td>{dayOf(row.started_at)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -174,68 +169,34 @@ export default function ConversationLog() {
           </button>
         </div>
       </section>
-      {selected ? (
-        <Drawer title={selected.id} closeLabel={t.close} onClose={() => setOpenId('')}>
-          <p className="admin-muted">{sampleLine(t, selected.turns.length)}</p>
-          <p>
-            {t.contact}:{' '}
-            {reveal
-              ? selected.email || selected.phone || '—'
-              : maskEmail(selected.email) || maskPhone(selected.phone) || '—'}{' '}
-            <StatusPill tone={reveal ? 'info' : 'warning'}>{reveal ? t.visible : t.masked}</StatusPill>
-          </p>
+      {openId && detail ? (
+        <Drawer title={detail.conversation.id.slice(0, 8)} closeLabel={t.close} onClose={() => setOpenId('')}>
+          <p>{detail.conversation.summary || t.none}</p>
           <ul className="admin-thread">
-            {selected.turns.map((turn, index) => (
-              <li key={`${turn.at}-${index}`}>
+            {detail.messages.map((turn) => (
+              <li key={turn.id}>
                 <strong>
-                  {turn.speaker === 'customer' ? t.customer : t.agent} · {turn.at}
+                  {t[turn.role] || turn.role} · {when(turn.created_at)}
                 </strong>
-                <p>{localize(turn.text, locale)}</p>
-                {turn.evidence ? (
+                <p>{turn.text}</p>
+                {turn.role === 'agent' && turn.sources?.length ? (
                   <div className="admin-evidence">
                     <h3>{t.evidence}</h3>
-                    <p>{t.sources}</p>
                     <ul>
-                      {turn.evidence.sources.length === 0 ? <li>{t.none}</li> : turn.evidence.sources.map((source) => (
-                        <li key={source.title}>
-                          {source.title} · {source.section} · {source.score}
-                        </li>
-                      ))}
-                    </ul>
-                    <p>{t.claims}</p>
-                    <ul>
-                      {turn.evidence.claims.length === 0 ? <li>{t.none}</li> : turn.evidence.claims.map((claim) => (
-                        <li key={claim.text}>
-                          {claim.text} · {t[claim.outcome]}
+                      {turn.sources.map((source) => (
+                        <li key={`${source.title}-${source.section || source.heading || ''}`}>
+                          {source.title} · {source.section || source.heading || ''}
                         </li>
                       ))}
                     </ul>
                     <p>
-                      {t.recovery}: {t[turn.evidence.recovery] || turn.evidence.recovery}
-                    </p>
-                    <p>
-                      {t.confidence}: {turn.evidence.confidence}
-                    </p>
-                    <p>
-                      {t.timings}: {turn.evidence.timings}
+                      {t.outcome}: {turn.outcome || t.none}
                     </p>
                   </div>
                 ) : null}
               </li>
             ))}
           </ul>
-          {selected.channel === 'phone' ? (
-            selected.consented && selected.retained ? (
-              <div>
-                <button type="button" className="admin-btn" onClick={() => setPlaying((value) => !value)}>
-                  {t.play}
-                </button>
-                {playing ? <p className="admin-muted">{t.playSample}</p> : null}
-              </div>
-            ) : (
-              <p className="admin-muted">{t.playBlocked}</p>
-            )
-          ) : null}
         </Drawer>
       ) : null}
     </div>

@@ -1,139 +1,134 @@
 import { motion, useReducedMotion } from 'framer-motion'
-import { IconChat, IconShield, IconUser } from './Icons'
 
 const EASE = [0.22, 1, 0.36, 1]
-const VIEWPORT = { once: true, amount: 0.3 }
+const VIEWPORT = { once: true, amount: 0.35 }
 
-const STARS = [
-  { top: '12%', left: '8%', delay: '0s', duration: '4.2s' },
-  { top: '22%', left: '78%', delay: '1.4s', duration: '5.4s' },
-  { top: '70%', left: '18%', delay: '0.6s', duration: '4.8s' },
-  { top: '78%', left: '88%', delay: '2.1s', duration: '5.8s' },
-  { top: '40%', left: '46%', delay: '1.1s', duration: '4.5s' },
-  { top: '58%', left: '64%', delay: '2.8s', duration: '6s' },
-]
+const draw = (reduce, delay) => ({
+  initial: reduce ? false : { pathLength: 0, opacity: 0 },
+  whileInView: { pathLength: 1, opacity: 1 },
+  viewport: VIEWPORT,
+  transition: { duration: reduce ? 0 : 1.1, ease: EASE, delay: reduce ? 0 : delay },
+})
 
-export default function HowItWorks({ t }) {
+export default function HowItWorks({ t, onOpenChat }) {
   const reduce = useReducedMotion()
   const steps = [
-    { index: '01', kind: 'chat', icon: <IconChat className="h-5 w-5" />, title: t.stepAsk, body: t.stepAskBody },
-    { index: '02', kind: 'shield', icon: <IconShield className="h-5 w-5" />, title: t.stepCheck, body: t.stepCheckBody },
-    { index: '03', kind: 'person', icon: <IconUser className="h-5 w-5" />, title: t.stepHuman, body: t.stepHumanBody },
+    { key: 'ask', index: '01', title: t.stepAsk, body: t.stepAskBody, action: t.openWebChat, onClick: onOpenChat, Mark: AskMark },
+    { key: 'check', index: '02', title: t.stepCheck, body: t.stepCheckBody, action: t.howSeeParts, href: '#parts', Mark: CheckMark },
+    { key: 'human', index: '03', title: t.stepHuman, body: t.stepHumanBody, action: t.howTalk, href: '#support', Mark: HandoffMark },
   ]
 
   return (
-    <section id="how" className="how-section relative py-16">
-      <div className="how-bg" aria-hidden="true">
-        {STARS.map((star) => (
-          <span
-            key={`${star.top}-${star.left}`}
-            className="how-star"
-            style={{ top: star.top, left: star.left, '--delay': star.delay, '--dur': star.duration }}
-          />
-        ))}
-      </div>
-      <div className="relative">
-        <motion.h2
-          className="text-center font-display text-3xl font-medium text-deep"
-          initial={reduce ? false : { opacity: 0 }}
-          whileInView={{ opacity: 1 }}
+    <section id="how" className="how-section relative py-20">
+      <div className="relative mx-auto max-w-5xl text-center">
+        <motion.p
+          className="how-kicker"
+          initial={reduce ? false : { opacity: 0, y: 8 }}
+          whileInView={{ opacity: 1, y: 0 }}
           viewport={VIEWPORT}
-          transition={{ duration: reduce ? 0 : 0.55, ease: EASE }}
+          transition={{ duration: reduce ? 0 : 0.45, ease: EASE }}
+        >
+          <i />
+          {t.howEyebrow}
+        </motion.p>
+        <motion.h2
+          className="how-title font-display text-deep"
+          initial={reduce ? false : { opacity: 0, y: 16 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={VIEWPORT}
+          transition={{ duration: reduce ? 0 : 0.6, ease: EASE, delay: reduce ? 0 : 0.08 }}
         >
           {t.howTitle}
         </motion.h2>
-        <div className="relative mt-8">
-          <ol className="grid gap-4 md:grid-cols-3">
-            {steps.map((step, index) => (
-              <motion.li
-                key={step.index}
-                className="step-card glass-card group relative h-full rounded-xl p-5"
-                initial={reduce ? false : { opacity: 0, y: 24, filter: 'blur(6px)' }}
-                whileInView={{
-                  opacity: 1,
-                  y: 0,
-                  filter: 'blur(0px)',
-                  transition: { duration: reduce ? 0 : 0.8, ease: EASE, delay: reduce ? 0 : 0.28 + index * 0.12 },
-                }}
-                whileHover={reduce ? undefined : { y: -6, transition: { duration: 0.3, ease: 'easeOut' } }}
-                viewport={VIEWPORT}
-                transition={{ duration: 0.3, ease: 'easeOut' }}
-              >
-                <div className="flex items-center justify-between">
-                  <div className="how-icon relative grid h-10 w-10 place-items-center">
-                    {step.kind === 'person' ? <span className="how-pulse" aria-hidden="true" /> : null}
-                    <div className="how-icon-face grid h-10 w-10 place-items-center overflow-hidden rounded-lg bg-surface text-brass-ink shadow-soft transition duration-200 group-hover:bg-navy group-hover:text-white dark:bg-white/10">
-                      {step.icon}
-                      {step.kind === 'person' ? null : <StepIcon kind={step.kind} delay={0.45 + index * 0.12} reduce={reduce} />}
-                    </div>
-                  </div>
-                  <span className="relative font-display text-sm font-semibold tracking-wide">
-                    <span className="text-navy/40">{step.index}</span>
-                    <motion.span
-                      className="how-num-gold absolute inset-0 text-brass"
-                      aria-hidden="true"
-                      initial={reduce ? false : { opacity: 0 }}
-                      whileInView={{ opacity: 1 }}
-                      viewport={VIEWPORT}
-                      transition={{ duration: reduce ? 0 : 0.35, ease: EASE, delay: reduce ? 0 : 1.05 + index * 0.28 }}
-                    >
-                      {step.index}
-                    </motion.span>
-                  </span>
-                </div>
-                <h3 className="mt-4 font-display text-base font-semibold">{step.title}</h3>
-                <p className="mt-2 text-sm leading-6 text-ink">{step.body}</p>
-              </motion.li>
-            ))}
-          </ol>
-        </div>
+        <motion.p
+          className="how-lead text-ink"
+          initial={reduce ? false : { opacity: 0 }}
+          whileInView={{ opacity: 1 }}
+          viewport={VIEWPORT}
+          transition={{ duration: reduce ? 0 : 0.6, ease: EASE, delay: reduce ? 0 : 0.16 }}
+        >
+          {t.howLead}
+        </motion.p>
       </div>
+      <ol className="relative mt-10 grid gap-4 md:grid-cols-3">
+        {steps.map((step, index) => (
+          <motion.li
+            key={step.key}
+            className="how-card"
+            initial={reduce ? false : { opacity: 0, y: 28 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={VIEWPORT}
+            transition={{ duration: reduce ? 0 : 0.7, ease: EASE, delay: reduce ? 0 : 0.12 + index * 0.12 }}
+          >
+            <p className="how-index">{step.index}</p>
+            <h3 className="font-display text-deep">{step.title}</h3>
+            <p className="text-ink">{step.body}</p>
+            <div className="how-card-foot">
+              {step.onClick ? (
+                <button type="button" onClick={step.onClick}>
+                  {step.action} <span aria-hidden="true">→</span>
+                </button>
+              ) : (
+                <a href={step.href}>
+                  {step.action} <span aria-hidden="true">→</span>
+                </a>
+              )}
+              <step.Mark reduce={reduce} delay={0.35 + index * 0.15} />
+            </div>
+          </motion.li>
+        ))}
+      </ol>
     </section>
   )
 }
 
-function StepIcon({ kind, delay, reduce }) {
-  if (kind === 'chat') {
-    return (
-      <span className="how-type" aria-hidden="true">
-        {[0, 1, 2].map((dot) => (
-          <motion.i
-            key={dot}
-            initial={reduce ? false : { opacity: 0, y: 2 }}
-            whileInView={reduce ? undefined : { opacity: [0, 1, 0], y: [2, 0, 0] }}
-            viewport={VIEWPORT}
-            transition={{ duration: reduce ? 0 : 0.7, ease: EASE, delay: reduce ? 0 : delay + dot * 0.12 }}
-          />
-        ))}
-      </span>
-    )
-  }
-  if (kind === 'shield') {
-    return (
-      <>
-        <motion.span
-          className="how-shimmer"
-          aria-hidden="true"
-          initial={reduce ? false : { x: '-130%', opacity: 0 }}
-          whileInView={reduce ? undefined : { x: '130%', opacity: [0, 0.9, 0] }}
+function AskMark({ reduce, delay }) {
+  return (
+    <motion.svg className="how-figure" viewBox="0 0 120 88" fill="none" aria-hidden="true" {...float(reduce)}>
+      <motion.rect x="8" y="14" width="72" height="48" rx="12" stroke="currentColor" strokeWidth="1.4" {...draw(reduce, delay)} />
+      <motion.path d="M28 62 L24 76 L42 62" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" {...draw(reduce, delay + 0.15)} />
+      {[28, 44, 60].map((x, dot) => (
+        <motion.circle
+          key={x}
+          cx={x}
+          cy="38"
+          r="3"
+          fill="currentColor"
+          initial={reduce ? false : { opacity: 0, scale: 0.4 }}
+          whileInView={{ opacity: [0, 1, 0.45], scale: 1 }}
           viewport={VIEWPORT}
-          transition={{ duration: reduce ? 0 : 0.65, ease: EASE, delay: reduce ? 0 : delay }}
+          transition={{ duration: reduce ? 0 : 0.8, delay: reduce ? 0 : delay + 0.35 + dot * 0.12 }}
         />
-        <motion.svg className="how-check" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-          <motion.path
-            d="M3.5 8.2 6.4 11 12.5 4.8"
-            stroke="currentColor"
-            strokeWidth="1.7"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            initial={reduce ? false : { pathLength: 0, opacity: 0 }}
-            whileInView={{ pathLength: 1, opacity: 1 }}
-            viewport={VIEWPORT}
-            transition={{ duration: reduce ? 0 : 0.45, ease: EASE, delay: reduce ? 0 : delay + 0.5 }}
-          />
-        </motion.svg>
-      </>
-    )
+      ))}
+    </motion.svg>
+  )
+}
+
+function CheckMark({ reduce, delay }) {
+  return (
+    <motion.svg className="how-figure" viewBox="0 0 120 88" fill="none" aria-hidden="true" {...float(reduce)}>
+      <motion.rect x="34" y="10" width="52" height="66" rx="6" stroke="currentColor" strokeWidth="1.4" {...draw(reduce, delay)} />
+      <motion.path d="M46 28 H74 M46 40 H74 M46 52 H62" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" {...draw(reduce, delay + 0.2)} />
+      <motion.path d="M18 46 L28 56 L48 32" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" {...draw(reduce, delay + 0.45)} />
+    </motion.svg>
+  )
+}
+
+function HandoffMark({ reduce, delay }) {
+  return (
+    <motion.svg className="how-figure" viewBox="0 0 120 88" fill="none" aria-hidden="true" {...float(reduce)}>
+      <motion.circle cx="42" cy="28" r="10" stroke="currentColor" strokeWidth="1.4" {...draw(reduce, delay)} />
+      <motion.path d="M24 70c2-16 12-24 18-24s16 8 18 24" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" {...draw(reduce, delay + 0.15)} />
+      <motion.path d="M68 48 H92" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" {...draw(reduce, delay + 0.35)} />
+      <motion.circle cx="102" cy="48" r="8" stroke="currentColor" strokeWidth="1.4" {...draw(reduce, delay + 0.5)} />
+    </motion.svg>
+  )
+}
+
+function float(reduce) {
+  if (reduce) return {}
+  return {
+    animate: { y: [0, -5, 0] },
+    transition: { duration: 4.8, repeat: Infinity, ease: 'easeInOut' },
   }
-  return null
 }

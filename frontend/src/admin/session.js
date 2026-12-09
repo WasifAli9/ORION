@@ -22,12 +22,6 @@ export const SAMPLE_STAFF = [
     role: 'administrator',
     name: { en: 'Sample administrator', ur: 'نمونہ منتظم' },
   },
-  {
-    email: 'evaluator@sample.orion',
-    password: 'sample-evaluator',
-    role: 'evaluator',
-    name: { en: 'Sample evaluator', ur: 'نمونہ جائزہ کار' },
-  },
 ]
 
 function readJson(key, fallback) {
@@ -45,15 +39,27 @@ function writeJson(key, value) {
 
 export function homeFor(role) {
   if (role === 'operator') return '/admin/escalations'
-  if (role === 'evaluator') return '/admin/evaluation'
   return '/admin'
 }
 
 export function readSession() {
   const session = readJson(SESSION_KEY, null)
-  if (!session?.email) return null
-  const staff = directory().find((item) => item.email === session.email && item.active)
-  return staff ? { email: staff.email, role: staff.role } : null
+  if (!session?.email || !session?.token || !session?.role) return null
+  return {
+    email: session.email,
+    role: session.role,
+    name: session.name || session.email,
+    token: session.token,
+  }
+}
+
+export function saveStaffSession(session) {
+  writeJson(SESSION_KEY, {
+    email: session.email,
+    role: session.role,
+    name: session.name,
+    token: session.token,
+  })
 }
 
 export function signOut() {
@@ -160,9 +166,10 @@ export function needsPasswordChange(email) {
 }
 
 function writeSession(email) {
+  const current = readJson(SESSION_KEY, null)
   const staff = directory().find((item) => item.email === email && item.active)
-  if (!staff) return
-  writeJson(SESSION_KEY, { email: staff.email, role: staff.role })
+  if (!current?.token || current.email !== email || !staff) return
+  writeJson(SESSION_KEY, { ...current, role: staff.role })
 }
 
 export function signIn(email, password) {
@@ -235,7 +242,8 @@ export function saveStaffAccount(draft) {
 }
 
 export function staffRole(email, fallback) {
-  return readJson('orion.staff.roles', {})[email] || fallback
+  const role = readJson('orion.staff.roles', {})[email] || fallback
+  return role === 'evaluator' ? 'administrator' : role
 }
 
 export function setStaffActive(email, active) {

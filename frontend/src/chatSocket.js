@@ -6,7 +6,7 @@ function socketUrl(conversationId) {
   return `${CHAT_WS_URL}${join}conversation_id=${encodeURIComponent(conversationId)}`
 }
 
-export function connectChat({ conversationId, onStatus, onSession }) {
+export function connectChat({ conversationId, onStatus, onSession, onEvent }) {
   let socket = null
   let attempt = 0
   let stopped = false
@@ -18,7 +18,7 @@ export function connectChat({ conversationId, onStatus, onSession }) {
     const waiter = waiters[0]
     if (!waiter) return
     if (event.type === 'ack' && event.client_id === waiter.clientId) return
-    if (event.type === 'answer' || event.type === 'escalated' || event.type === 'error' || event.type === 'closed') {
+    if (['answer', 'escalated', 'error', 'closed', 'received', 'resumed', 'callback_saved'].includes(event.type)) {
       waiters.shift()
       waiter.resolve(event)
     }
@@ -41,6 +41,7 @@ export function connectChat({ conversationId, onStatus, onSession }) {
         onStatus('ready', 0)
         onSession(currentId)
       }
+      if (onEvent) onEvent(message)
       settle(message)
     }
     next.onclose = () => {
@@ -77,6 +78,12 @@ export function connectChat({ conversationId, onStatus, onSession }) {
     },
     requestHuman() {
       return send({ type: 'human_request', client_id: crypto.randomUUID() })
+    },
+    resumeAi() {
+      return send({ type: 'resume_ai', client_id: crypto.randomUUID() })
+    },
+    requestCallback(phone, preferredTime, consent) {
+      return send({ type: 'callback', client_id: crypto.randomUUID(), phone, preferred_time: preferredTime, consent })
     },
     end() {
       if (socket && socket.readyState === WebSocket.OPEN) {

@@ -7,6 +7,7 @@ export const business = {
 }
 
 export const CHAT_WS_URL = import.meta.env.VITE_ORION_WS || 'ws://localhost:8000/ws/chat'
+export const API_URL = import.meta.env.VITE_ORION_API || 'http://localhost:8000'
 
 export const MESSAGE_MAX = 1000
 export const SESSION_TTL_MS = 30 * 60 * 1000

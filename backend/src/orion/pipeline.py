@@ -201,6 +201,7 @@ class RAGPipeline:
         history: list[dict] | None = None,
         last_agent_message: str | None = None,
         unresolved_count: int = 0,
+        unresolved_limit: int = 2,
     ) -> TurnResult:
         start_latency_tracking()
         history = [
@@ -218,7 +219,7 @@ class RAGPipeline:
             )
             return result
 
-        trigger = escalation_trigger(masked, last_agent_message, unresolved_count)
+        trigger = escalation_trigger(masked, last_agent_message, unresolved_count, unresolved_limit)
         if trigger:
             return done(answer="", outcome="escalate", escalation_trigger=trigger)
         if reply := instant_reply(masked):
@@ -260,9 +261,17 @@ class RAGPipeline:
             answer, ids = extract_source_ids(draft)
             check = verify_answer(answer, [p.text for p in passages])
             outcome = "retried_verified"
-        if not check.passed or _NO_ANSWER.search(draft):
+        if not check.passed:
             return done(
-                answer=answer if check.passed and answer else CANNOT_CONFIRM[language],
+                answer="",
+                outcome="escalate",
+                escalation_trigger="verification_failed",
+                chapters=chapters,
+                verification=check.as_dict(),
+            )
+        if _NO_ANSWER.search(draft):
+            return done(
+                answer=answer or CANNOT_CONFIRM[language],
                 outcome="cannot_confirm",
                 chapters=chapters,
                 verification=check.as_dict(),

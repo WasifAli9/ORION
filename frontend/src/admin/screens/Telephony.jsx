@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { LIVE_CALLS, cloneSample } from '../sampleData'
 import { readSession } from '../session'
-import { ConfirmDialog, Drawer, StatusPill, sampleLine } from '../ui'
+import { ConfirmDialog, Drawer, PageHeader, StatusPill, sampleLine } from '../ui'
 import { formatDuration, localize, useAdminCopy, usePortal } from '../portal'
 
 const STEPS = ['stepTrunk', 'stepLivekit', 'stepDispatch']
@@ -60,13 +60,11 @@ export default function Telephony() {
 
   return (
     <div className="admin-grid">
-      <header className="admin-card admin-span">
-        <h1>{t.telephonyTitle}</h1>
-        <p className="admin-muted">{t.telephonyBody}</p>
+      <PageHeader title={t.telephonyTitle} body={t.telephonyBody}>
         <p className="trunk-alert" role="status">
           {t.trunkAlert}
         </p>
-      </header>
+      </PageHeader>
       {admin ? (
         <section className="admin-card admin-wide">
           <h2 className="admin-card-title">{t.provider}</h2>

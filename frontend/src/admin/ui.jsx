@@ -5,6 +5,18 @@ export function SampleMark({ children }) {
   return <span className="sample-mark">{children}</span>
 }
 
+export function PageHeader({ title, body, children }) {
+  return (
+    <header className="admin-page-head admin-span">
+      <div>
+        <h1>{title}</h1>
+        {body ? <p className="admin-muted">{body}</p> : null}
+      </div>
+      {children}
+    </header>
+  )
+}
+
 export function EmptyState({ title, body }) {
   return (
     <div className="admin-empty">
@@ -61,7 +73,7 @@ export function ConfirmDialog({ title, body, confirmLabel, cancelLabel, danger =
       >
         <h2 id="confirm-title">{title}</h2>
         <p>{body}</p>
-        <div className="admin-row">
+        <div className="admin-row admin-dialog-actions">
           <button type="button" className="admin-btn admin-btn-ghost" onClick={onClose}>
             {cancelLabel}
           </button>
@@ -78,7 +90,7 @@ export function Drawer({ title, onClose, children, closeLabel }) {
   const { boxRef, focusRef } = useDialog(onClose)
 
   return (
-    <div className="admin-modal" role="presentation" onMouseDown={onClose}>
+    <div className="admin-modal admin-modal-drawer" role="presentation" onMouseDown={onClose}>
       <aside
         ref={boxRef}
         className="admin-drawer"
@@ -87,24 +99,31 @@ export function Drawer({ title, onClose, children, closeLabel }) {
         aria-labelledby="drawer-title"
         onMouseDown={(event) => event.stopPropagation()}
       >
-        <header className="admin-row">
+        <header className="admin-row admin-drawer-head">
           <h2 id="drawer-title">{title}</h2>
           <button type="button" className="admin-btn admin-btn-ghost" ref={focusRef} onClick={onClose}>
             {closeLabel}
           </button>
         </header>
-        {children}
+        <div className="admin-drawer-body">{children}</div>
       </aside>
     </div>
   )
 }
 
-export function MetricTile({ label, value, detail }) {
+export function MetricTile({ label, value, detail, icon: Icon }) {
   return (
     <article className="admin-card admin-metric">
-      <p className="admin-metric-label">{label}</p>
+      <div className="admin-metric-top">
+        <p className="admin-metric-label">{label}</p>
+        {Icon ? (
+          <span className="admin-metric-icon">
+            <Icon size={18} strokeWidth={1.75} aria-hidden="true" />
+          </span>
+        ) : null}
+      </div>
       <p className="admin-metric-value">{value}</p>
-      <p className="admin-muted">{detail}</p>
+      {detail ? <p className="admin-muted">{detail}</p> : null}
     </article>
   )
 }
@@ -113,16 +132,36 @@ export function StatusPill({ tone, children }) {
   return <span className={`badge badge-${tone}`}>{children}</span>
 }
 
+export function ChartTooltip({ active, payload, label }) {
+  if (!active || !payload?.length) return null
+  return (
+    <div className="admin-tip">
+      {label ? <p className="admin-tip-label">{label}</p> : null}
+      {payload.map((item) => (
+        <p key={item.dataKey}>
+          {item.name || item.dataKey}: {item.value}
+        </p>
+      ))}
+    </div>
+  )
+}
+
 export function ChartFrame({ title, summary, children }) {
   return (
-    <section className="admin-card">
+    <section className="admin-card admin-chart-card">
       <h2 className="admin-card-title">{title}</h2>
-      <p className="admin-muted">{summary}</p>
+      {summary ? <p className="admin-muted">{summary}</p> : null}
       <div className="admin-chart" dir="ltr">
         {children}
       </div>
     </section>
   )
+}
+
+export function when(value) {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value || ''
+  return date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 }
 
 export function sampleLine(t, n) {

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { SCORECARDS, cloneSample, cohenKappa, weightedScore } from '../sampleData'
-import { Drawer, sampleLine } from '../ui'
+import { Drawer, PageHeader, sampleLine } from '../ui'
 import { localize, percent, useAdminCopy, usePortal } from '../portal'
 
 const GRADES = ['Full', 'Partial', 'Fail', 'NotApplicable']
@@ -51,7 +51,9 @@ export default function ScorecardReview() {
   }
 
   return (
-    <div className="admin-split">
+    <div className="admin-stack">
+      <PageHeader title={t.scoreTitle} />
+      <div className="admin-split">
       <section className="admin-card">
         <h1>{t.queue}</h1>
         <ul className="admin-list">
@@ -140,6 +142,7 @@ export default function ScorecardReview() {
           <p className="admin-muted">{sampleLine(t, 1)}</p>
         </Drawer>
       ) : null}
+      </div>
     </div>
   )
 }

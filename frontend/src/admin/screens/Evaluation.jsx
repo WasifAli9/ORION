@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { COMPARISON, CONFIGS, DATASETS, SAMPLE_RUNS, SNAPSHOTS, cloneSample } from '../sampleData'
-import { StatusPill, sampleLine } from '../ui'
+import { PageHeader, StatusPill, sampleLine } from '../ui'
 import { fill, useAdminCopy } from '../portal'
 
 function download(filename, contents, type) {
@@ -96,10 +96,7 @@ export default function Evaluation() {
 
   return (
     <div className="admin-stack">
-      <header className="admin-card">
-        <h1>{t.evalTitle}</h1>
-        <p className="admin-muted">{t.compareNote}</p>
-      </header>
+      <PageHeader title={t.evalTitle} body={t.compareNote} />
       <section className="admin-card">
         <h2 className="admin-card-title">{t.datasets}</h2>
         <ul className="admin-list">

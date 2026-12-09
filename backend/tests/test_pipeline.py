@@ -92,10 +92,10 @@ def test_a_number_from_a_passage_the_ai_did_not_name_is_accepted():
     assert r.outcome == "verified" and llm.calls == ["classification", "generation"]
 
 
-def test_wrong_number_twice_gives_cannot_confirm():
+def test_wrong_number_twice_escalates():
     llm = FakeLLM('{"chapter_name": {"billing": "late fee"}}', ["Rs 200.\nSOURCES: 1", "Rs 300.\nSOURCES: 1"])
     r = run(llm, "late fee kitni hai?")
-    assert r.outcome == "cannot_confirm" and r.answer == CANNOT_CONFIRM["roman"]
+    assert r.outcome == "escalate" and r.escalation_trigger == "verification_failed"
     assert r.verification["unsupported"] == ["300"]
 
 

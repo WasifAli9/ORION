@@ -68,11 +68,11 @@ function pipe(child, name) {
 }
 
 function start(name, command, args, cwd) {
-  const line = [quote(command), ...args].join(' ')
+  const line = [command, ...args].map(quote).join(' ')
   const child = spawn(line, {
     cwd,
     shell: true,
-    env: process.env,
+    env: { ...process.env, PYTHONUNBUFFERED: '1' },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   children.push(child)
@@ -95,7 +95,7 @@ function stop() {
 }
 
 function run(command, args, cwd) {
-  const line = [quote(command), ...args].join(' ')
+  const line = [command, ...args].map(quote).join(' ')
   return new Promise((resolve, reject) => {
     const child = spawn(line, { cwd, shell: true, env: process.env, stdio: ['ignore', 'pipe', 'pipe'] })
     let text = ''
@@ -190,7 +190,7 @@ if (dockerUp) {
   }
 }
 
-start('api', uv, ['run', 'uvicorn', 'orion.api:app', '--reload'], backend)
+start('api', uv, ['run', 'python', path.join(root, 'scripts', 'api_host.py')], backend)
 const apiReady = await waitFor('API', healthOk, 180000)
 if (!apiReady) console.error('The website will open, but the chat stays offline until the API is healthy.')
 
