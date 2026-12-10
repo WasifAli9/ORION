@@ -21,7 +21,8 @@ Conventional account and another for an Islamic one. Until now ORION picked one 
 Now, when the documents give different answers for a choice the customer has not named, and the
 difference changes the answer, ORION asks **one** short question that names the options: "Do you mean
 the Conventional or the Islamic account?" When the customer has named it, ORION answers directly.
-It never asks twice about the same thing.
+It never asks twice about the same thing. When the customer wants to learn about a whole family of
+products ("tell me about the debit cards"), ORION does not ask: it gives a short overview of each one.
 
 This works the way the earlier prototypes did it (Orion-2 for Bank Alfalah, Orion-4 for UBL): one rule
 in the answer prompt. It adds **no AI call and no waiting time**. The admin page counts these replies
@@ -53,7 +54,11 @@ never saved in the answer cache (it has no source). SRS: Module 7 FE-2 and FE-6,
 - [x] The admin outcome counts show "Asked to clarify" (English and Urdu).
 - [x] Tried with the real AI: "I want to open an account" and "What is the profit rate?" get one clarifying
       question; questions that name the product are answered directly.
+- [x] A question about a whole product family ("tell me about the debit cards") gets an overview per
+      product, not a clarifying question (rule changed on 2026-12-10, no example question in the prompt).
 - [ ] "What is the account maintenance fee?" still gets one account's fee without asking (known issue).
+- [ ] After an overview, "what is the annual fee?" gets a table for every product, not "which one?"
+      (known issue).
 
 ## Test Cases
 

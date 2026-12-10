@@ -19,9 +19,6 @@ _Last updated: 2026-12-10 (evening)._
 - **The grading queue fills only after the server restarts with the F009 code.** 20 closed chats are
   waiting; `grading_jobs` is empty until then.
 - **Azure keys and database passwords were pasted into an AI chat on 2026-12-10.** Rotate the Azure keys.
-- **Four folder indexes were deleted in commit `0cd3ad3`**: `README.md` of `implementation/spikes/`,
-  `product_discovery/`, `releases/` and `tech_discovery/`. `/dispatch spike` and the release and discovery
-  skills add a line to those indexes. Restore them with `git checkout f59322f -- <path>` if still needed.
 - **A feature can be given to the wrong card.** In a long answer, ORION gave the Signature card's purchase
   protection to the Platinum card. The check covers numbers only: a number passes if it appears in any
   retrieved passage, even one about another card.
@@ -73,6 +70,12 @@ _Last updated: 2026-12-10 (evening)._
 
 ## Recently fixed
 
+- **The folder indexes for spikes, product discovery, releases and tech discovery were missing** (deleted in
+  `0cd3ad3`). Restored from `f59322f` on 2026-12-10, so `/dispatch spike` and the release and discovery skills
+  can add their lines again.
+- **Claude Code could print `backend/.env` without asking.** `.claude/settings.json` allowed every shell
+  command that mentions `.env`. That rule is gone; reading or changing `backend/.env` and `.env_orion` now
+  asks first, and `CLAUDE.md` says to open `backend/.env` only when the user asks for a change to it.
 - **FAQ answers were filed under the wrong card.** In FAQ pages the questions are bold "Q …?" lines, so
   every answer was filed under the heading above them all ("…Signature Debit Card?"). Silver's and
   Platinum's fees reached the AI labelled as Signature, and Platinum's POS limit was given as 750,000

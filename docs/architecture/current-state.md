@@ -1,7 +1,7 @@
 # Current state of ORION
 
 _Last updated: 2026-12-10. F001 to F003 are done; F004 to F014, B003 and B004 are on `develop` and in
-review (F012 to F014 merged on 2026-12-10, commit `9461434`, not yet pushed). Chat demo due 2026-12-10; voice comes after it (ADR-0004). Live demo also
+review (F012 to F014 merged and pushed on 2026-12-10, commit `9461434`). Chat demo due 2026-12-10; voice comes after it (ADR-0004). Live demo also
 on Amazon Lightsail (`http://3.110.215.59`); deploy guide in [infrastructure.md](infrastructure.md)._
 
 ## In plain words
@@ -12,7 +12,8 @@ Half of the answers take 4.75 seconds or less, and 9 in 10 take 8.5 seconds or l
 ([speed report](../perf/2026-12-10-saved-chats-and-answer-cache.md)). A repeated first question is
 answered at once from the answer cache. The answer appears line by line, each line checked first
 ([F012](../implementation/features/F012-stream-the-answer.md)), and a broad question such as "I want to open
-an account" gets one clarifying question ([F013](../implementation/features/F013-clarifying-question.md)). ORION searches and answers like the live Orion-3, but faster
+an account" gets one clarifying question ([F013](../implementation/features/F013-clarifying-question.md)), while
+"tell me about the debit cards" gets an overview of each card. ORION searches and answers like the live Orion-3, but faster
 ([report](../testing/2026-12-09-answer-length-and-speed.md)). Sources are kept for the admin panel; customers do not see them.
 
 If a customer asks for a person, ORION saves a case. An operator can sign in, take the chat, reply, and
