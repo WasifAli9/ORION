@@ -38,7 +38,10 @@ section, with a link if there is one. Customers do not see it. Written in answer
 two topics) and rewrites it as a clear search question. Also spots requests for a person,
 goodbyes and questions outside the business.
 
-**Search**: finding the passages for a question by meaning.
+**Search**: finding the passages for a question by meaning, and by exact words when `SEARCH_MODE=hybrid`.
+
+**Document version**: one uploaded copy of a document. Only the active version is searched; earlier ones
+are kept (archived) so the administrator can roll back.
 
 **Generation**: the second AI call of a turn. It writes the answer from the passages only.
 
@@ -51,8 +54,14 @@ Only one retry is allowed.
 **Cannot confirm**: ORION's honest reply when the check still fails or the documents do not
 contain the answer: "I can't confirm that from our documents", with an offer of a human.
 
-**Outcome**: how a turn ended: `verified`, `retried_verified`, `cannot_confirm`, `small_talk`,
-`fixed` (a set reply, such as goodbye) or `escalate`.
+**Clarifying question**: one short question ORION asks instead of answering, when the documents
+give different answers for a choice the customer has not named (for example Conventional or Islamic).
+
+**Streaming**: showing the answer line by line while it is written. Each line is shown only after
+it passes the check.
+
+**Outcome**: how a turn ended: `verified`, `retried_verified`, `cannot_confirm`, `clarified`,
+`small_talk`, `fixed` (a set reply, such as goodbye) or `escalate`.
 
 **Private data** (PII): card numbers, CNIC, OTP, PIN, account numbers and similar. Hidden
 before any text reaches the AI.

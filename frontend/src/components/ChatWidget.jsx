@@ -19,7 +19,7 @@ function greetingMessage(text) {
 export default function ChatWidget({ locale, onLocale, open, onOpenChange, presentation, theme, resolved, onTheme }) {
   const t = copy[locale] ?? copy.en
   const stored = useMemo(() => loadSession(SESSION_TTL_MS), [])
-  const [messages, setMessages] = useState(() => stored?.messages ?? [greetingMessage(t.greeting)])
+  const [messages, setMessages] = useState(() => stored?.messages?.filter((m) => m.id !== 'streaming') ?? [greetingMessage(t.greeting)])
   const [phase, setPhase] = useState(stored?.phase ?? 'chat')
   const [draft, setDraft] = useState('')
   const [pending, setPending] = useState(false)
@@ -113,6 +113,9 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
         } else if (event.type === 'operator_left') {
           push({ id: uid(), role: 'system', text: t.left })
           setPhase((current) => (current === 'done' || current === 'rating' ? current : 'chat'))
+        } else if (event.type === 'partial') {
+          const draft = { id: 'streaming', role: 'ai', text: event.text }
+          setMessages((current) => [...current.filter((m) => m.id !== 'streaming'), draft])
         } else if (event.type === 'wait_expired') {
           setPhase('timeout')
         } else if (event.type === 'closed') {
@@ -129,6 +132,8 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
   }
 
   function showReply(event) {
+    // The finished reply takes the place of the lines shown while it was being written.
+    setMessages((current) => current.filter((m) => m.id !== 'streaming'))
     if (event.type === 'answer') {
       push({
         id: event.id || uid(),
@@ -325,7 +330,7 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
         {messages.map((message) => (
           <Message key={message.id} message={message} t={t} presentation={presentation} actionsEnabled={phase === 'chat' && !pending} onTalkHuman={onTalkHuman} onNoThanks={onNoThanks} />
         ))}
-        {pending && waitKind === 'ai' ? (
+        {pending && waitKind === 'ai' && messages.at(-1)?.id !== 'streaming' ? (
           <p className="flex items-center gap-2 text-xs text-ink">
             <span className="flex gap-1" aria-hidden="true">
               <span className="dot-pulse h-1.5 w-1.5 rounded-full bg-brass" />

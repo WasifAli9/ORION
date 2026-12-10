@@ -21,8 +21,9 @@ flowchart LR
     K -- no --> D[Understand the question<br/>AI call 1]
     D --> E[Search the business documents]
     E --> F[Write the answer<br/>AI call 2]
-    F --> G{Every number in the answer<br/>found in the documents?}
-    G -- yes --> I[Send answer, keep its<br/>sources for the admin]
+    F -- choice not named --> Q[Ask one clarifying question]
+    F --> G{Every number in each line<br/>found in the documents?}
+    G -- yes --> I[Show it line by line, keep<br/>its sources for the admin]
     G -- no, after one retry --> H
 ```
 

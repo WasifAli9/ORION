@@ -40,6 +40,7 @@ CLASSIFICATION_HISTORY_ASSISTANT_CHARS = 200
 CLASSIFICATION_TTL = 900
 GENERATION_TEMPERATURE = 0.7  # as in the BAHL prototype (Orion-3)
 _NO_ANSWER = re.compile(r"\bSOURCES[\s*_]*:[\s*_]*unavailable\b", re.I)
+_CLARIFY = re.compile(r"\bSOURCES[\s*_]*:[\s*_]*clarify\b", re.I)
 _URDU_SCRIPT = re.compile(r"[؀-ۿ]")
 _ROMAN_URDU = re.compile(
     r"\b(?:kya|kaise|kitna|kitni|mujhe|mera|meri|aap|hai|hain|nahi|chahiye|karna|batao|batain|ka|ki|ke)\b",
@@ -76,7 +77,7 @@ def parse_classification(response: str, max_topics: int = MAX_TOPICS) -> dict[st
 @dataclass
 class TurnResult:
     answer: str
-    outcome: str  # verified | retried_verified | cannot_confirm | small_talk | fixed | escalate
+    outcome: str  # verified | retried_verified | cannot_confirm | clarified | small_talk | fixed | escalate
     language: str
     sources: list[dict] = field(default_factory=list)
     claims_checked: int = 0
@@ -180,7 +181,13 @@ class RAGPipeline:
         return build_system_prompt("\n\n".join(f"[Source {i}]\n{p.text}" for i, p in enumerate(passages, 1)), now)
 
     async def generate(
-        self, query: str, passages: list[Passage], history: list[dict], extra: str = "", step: str = "GenerationTime"
+        self,
+        query: str,
+        passages: list[Passage],
+        history: list[dict],
+        extra: str = "",
+        step: str = "GenerationTime",
+        on_text=None,
     ) -> str:
         messages = [
             {"role": "system", "content": self._system_prompt(passages) + extra},
@@ -188,11 +195,43 @@ class RAGPipeline:
             {"role": "user", "content": query},
             {"role": "system", "content": SOURCES_REMINDER},
         ]
-        answer = await self._chat(messages, generation_deployment(self.s), step, temperature=GENERATION_TEMPERATURE)
+        if on_text:
+            answer = await self._stream(messages, passages, step, on_text)
+        else:
+            answer = await self._chat(messages, generation_deployment(self.s), step, temperature=GENERATION_TEMPERATURE)
         if not answer.strip():
             messages[0]["content"] = self._system_prompt(passages[:3])
             answer = await self._chat(messages, generation_deployment(self.s), "EmptyRetryTime")
         return answer
+
+    async def _stream(self, messages: list[dict], passages: list[Passage], step: str, on_text) -> str:
+        """The whole draft. on_text gets the answer so far after each finished line that passes the number check."""
+        start = time.time()
+        evidence = [p.text for p in passages]
+        draft, checked, shown, holding = "", 0, "", False
+        try:
+            deployment = generation_deployment(self.s)
+            async for piece in self.llm.stream(messages, deployment, temperature=GENERATION_TEMPERATURE):
+                draft += piece
+                end = draft.rfind("\n")
+                if holding or end < checked:
+                    continue
+                for line in draft[checked:end].split("\n"):
+                    text = extract_source_ids(line)[0]
+                    # Nothing after a failing line is shown: the whole answer is about to be rewritten.
+                    if not verify_answer(text, evidence).passed:
+                        holding = True
+                        break
+                    so_far = f"{shown}\n{text}" if shown else text
+                    if so_far.rstrip() != shown.rstrip():
+                        if not shown.strip():
+                            record_step("FirstLineTime", time.time() - start)
+                        await on_text(so_far.rstrip())
+                    shown = so_far
+                checked = end + 1
+            return draft
+        finally:
+            record_step(step, time.time() - start)
 
     # ---- one turn -------------------------------------------------------------------
     async def run(
@@ -203,6 +242,7 @@ class RAGPipeline:
         last_agent_message: str | None = None,
         unresolved_count: int = 0,
         unresolved_limit: int = 2,
+        on_text=None,
     ) -> TurnResult:
         start_latency_tracking()
         history = [
@@ -256,7 +296,7 @@ class RAGPipeline:
 
         passages = await self.retrieve(chapters, masked)
         try:
-            draft = await self.generate(masked, passages, history)
+            draft = await self.generate(masked, passages, history, on_text=on_text)
         except BadRequestError as e:
             if e.code != "content_filter":
                 raise
@@ -284,6 +324,8 @@ class RAGPipeline:
                 chapters=chapters,
                 verification=check.as_dict(),
             )
+        if _CLARIFY.search(draft):
+            return done(answer=answer, outcome="clarified", chapters=chapters, verification=check.as_dict())
         if _NO_ANSWER.search(draft):
             return done(
                 answer=answer or CANNOT_CONFIRM[language],

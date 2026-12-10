@@ -1,9 +1,9 @@
 # Current state of ORION
 
 _Last updated: 2026-12-10. F001 to F003 are merged into `develop`; F004 to F010, B003 and B004 are in
-review. Local knowledge upload work is tracked as F011. Chat demo due 2026-12-10; voice comes after it
-(ADR-0004). Live demo also on Amazon Lightsail (`http://3.110.215.59`); deploy guide in
-[infrastructure.md](infrastructure.md)._
+review. Local knowledge upload work is tracked as F011; F012 and F013 are in progress on
+`feat/F011-F012-streaming-and-clarify`. Chat demo due 2026-12-10; voice comes after it (ADR-0004). Live demo also
+on Amazon Lightsail (`http://3.110.215.59`); deploy guide in [infrastructure.md](infrastructure.md)._
 
 ## In plain words
 
@@ -11,7 +11,9 @@ The chat widget on the website is connected to the server. Questions go to the a
 answers from the bank's documents in English, Urdu and Roman Urdu. The chat is remembered and saved.
 Half of the answers take 4.75 seconds or less, and 9 in 10 take 8.5 seconds or less
 ([speed report](../perf/2026-12-10-saved-chats-and-answer-cache.md)). A repeated first question is
-answered at once from the answer cache. ORION searches and answers like the live Orion-3, but faster
+answered at once from the answer cache. The answer appears line by line, each line checked first
+([F012](../implementation/features/F012-stream-the-answer.md)), and a broad question such as "I want to open
+an account" gets one clarifying question ([F013](../implementation/features/F013-clarifying-question.md)). ORION searches and answers like the live Orion-3, but faster
 ([report](../testing/2026-12-09-answer-length-and-speed.md)). Sources are kept for the admin panel; customers do not see them.
 
 If a customer asks for a person, ORION saves a case. An operator can sign in, take the chat, reply, and
@@ -50,8 +52,9 @@ flowchart TD
     CA -- no --> C1[AI call 1: pick the topic<br/>P50 1.5 s]
     C1 --> S[Search 30 passages per topic<br/>P50 0.7 s]
     S --> C2[AI call 2: write the answer<br/>P50 2.4 s]
-    C2 --> V{Every number in<br/>the passages?}
-    V -- yes --> OK[Reply; keep sources for staff;<br/>save first answers in the cache]
+    C2 -- choice not named --> CQ[One clarifying question]
+    C2 --> V{Every number in each line<br/>in the passages?}
+    V -- yes --> OK[Show line by line; keep sources for staff;<br/>save first answers in the cache]
     V -- no, once --> C2
     V -- no, twice --> CASE
 ```
@@ -67,6 +70,7 @@ and 90 days after a chat ends its words are removed.
 | Number check | 0.02 s at most | same |
 | Retry after a failed check | 1 in 72 replies, 2.8 s | same |
 | Repeated first question (cache) | 0.00 s instead of 7.81 s (1 question) | same |
+| First line on screen before the full answer (streaming) | 0.27 s P50, 1.58 s P90, 3.05 s max (15 questions) | [2026-12-10](../perf/2026-12-10-streaming-and-clarifying.md) |
 | Against the live Orion-3 | P50 5.1 s against 8.4 s | [2026-12-09](../testing/2026-12-09-answer-length-and-speed.md) |
 
 ## What to work on next
@@ -75,18 +79,17 @@ and 90 days after a chat ends its words are removed.
 |---|---|---|
 | 1 | **Set `STAFF_TOKEN_SECRET` on the live server** | The built-in default would let anyone forge an admin login |
 | 2 | **Rehearse the demo**, including the operator takeover, and lock Qdrant before using a shared network | The demo is on 10 December |
-| 2b | Show the answer line by line (streaming) | The biggest cut in felt waiting time; the cache helps only repeated questions |
 | 2c | **Add HTTPS** (or a fixed domain) on Lightsail | Browsers mark plain HTTP as not secure |
 | 3 | Tests for the staff routes | Nothing tests staff login, cases, metrics or the operator socket |
 | 4 | **Module 11**: document upload (F011), grading, evaluation screens | Five screens still show sample data |
-| 5 | Modules 7 and 8: fix the wrong-product answer, show answers line by line, build the benchmark | Quality and speed |
+| 5 | Modules 7 and 8: local model (Ollama), prompt-injection tests, an ADR on LangChain and tools, the clarifying question for fees, the wrong-product answer, the benchmark | Presentations without paid keys, security, quality |
 | 6 | Modules 5, 4, 2 and 3: sentiment, speech, phone, voice activation | Voice comes after the chat (ADR-0004) |
 
 Start early for Urdu speech recordings (Module 4) and a SIP provider (Module 2).
 
 ## SRS modules
 
-About 38% of all modules together. The percentages are estimates: how many of the module's features in the
+About 40% of all modules together. The percentages are estimates: how many of the module's features in the
 SRS work today. Screens with sample data count for little.
 
 | Module | Done | Works | Missing |
@@ -97,8 +100,8 @@ SRS work today. Screens with sample data count for little.
 | 4. Speech (STT and TTS) | 0% | | Everything, including the Urdu recordings |
 | 5. Sentiment | 0% | | Everything |
 | 6. Semantic analysis | 30% | Choosing the topic, rewriting the question | Entities, intent tests |
-| 7. AI orchestrator | 65% | Two AI calls, number check, one retry, handover, answer cache | Local model (Ollama), clarifying questions |
-| 8. RAG and knowledge base | 50% | Loading, search, sources, number check; live Qdrant ingest done | Document versions, upload (F011), retrieval benchmark |
+| 7. AI orchestrator | 75% | Two AI calls, number check, one retry, handover, answer cache, answer shown line by line (F012), one clarifying question (F013) | Local model (Ollama), prompt-injection tests, LangChain/tools decision (ADR) |
+| 8. RAG and knowledge base | 65% | Loading, search, sources, number check; upload, versions, rollback, delete, retry, chunk preview with background loading (F011, F014); search by words built, off by default (F014) | Search scores kept per answer, checking more than numbers, retrieval benchmark, local embedding model |
 | 9. Session and memory | 95% | Active and saved chats, summaries, grading queue, anonymising old chats | Linking records to evaluation runs (FE-6), which needs the evaluation runs of Module 11 |
 | 10. Escalation engine | 65% | Rules, cases, alerts, operator takeover, callbacks | Sentiment trigger, tests for the staff routes |
 | 11. Admin dashboard | 50% | Real logins and real data on 6 screens | Upload, grading, evaluation, staff accounts, retention setting |

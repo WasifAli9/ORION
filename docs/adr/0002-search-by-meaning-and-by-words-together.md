@@ -67,3 +67,13 @@ reading 60 passages:
 
 Card fee answers were right with both. The word vectors are still stored, so this can be undone without
 storing the documents again.
+
+## Amended by ticket F014 (2026-12-10)
+
+Search by words is back as an option, `SEARCH_MODE=hybrid`, and **off by default** (`dense`), so the F007
+choice stands until the owner decides. It merges the two lists differently from F007: instead of sorting the
+meaning results again by matching words, Qdrant merges the two ranked lists (rank fusion, RRF). On the same
+two questions, with 3 tries each: debit cards named 6, 3, 7 of 9 with words against 0, 4, 6 without; the
+locker fee right in 2 of 3 against 0 of 3. Search alone tied, 8 of 10. See
+[the report](../perf/2026-12-10-word-search.md). None of the earlier prototypes searched by words: their
+"hybrid retriever" (Orion-1, 2, 4) is meaning search with year and file-name filters.

@@ -3,6 +3,7 @@
 import asyncio
 import logging
 import uuid
+from contextlib import suppress
 from datetime import UTC, datetime, timedelta
 
 from fastapi import WebSocket, WebSocketDisconnect, WebSocketException
@@ -242,8 +243,14 @@ async def _handle(websocket, incoming, session_id, pipeline, sessions, db_factor
     last = session.history[-1]["content"] if session.history else None
     unresolved_limit, idle = await asyncio.to_thread(_limits, db_factory)
     sessions.ttl_seconds = idle * 60
+
+    async def show(so_far: str) -> None:
+        # A customer who has gone must not stop the answer from being finished and saved.
+        with suppress(Exception):
+            await websocket.send_json({"type": "partial", "text": so_far})
+
     result = await pipeline.run(
-        text, session_id, session.history, last, session.unresolved_count, unresolved_limit
+        text, session_id, session.history, last, session.unresolved_count, unresolved_limit, on_text=show
     )
 
     if result.outcome == "escalate":

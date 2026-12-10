@@ -8,8 +8,13 @@ _Last updated: 2026-12-10._
 ## Open
 
 - **Nine in ten answers take up to 8.5 seconds, the slowest 14.2.** Most of it is the two AI calls; the
-  slowest used the backup address. Streaming would make the wait feel shorter. See the
-  [speed report](perf/2026-12-10-saved-chats-and-answer-cache.md).
+  slowest used the backup address. Streaming (F012) shows the first line only 0.27 s earlier for half the
+  questions (up to 3 s on long answers): Azure takes about 2 s to start writing. See the
+  [speed report](perf/2026-12-10-saved-chats-and-answer-cache.md) and the
+  [streaming report](perf/2026-12-10-streaming-and-clarifying.md).
+- **ORION does not always ask a clarifying question when it should (F013).** "What is the account
+  maintenance fee?" still gets the Signature Account fee instead of "which account?". Broad questions such
+  as "I want to open an account" do get one.
 - **The grading queue fills only after the server restarts with the F009 code.** 20 closed chats are
   waiting; `grading_jobs` is empty until then.
 - **Azure keys and database passwords were pasted into an AI chat on 2026-12-10.** Rotate the Azure keys.
@@ -20,8 +25,11 @@ _Last updated: 2026-12-10._
   protection to the Platinum card. The check covers numbers only.
 - **The bank's documents disagree on the Woman debit card.** Its page says supplementary cards have no extra
   cost; the fee table says PKR 2,700 a year.
-- **The SRS promises search by meaning and by words (Module 8, FE-9).** ORION now searches by meaning only
-  (ADR-0002). Update the SRS, or explain the comparison in the evaluation.
+- **Search by words is built but switched off (F014, SRS FE-9).** `SEARCH_MODE=dense` keeps the F007 choice.
+  A first comparison found it not worse and better on two questions, but with 3 tries each
+  ([report](perf/2026-12-10-word-search.md)). The owner decides whether to switch it on.
+- **The admin Knowledge page does not yet follow a load.** Uploads now answer at once with "Queued" (F014);
+  the page must refresh the list until the document is Active or Failed.
 - **Lists of products can miss an item.** Asked which debit cards exist, ORION names about 9 of 10.
 - **The chat does not work through an ngrok link** unless `VITE_ORION_WS` is set. The chat box connects
   to `localhost:8000`, which is the visitor's own computer. The server needs a public address, and the

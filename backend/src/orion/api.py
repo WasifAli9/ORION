@@ -12,6 +12,7 @@ from orion.cases import due_timeouts
 from orion.chat import close_quiet, serve_chat
 from orion.config import get_settings
 from orion.db import get_engine
+from orion.documents import fail_unfinished
 from orion.live import LiveHub
 from orion.llm import FoundryLLM
 from orion.logs import setup_logging
@@ -55,6 +56,8 @@ async def lifespan(app: FastAPI):
     seed_db = app.state.db_factory()
     try:
         seed_staff(seed_db, settings)
+        fail_unfinished(seed_db, settings)
+        seed_db.commit()
     finally:
         seed_db.close()
 

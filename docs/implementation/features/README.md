@@ -23,3 +23,6 @@ test-case standard.
 | [F009](F009-grading-queue-and-retention.md) | Queue finished chats for grading, and anonymise old ones | review |
 | [F010](F010-answer-cache.md) | Answer a repeated first question at once | review |
 | [F011](F011-admin-knowledge-upload.md) | Admin knowledge upload into Qdrant | review |
+| [F012](F012-stream-the-answer.md) | Show the answer line by line | in-progress |
+| [F013](F013-clarifying-question.md) | Ask one clarifying question when the answer depends on it | in-progress |
+| [F014](F014-knowledge-versions-and-word-search.md) | Finish knowledge upload and add search by words | in-progress |

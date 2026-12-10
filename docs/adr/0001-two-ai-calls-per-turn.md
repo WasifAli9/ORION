@@ -24,6 +24,9 @@ flowchart LR
 > **Update, 2026-12-09:** a finished chat also gets one AI call for its summary (F008). It runs in the
 > background, per chat and not per question, so it adds no waiting time for the customer.
 
+> **Update, 2026-12-10:** the answer is now shown line by line while the second call writes it (F012), and
+> the second call may ask one clarifying question instead of answering (F013). Neither adds an AI call.
+
 ## Why this is not obvious
 
 Every AI call adds waiting time for the customer. Our earlier prototypes measured the

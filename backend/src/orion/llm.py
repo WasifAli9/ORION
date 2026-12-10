@@ -130,6 +130,34 @@ class FoundryLLM:
         json_mode: bool = False,
         temperature: float = 0.3,
     ) -> str:
+        kwargs = self._request(messages, deployment, temperature)
+        if json_mode:
+            kwargs["response_format"] = {"type": "json_object"}
+
+        async def ask(endpoint: str, key: str) -> str:
+            response = await self._client(endpoint, key, deployment.api_version).chat.completions.create(**kwargs)
+            return response.choices[0].message.content or ""
+
+        backup_after = CLASSIFICATION_BACKUP_AFTER if json_mode else GENERATION_BACKUP_AFTER
+        return await first_success([partial(ask, url, key) for url, key in self._endpoints], backup_after)
+
+    async def stream(self, messages: list[dict], deployment: Deployment, *, temperature: float = 0.3):
+        """The reply in pieces, as Azure writes it. The backup is asked when no first piece arrives in time."""
+        kwargs = self._request(messages, deployment, temperature)
+
+        async def ask(endpoint: str, key: str):
+            client = self._client(endpoint, key, deployment.api_version)
+            response = await client.chat.completions.create(**kwargs, stream=True)
+            pieces = (c.choices[0].delta.content async for c in response if c.choices and c.choices[0].delta.content)
+            return await anext(pieces, ""), pieces
+
+        calls = [partial(ask, url, key) for url, key in self._endpoints]
+        first, pieces = await first_success(calls, GENERATION_BACKUP_AFTER)
+        yield first
+        async for piece in pieces:
+            yield piece
+
+    def _request(self, messages: list[dict], deployment: Deployment, temperature: float) -> dict:
         if not self._endpoints:
             raise RuntimeError("No Foundry endpoint with an API key is configured in .env")
         kwargs: dict = {"model": deployment.name, "messages": messages}
@@ -140,12 +168,4 @@ class FoundryLLM:
         else:
             kwargs["max_tokens"] = deployment.max_tokens
             kwargs["temperature"] = temperature
-        if json_mode:
-            kwargs["response_format"] = {"type": "json_object"}
-
-        async def ask(endpoint: str, key: str) -> str:
-            response = await self._client(endpoint, key, deployment.api_version).chat.completions.create(**kwargs)
-            return response.choices[0].message.content or ""
-
-        backup_after = CLASSIFICATION_BACKUP_AFTER if json_mode else GENERATION_BACKUP_AFTER
-        return await first_success([partial(ask, url, key) for url, key in self._endpoints], backup_after)
+        return kwargs

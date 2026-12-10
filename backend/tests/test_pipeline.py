@@ -314,3 +314,42 @@ def test_clearing_the_cache_forgets_every_answer():
     redis.data["orion:session:x"] = "kept"
     asyncio.run(clear_answers(redis))
     assert answers(redis) == [] and redis.data["orion:session:x"] == "kept"
+
+
+class StreamingLLM(FakeLLM):
+    async def stream(self, messages, deployment, temperature=0.3):
+        self.calls.append("generation")
+        answer = self.answers.pop(0)
+        for i in range(0, len(answer), 7):
+            yield answer[i : i + 7]
+
+
+def run_streaming(*answers):
+    shown = []
+
+    async def on_text(text):
+        shown.append(text)
+
+    llm = StreamingLLM('{"chapter_name": {"billing": "late fee"}}', answers)
+    return run(llm, on_text=on_text), shown
+
+
+def test_checked_lines_are_shown_before_the_answer_is_finished():
+    r, shown = run_streaming("The late fee is Rs 150.\nIt applies after the 15th.\nSOURCES: 1")
+    assert shown == ["The late fee is Rs 150.", "The late fee is Rs 150.\nIt applies after the 15th."]
+    assert r.outcome == "verified" and r.answer == shown[-1]
+
+
+def test_a_line_with_a_wrong_number_is_never_shown():
+    r, shown = run_streaming(
+        "Here is the fee.\nThe late fee is Rs 200.\nPay after the 15th.\nSOURCES: 1",
+        "The late fee is Rs 150.\nSOURCES: 1",
+    )
+    assert shown == ["Here is the fee."]
+    assert r.outcome == "retried_verified" and "150" in r.answer
+
+
+def test_a_clarifying_question_is_marked_and_has_no_sources():
+    question = "Do you mean the Conventional or the Islamic account?"
+    r = run(FakeLLM('{"chapter_name": {"billing": "fee"}}', [f"{question}\nSOURCES: clarify"]))
+    assert (r.outcome, r.answer, r.sources) == ("clarified", question, [])

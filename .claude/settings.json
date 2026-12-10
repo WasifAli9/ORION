@@ -18,7 +18,8 @@
       "Bash(gh pr view:*)",
       "Bash(gh pr list:*)",
       "Bash(ls:*)",
-      "Bash(wc:*)"
+      "Bash(wc:*)",
+      "Bash(*.env*)"
     ],
     "deny": [
 

@@ -3,7 +3,7 @@
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from fastapi import APIRouter, File, Form, HTTPException, Query, Request, Response, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, BackgroundTasks, File, Form, HTTPException, Query, Request, Response, UploadFile, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -316,29 +316,34 @@ def list_documents(request: Request) -> dict:
         db.close()
 
 
-@router.post("/api/documents")
+def _load_later(tasks: BackgroundTasks, request: Request, row) -> None:
+    pipeline = request.app.state.pipeline
+    tasks.add_task(
+        knowledge_docs.load_document,
+        request.app.state.db_factory,
+        request.app.state.settings,
+        pipeline.retriever.client,
+        pipeline.retriever.embedder,
+        getattr(pipeline, "redis", None),
+        row.id,
+    )
+
+
+@router.post("/api/documents", status_code=202)
 async def upload_document(
     request: Request,
+    tasks: BackgroundTasks,
     topic: str = Form(...),
     file: UploadFile = File(...),
 ) -> dict:
     staff, db = _staff(request, admin=True)
     settings = request.app.state.settings
-    retriever = request.app.state.pipeline.retriever
     try:
         data = await file.read()
-        row = await knowledge_docs.save_upload(
-            db,
-            settings,
-            retriever.client,
-            retriever.embedder,
-            staff,
-            topic.strip(),
-            file.filename or "document.md",
-            data,
-        )
+        row = knowledge_docs.save_upload(db, settings, staff, topic.strip(), file.filename or "document.md", data)
         db.commit()
         db.refresh(row)
+        _load_later(tasks, request, row)
         return knowledge_docs.serialize_document(row)
     except FileExistsError as exc:
         db.rollback()
@@ -363,23 +368,23 @@ async def document_chunks(document_id: str, request: Request) -> dict:
             row.topic,
             str(row.id),
         )
-        return {"items": items}
+        return {"version": row.version, "items": items}
     finally:
         db.close()
 
 
-@router.post("/api/documents/{document_id}/retry")
-async def retry_document(document_id: str, request: Request) -> dict:
+@router.post("/api/documents/{document_id}/retry", status_code=202)
+async def retry_document(document_id: str, request: Request, tasks: BackgroundTasks) -> dict:
     _staff_user, db = _staff(request, admin=True)
     settings = request.app.state.settings
-    retriever = request.app.state.pipeline.retriever
     try:
         row = knowledge_docs.get_document(db, settings, document_id)
         if row is None or row.status == "Deleted":
             raise HTTPException(status_code=404, detail="That document was not found.")
-        row = await knowledge_docs.retry_document(db, settings, retriever.client, retriever.embedder, row)
+        row = knowledge_docs.queue_retry(db, settings, row)
         db.commit()
         db.refresh(row)
+        _load_later(tasks, request, row)
         return knowledge_docs.serialize_document(row)
     except FileNotFoundError as exc:
         db.rollback()
@@ -388,20 +393,20 @@ async def retry_document(document_id: str, request: Request) -> dict:
         db.close()
 
 
-@router.post("/api/documents/{document_id}/rollback")
-async def rollback_document(document_id: str, request: Request, version: int = Form(...)) -> dict:
+@router.post("/api/documents/{document_id}/rollback", status_code=202)
+async def rollback_document(
+    document_id: str, request: Request, tasks: BackgroundTasks, version: int = Form(...)
+) -> dict:
     _staff_user, db = _staff(request, admin=True)
     settings = request.app.state.settings
-    retriever = request.app.state.pipeline.retriever
     try:
         row = knowledge_docs.get_document(db, settings, document_id)
         if row is None or row.status == "Deleted":
             raise HTTPException(status_code=404, detail="That document was not found.")
-        row = await knowledge_docs.rollback_document(
-            db, settings, retriever.client, retriever.embedder, row, version
-        )
+        row = knowledge_docs.queue_rollback(db, settings, row, version)
         db.commit()
         db.refresh(row)
+        _load_later(tasks, request, row)
         return knowledge_docs.serialize_document(row)
     except FileExistsError as exc:
         db.rollback()
@@ -417,11 +422,14 @@ async def rollback_document(document_id: str, request: Request, version: int = F
 async def delete_document(document_id: str, request: Request) -> Response:
     _staff_user, db = _staff(request, admin=True)
     settings = request.app.state.settings
+    pipeline = request.app.state.pipeline
     try:
         row = knowledge_docs.get_document(db, settings, document_id)
         if row is None:
             raise HTTPException(status_code=404, detail="That document was not found.")
-        await knowledge_docs.delete_document(db, settings, request.app.state.pipeline.retriever.client, row)
+        await knowledge_docs.delete_document(
+            db, settings, pipeline.retriever.client, getattr(pipeline, "redis", None), row
+        )
         db.commit()
         return Response(status_code=204)
     finally:

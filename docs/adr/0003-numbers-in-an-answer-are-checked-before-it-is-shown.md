@@ -52,3 +52,9 @@ The numbers are now checked against **all passages the AI read**, not only the o
 AI reads up to 60 passages and often leaves some out of its sources, so correct answers were refused
 ("PKR 50", "24/7"). An invented number is still refused. The price: a real number used for the wrong product
 is caught less often.
+
+## Amended by ticket F012 (2026-12-10)
+
+The answer is now shown line by line while it is written. Each line is checked before it is shown. A line
+with a number not in the passages is never shown: ORION stops showing lines, rewrites the answer once, and
+the checked answer replaces what was on screen.

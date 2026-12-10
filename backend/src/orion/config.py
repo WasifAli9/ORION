@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -25,6 +26,8 @@ class Settings(BaseSettings):
     STAFF_ADMIN_PASSWORD: str = ""
     STAFF_TOKEN_SECRET: str = "change-me"
     PASSAGES_PER_TOPIC: int = 30  # as in the BAHL prototype (Orion-3)
+    # "hybrid" adds search by exact words (BM25, rank fusion); "dense" is meaning only, as chosen in F007.
+    SEARCH_MODE: Literal["dense", "hybrid"] = "dense"
     CHAT_HISTORY_TURNS: int = 6
     SESSION_TTL_SECONDS: int = 1800
     RETENTION_DAYS: int = Field(90, ge=7, le=365)  # BR-13: then transcripts are anonymised
@@ -54,6 +57,7 @@ class Settings(BaseSettings):
 
     # Knowledge base
     KB_DIR: str = str(BACKEND_DIR / "data/bahl_kb")
+    MAX_UPLOAD_MB: int = 20
     QUERY_ENGINE_FILE: str = str(BACKEND_DIR / "data/bahl_query_engine.json")
 
     # Chunking

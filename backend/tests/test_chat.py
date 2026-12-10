@@ -67,7 +67,9 @@ class FakePipeline:
         self.calls = []
         self.fail = False
 
-    async def run(self, query, conversation_id, history, last_agent_message, unresolved_count, unresolved_limit=2):
+    async def run(
+        self, query, conversation_id, history, last_agent_message, unresolved_count, unresolved_limit=2, on_text=None
+    ):
         self.calls.append(
             {
                 "query": query,
@@ -79,6 +81,8 @@ class FakePipeline:
         )
         if self.fail:
             raise RuntimeError("azure down")
+        if on_text and "slowly" in query:
+            await on_text("The fee is")
         if "person" in query.lower():
             return _Result(answer="", outcome="escalate", escalation_trigger="explicit_request")
         return _Result(
@@ -643,3 +647,17 @@ def test_a_call_without_a_token_is_rejected(world):
     app.state.sessions = world["store"]
     client = TestClient(app)
     assert client.get("/api/conversations").status_code == 401
+
+
+def test_the_answer_so_far_is_sent_before_the_answer(world):
+    async def go():
+        socket, task = open_chat(world)
+        await wait_for(socket, 1)
+        socket.push({"type": "message", "client_id": "c-1", "text": "Tell me the fee slowly"})
+        events = await wait_for(socket, 5)
+        task.cancel()
+        return events
+
+    events = asyncio.run(go())
+    assert [e["type"] for e in events[1:]] == ["ack", "typing", "partial", "answer"]
+    assert events[3]["text"] == "The fee is"

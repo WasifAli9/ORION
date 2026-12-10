@@ -67,9 +67,12 @@ Suppose a customer asks, "What is the yearly fee for this card?"
 4. Otherwise, a first AI call works out the topic and rewrites the message as a clear search
    question.
 5. ORION searches the documents by meaning.
-6. A second AI call writes an answer using only the passages that were found.
-7. ORION checks every number in that answer. If one is not in the documents, it tries once
-   more. If the check fails again, the chat goes to a person.
+6. A second AI call writes an answer using only the passages that were found. If the documents
+   give different answers for a choice the customer has not named (Conventional or Islamic, for
+   example), ORION asks one short clarifying question instead.
+7. ORION checks every number in the answer, line by line, and shows each line as soon as it passes.
+   If a number is not in the documents, it stops, writes the answer once more, and replaces what was
+   shown. If the check fails again, the chat goes to a person.
 
 ```mermaid
 flowchart TD
@@ -81,8 +84,9 @@ flowchart TD
     K -- no --> D[Understand the question<br/>AI call 1]
     D --> E[Search the business documents]
     E --> F[Write the answer<br/>AI call 2]
+    F -- choice not named --> CQ[Ask one<br/>clarifying question]
     F --> G{Every number found<br/>in the documents?}
-    G -- yes --> I[Send the answer and keep<br/>its sources for the admin]
+    G -- yes --> I[Show it line by line; keep<br/>its sources for the admin]
     G -- no, first time --> R[Rewrite once, using<br/>only the passages]
     R --> G
     G -- no, second time --> H
@@ -133,6 +137,8 @@ flowchart LR
 |---|---|
 | Answer engine: search, sources, number check, one retry | Works with the real AI; half the answers take 4.75 s or less, 9 in 10 take 8.5 s or less ([report](docs/perf/2026-12-10-saved-chats-and-answer-cache.md)) |
 | Answer cache | A repeated first question is answered at once ([F010](docs/implementation/features/F010-answer-cache.md)) |
+| Answer shown line by line | Built; each line is checked first. Saves 0.27 s (P50), up to 3 s on long answers ([F012](docs/implementation/features/F012-stream-the-answer.md), [report](docs/perf/2026-12-10-streaming-and-clarifying.md)) |
+| Clarifying question | Built; asked on broad questions such as "I want to open an account", not yet on every ambiguous fee ([F013](docs/implementation/features/F013-clarifying-question.md)) |
 | Hiding private data | Built and tested |
 | Rules for handing over to a person | Built and tested |
 | Landing page and chat widget | Built ([F006](docs/implementation/features/F006-frontend-polish-sea-background.md)) |
@@ -154,7 +160,7 @@ three GitHub Action secrets if automatic deploy is not finished. Details are in
 
 ### Module progress
 
-About 38% of all modules together (10 December 2026). These are estimates of how many SRS features work today.
+About 40% of all modules together (10 December 2026). These are estimates of how many SRS features work today.
 [Details per module](docs/architecture/current-state.md#srs-modules).
 
 | Module | Done |
@@ -165,8 +171,8 @@ About 38% of all modules together (10 December 2026). These are estimates of how
 | 4. Speech (STT and TTS) | 0% |
 | 5. Sentiment | 0% |
 | 6. Semantic analysis | 30% |
-| 7. AI orchestrator | 65% |
-| 8. Documents and search | 50% |
+| 7. AI orchestrator | 75% |
+| 8. Documents and search | 65% |
 | 9. Sessions and memory | 95% |
 | 10. Escalation | 65% |
 | 11. Admin dashboard | 50% |
@@ -176,7 +182,8 @@ About 38% of all modules together (10 December 2026). These are estimates of how
 1. **Now:** rehearse the chat demo of 10 December, including the operator takeover.
 2. **Before more real use:** set the staff login secret on the live server and test the staff side.
 3. **Module 11:** document upload, grading and the evaluation screens.
-4. **Modules 7 and 8:** fix the wrong-product answer and build the benchmark.
+4. **Modules 7 and 8:** a local model (Ollama) for presentations, prompt-injection tests, fix the
+   wrong-product answer and build the benchmark.
 5. **Modules 5, 4, 2 and 3:** detecting upset customers, speech, the phone channel and voice activation. The
    phone will use the same answer engine, with a speech model trained on Pakistani speech.
 

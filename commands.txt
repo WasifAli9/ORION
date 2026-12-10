@@ -40,6 +40,8 @@ CHECK
   (cd backend && uv run python scripts/smoke_test_foundry.py)        do the AI keys work? (2 or 3 AI calls)
   (cd backend && uv run python scripts/chat_cli.py)           chat in the terminal (uses AI calls)
   (cd backend && uv run python scripts/latency_report.py)     how fast the saved replies were (no AI calls)
+  (cd backend && uv run python scripts/probe_streaming.py "question" ...)   time to the first shown line (real AI calls)
+  (cd backend && uv run python scripts/compare_search.py)    meaning-only vs meaning-and-words search on the stored documents (real AI calls)
 
 
 LOGS

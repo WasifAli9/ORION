@@ -31,6 +31,7 @@ Omit `conversation_id` to start a new conversation; the server replies with `ses
 { "type": "session", "conversation_id": "uuid" }
 { "type": "ack", "client_id": "c-123" }
 { "type": "typing" }
+{ "type": "partial", "text": "A late fee of Rs 150 is added" }
 { "type": "answer", "id": "m-456", "text": "A late fee of Rs 150 ...",
   "claimsChecked": 2, "outcome": "verified", "intent": "billing" }
 { "type": "escalated", "trigger": "explicit_request" }
@@ -46,7 +47,10 @@ Omit `conversation_id` to start a new conversation; the server replies with `ses
 ```
 
 **Customers never receive sources.** They are saved with each message, for the admin panel only.
-`outcome` is `verified`, `retried_verified`, `cannot_confirm` (honest abstention, FR2.8), `small_talk`, or `fixed`.
+`outcome` is `verified`, `retried_verified`, `cannot_confirm` (honest abstention, FR2.8), `clarified` (ORION asked one
+clarifying question, F013), `small_talk`, or `fixed`.
+`partial` (F012) carries the answer so far, after each finished line that passed the number check. Each one replaces the
+last; the `answer` or `escalated` event that follows replaces them all. Cached answers and fixed replies send no `partial`.
 `ack` only confirms that this `client_id` was accepted, so a reconnect does not send it again. It has no sentiment. The intent is the chosen chapter and travels on `answer`, because it is known only after the first AI call. `escalated` has no `case_id`. The case is stored for staff. `received` means an operator already owns the chat and the customer's text was saved. `wait_expired` means nobody accepted before the wait limit. A callback is stored only when `consent` is true.
 
 ## Operator: `WS /ws/operator?token=<staff token>`
@@ -72,11 +76,15 @@ Bearer token required. Settings writes are administrator only.
 | `GET /api/metrics?from=&to=` | counts, daily totals, outcomes, intents, latency percentiles |
 | `GET /api/knowledge/search?q=` | active passages from Qdrant |
 | `GET /api/documents` | document list plus topic names; syncs on-disk KB files into the registry |
-| `POST /api/documents` | multipart `file` + `topic` (PDF or MD, ≤ 20 MB) → ingest into Qdrant |
-| `GET /api/documents/{id}/chunks` | chunk preview from Qdrant |
-| `POST /api/documents/{id}/retry` | re-ingest a failed document |
-| `POST /api/documents/{id}/rollback` | form `version` → restore that version and re-ingest |
-| `DELETE /api/documents/{id}` | remove from Qdrant, mark Deleted (`204`) |
+| `POST /api/documents` | multipart `file` + `topic` (PDF or MD, ≤ `MAX_UPLOAD_MB`) → `202` with status `Queued`; loaded in the background (F014) |
+| `GET /api/documents/{id}/chunks` | `{ version, items }`: chunk preview of the active version from Qdrant |
+| `POST /api/documents/{id}/retry` | `202`, `Queued`: load the active version again |
+| `POST /api/documents/{id}/rollback` | form `version` → `202`, `Queued`: that version's own copy becomes active and is loaded |
+| `DELETE /api/documents/{id}` | remove from Qdrant and from `KB_DIR`, mark Deleted, keep the record (`204`) |
+
+Document `status`: `Queued` → `Processing` → `Active` or `Failed` (with `error`); `Deleted`. A version is
+`Queued`, `Active`, `Archived` or `Failed`; the earlier version is archived only once the new one is Active.
+Poll `GET /api/documents` to follow a load. Upload, rollback and delete clear the answer cache.
 | `GET /api/settings` and `POST /api/settings` | unresolved limit, wait seconds, idle minutes, unused negative streak |
 
 After the retention period, message text and callback phone read `[removed]`, and summaries and case notes are empty.
