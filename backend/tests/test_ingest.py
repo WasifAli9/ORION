@@ -234,3 +234,31 @@ def test_a_table_piece_is_named_after_its_own_section():
         "| Card | Fee |\n| Gold | Rs. 1,600 |"
     )
     assert ingest.section_of(text, "Fees") == "Cards > Credit Card > Replacement Fee"
+
+
+def test_faq_questions_become_headings():
+    """Each answer is filed under its own question, not under the question heading above them all."""
+    text = (
+        "# FAQ\n## What is the fee for card A?\nA costs 1.\n"
+        "**Q What is the fee for card B?**\n**A** B costs 2.\n"
+        "Q **How do I apply for card C?**\nA At a branch.\n"
+        "**Q:** **What is the limit for card D?**\n**A:** 3.\n"
+        "Quick facts?\n"
+    )
+    assert ingest.question_headings(text).split("\n") == [
+        "# FAQ",
+        "## What is the fee for card A?",
+        "A costs 1.",
+        "## What is the fee for card B?",
+        "**A** B costs 2.",
+        "## How do I apply for card C?",
+        "A At a branch.",
+        "## What is the limit for card D?",
+        "**A:** 3.",
+        "Quick facts?",
+        "",
+    ]
+
+
+def test_faq_questions_go_below_a_section_that_is_not_a_question():
+    assert ingest.question_headings("## Cards\n**Q Can I travel with it?**") == "## Cards\n### Can I travel with it?"

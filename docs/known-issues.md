@@ -3,7 +3,7 @@
 Running log of open and recently fixed issues. Each entry: ticket id, one-line title, what
 breaks for whom, and the fix (or "nothing implemented"), linking the ticket.
 
-_Last updated: 2026-12-10._
+_Last updated: 2026-12-10 (evening)._
 
 ## Open
 
@@ -14,7 +14,8 @@ _Last updated: 2026-12-10._
   [streaming report](perf/2026-12-10-streaming-and-clarifying.md).
 - **ORION does not always ask a clarifying question when it should (F013).** "What is the account
   maintenance fee?" still gets the Signature Account fee instead of "which account?". Broad questions such
-  as "I want to open an account" do get one.
+  as "I want to open an account" do get one. After an overview of several products, a follow-up such as
+  "what is the annual fee?" gets a table for all of them, not "which one?".
 - **The grading queue fills only after the server restarts with the F009 code.** 20 closed chats are
   waiting; `grading_jobs` is empty until then.
 - **Azure keys and database passwords were pasted into an AI chat on 2026-12-10.** Rotate the Azure keys.
@@ -22,7 +23,8 @@ _Last updated: 2026-12-10._
   `product_discovery/`, `releases/` and `tech_discovery/`. `/dispatch spike` and the release and discovery
   skills add a line to those indexes. Restore them with `git checkout f59322f -- <path>` if still needed.
 - **A feature can be given to the wrong card.** In a long answer, ORION gave the Signature card's purchase
-  protection to the Platinum card. The check covers numbers only.
+  protection to the Platinum card. The check covers numbers only: a number passes if it appears in any
+  retrieved passage, even one about another card.
 - **The bank's documents disagree on the Woman debit card.** Its page says supplementary cards have no extra
   cost; the fee table says PKR 2,700 a year.
 - **Search by words is built but switched off (F014, SRS FE-9).** `SEARCH_MODE=dense` keeps the F007 choice.
@@ -30,7 +32,12 @@ _Last updated: 2026-12-10._
   ([report](perf/2026-12-10-word-search.md)). The owner decides whether to switch it on.
 - **The admin Knowledge page does not yet follow a load.** Uploads now answer at once with "Queued" (F014);
   the page must refresh the list until the document is Active or Failed.
-- **Lists of products can miss an item.** Asked which debit cards exist, ORION names about 9 of 10.
+- **Lists of products can miss an item.** "Tell me about the debit cards" lists 5 to 7 of the 11 cards
+  (4 runs on 2026-12-10, `scripts/chat_cli.py`). Signature, Freelancer FCY, UnionPay and PayPak are never
+  among the 60 passages search returns, and about 27 of those 60 come from unrelated `digital` pages
+  (Ways to Bank, SMS alerts, app FAQs). No document has a clean list of all cards: the list on the debit
+  card page was a picture slider and is unreadable. Next step to try: keep at most a few passages per
+  section, and compare it on the question set before switching it on.
 - **The chat does not work through an ngrok link** unless `VITE_ORION_WS` is set. The chat box connects
   to `localhost:8000`, which is the visitor's own computer. The server needs a public address, and the
   ngrok website must be in `ALLOWED_ORIGINS`. The live Lightsail URL works when its origin is listed.
@@ -66,6 +73,14 @@ _Last updated: 2026-12-10._
 
 ## Recently fixed
 
+- **FAQ answers were filed under the wrong card.** In FAQ pages the questions are bold "Q …?" lines, so
+  every answer was filed under the heading above them all ("…Signature Debit Card?"). Silver's and
+  Platinum's fees reached the AI labelled as Signature, and Platinum's POS limit was given as 750,000
+  instead of 1,000,000. `question_headings()` in `ingest.py` now turns those lines into headings; the
+  documents were loaded again on 2026-12-10.
+- **"Tell me about …" got a vague answer.** The F013 clarifying rule forbade listing products for any
+  broad question. Now a question about a whole product family gets an overview per product; a question
+  for one value or one action still gets "which one?".
 - **F014: every upload failed.** `MAX_UPLOAD_MB` had been removed from the settings, so `develop` failed 3 tests.
 - **F014: rollback brought back the new text.** Each version now keeps its own copy.
 - **F014: a deleted document came back** when the documents were loaded again. Delete now removes the file

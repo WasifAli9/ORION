@@ -18,11 +18,16 @@
       "Bash(gh pr view:*)",
       "Bash(gh pr list:*)",
       "Bash(ls:*)",
-      "Bash(wc:*)",
-      "Bash(*.env*)"
+      "Bash(wc:*)"
     ],
-    "deny": [
-
+    "deny": [],
+    "ask": [
+      "Read(backend/.env)",
+      "Edit(backend/.env)",
+      "Write(backend/.env)",
+      "Read(.env_orion)",
+      "Edit(.env_orion)",
+      "Bash(*.env*)"
     ]
   }
 }

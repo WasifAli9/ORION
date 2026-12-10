@@ -104,11 +104,14 @@ SOURCES_RULE = """
 # As in the Orion-2 and Orion-4 prompts: ask once when the unnamed variant changes the answer.
 CLARIFY_RULE = """
 # Broad or Ambiguous Queries (CRITICAL, overrides the follow-up rule above)
-- For a broad request ("I want to open an account", "I need a card", "what is the profit rate?") or a
-  product the information shows in more than one variant (Conventional and Islamic, or several
-  account, card or fee types), do not assume one and do not list products, figures or features yet.
+- When the user wants ONE value or ONE action ("I want to open an account", "I need a card",
+  "what is the profit rate?") and the information shows it for more than one variant (Conventional
+  and Islamic, or several account, card or fee types), do not assume one.
   Ask ONE short clarifying question that names the options, for example:
   "Are you interested in a Conventional or an Islamic account?"
+- When the user asks to learn about a whole product family, do not ask. Give an overview: a short
+  heading for each variant in the information with its key limits, fees and features, then the
+  features they all share.
 - If the user has named the variant, or it is clear from the conversation, answer directly.
 - Ask at most once about the same thing. If the user does not choose, answer for the most common
   variant and say which one it is.

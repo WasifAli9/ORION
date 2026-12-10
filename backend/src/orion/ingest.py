@@ -112,10 +112,31 @@ def title_tables(text: str) -> str:
     return "\n".join(out)
 
 
+# "**Q What ...?**", "Q **What ...?**", "**Q:** **What ...?**"; the lookbehind keeps "Quick ...?" out.
+_QUESTION = re.compile(r"\**Q\**:?\**\s*\**(?<=[\s*:])([^*]+\?)\**")
+
+
+def question_headings(text: str) -> str:
+    """Turn FAQ question lines into headings, so each answer is filed under its own question.
+
+    Otherwise every answer in an FAQ is filed under the heading above them all, and one card's
+    fees reach the AI under another card's name. Under a heading that is itself a question, the
+    new heading takes its place; under any other heading it goes one level below."""
+    out = []
+    level, is_question = 0, False
+    for line in text.split("\n"):
+        if heading := _heading(line):
+            level, is_question = heading[0], heading[1].endswith("?")
+        elif level and (match := _QUESTION.fullmatch(line.strip())):
+            line = f"{'#' * min(level + (not is_question), 6)} {match[1].strip()}"
+        out.append(line)
+    return "\n".join(out)
+
+
 def chunk_document(path: Path, document_id: str, title: str, s: Settings) -> list[dict]:
     config = ChunkingConfig(chunk_size=s.CHUNK_TOKENS, chunk_overlap=s.CHUNK_OVERLAP_TOKENS)
     meta = ChunkMetadata(document_id=document_id, title=title)
-    chunks = _chunker.chunk(title_tables(read_text(path)), config, meta)
+    chunks = _chunker.chunk(title_tables(question_headings(read_text(path))), config, meta)
     return [{"text": chunk.text, "heading": section_of(chunk.text, title)} for chunk in chunks]
 
 
