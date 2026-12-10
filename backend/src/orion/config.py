@@ -3,7 +3,7 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import field_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Found from this file, so ORION works from any working directory.
@@ -18,9 +18,7 @@ class Settings(BaseSettings):
     BUSINESS_ID: str = "orion"
     BUSINESS_NAME: str = "ORION"
     BUSINESS_PHONE: str = "042 111 000 777"
-    APP_PORT: int = 8000
     ALLOWED_ORIGINS: str = "http://localhost:5173"
-    ADMIN_PASSWORD: str = ""
     STAFF_OPERATOR_EMAIL: str = ""
     STAFF_OPERATOR_PASSWORD: str = ""
     STAFF_ADMIN_EMAIL: str = ""
@@ -29,7 +27,7 @@ class Settings(BaseSettings):
     PASSAGES_PER_TOPIC: int = 30  # as in the BAHL prototype (Orion-3)
     CHAT_HISTORY_TURNS: int = 6
     SESSION_TTL_SECONDS: int = 1800
-    MAX_UPLOAD_MB: int = 20
+    RETENTION_DAYS: int = Field(90, ge=7, le=365)  # BR-13: then transcripts are anonymised
 
     FOUNDRY_PRIMARY_ENDPOINT: str = ""
     FOUNDRY_PRIMARY_API_KEY: str = ""

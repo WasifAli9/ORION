@@ -69,6 +69,18 @@ two turns in a row (`unresolved_turns`).
 
 **Takeover**: the operator replying in the customer's chat instead of ORION.
 
+**Answer cache**: saved answers to first questions, reused when a new chat starts with the same words.
+Kept for one day, emptied when the documents are stored again.
+
+## After a chat
+
+**Grading job**: a note that a closed conversation is waiting to be scored. Scoring is not built yet.
+
+**Retention period**: how long a finished chat is kept with its words: 90 days unless set otherwise.
+
+**Anonymise**: remove the words and personal details of a chat after the retention period, and keep
+the counts, outcomes and timings. It cannot be undone.
+
 ## Measuring
 
 **Latency**: how long the customer waits for a reply, measured per stage of a turn.

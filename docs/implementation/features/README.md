@@ -20,3 +20,5 @@ test-case standard.
 | [F006](F006-frontend-polish-sea-background.md) | Polish the website and admin screens, with a real sea background | review |
 | [F007](F007-clear-answers.md) | Clear answers from ORION | review |
 | [F008](F008-chat-summaries.md) | A short summary of each finished chat | review |
+| [F009](F009-grading-queue-and-retention.md) | Queue finished chats for grading, and anonymise old ones | review |
+| [F010](F010-answer-cache.md) | Answer a repeated first question at once | review |

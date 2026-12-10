@@ -7,7 +7,6 @@ import pytest
 from openai import BadRequestError
 
 from orion.pipeline import RAGPipeline, detect_language, parse_classification
-from orion.prompts import CANNOT_CONFIRM
 from orion.retrieval import Passage
 from orion.topics import TopicsUnavailableError
 
@@ -238,3 +237,80 @@ def test_warm_up_never_raises_when_azure_is_down():
             raise TimeoutError
 
     asyncio.run(RAGPipeline(Down(), Down(), None).warm_up())
+
+
+class MemoryRedis:
+    def __init__(self):
+        self.data, self.ttl = {}, {}
+
+    async def get(self, key):
+        return self.data.get(key)
+
+    async def set(self, key, value, ex=None):
+        self.data[key], self.ttl[key] = value, ex
+
+    async def scan_iter(self, match):
+        for key in list(self.data):
+            if key.startswith(match.rstrip("*")):
+                yield key
+
+    async def delete(self, *keys):
+        for key in keys:
+            self.data.pop(key, None)
+
+
+def answers(redis):
+    return [k for k in redis.data if k.startswith("orion:answer:")]
+
+
+ANSWER = "A late fee of Rs 150 applies after the 15th.\nSOURCES: 1"
+
+
+def ask(redis, text, history=(), llm=None):
+    llm = llm or FakeLLM('{"chapter_name": {"billing": "late fee"}}', [ANSWER])
+    result = asyncio.run(
+        RAGPipeline(llm, FakeRetriever(), classification_prompt, redis=redis).run(text, "c1", list(history))
+    )
+    return result, llm
+
+
+def test_the_same_first_question_is_answered_from_the_cache():
+    redis = MemoryRedis()
+    first, _ = ask(redis, "What is the late fee?")
+    again, llm = ask(redis, "  what is the LATE fee  ")
+    assert llm.calls == [] and again.answer == first.answer and again.outcome == "verified"
+    assert again.sources == first.sources and again.chapters == {"billing": "late fee"}
+    assert "CacheTime" in again.timings
+
+
+def test_follow_ups_private_data_and_failed_checks_are_not_cached():
+    redis = MemoryRedis()
+    ask(redis, "What is the late fee?", history=[{"role": "user", "content": "card fee?"}])
+    ask(redis, "My CNIC is 42101-1234567-1, what is the late fee?")
+    ask(
+        redis,
+        "What is the late fee for cards?",
+        llm=FakeLLM('{"chapter_name": {"b": "x"}}', ["Rs 999.\nSOURCES: 1"] * 2),
+    )
+    assert answers(redis) == []
+
+
+def test_a_greeting_before_the_question_still_counts_as_first():
+    redis = MemoryRedis()
+    ask(redis, "What is the late fee?")
+    _, llm = ask(
+        redis,
+        "What is the late fee?",
+        history=[{"role": "user", "content": "hi"}, {"role": "assistant", "content": "Hello"}],
+    )
+    assert llm.calls == []
+
+
+def test_clearing_the_cache_forgets_every_answer():
+    from orion.cache import clear_answers
+
+    redis = MemoryRedis()
+    ask(redis, "What is the late fee?")
+    redis.data["orion:session:x"] = "kept"
+    asyncio.run(clear_answers(redis))
+    assert answers(redis) == [] and redis.data["orion:session:x"] == "kept"

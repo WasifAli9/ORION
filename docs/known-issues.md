@@ -3,7 +3,7 @@
 Running log of open and recently fixed issues. Each entry: ticket id, one-line title, what
 breaks for whom, and the fix (or "nothing implemented"), linking the ticket.
 
-_Last updated: 2026-12-09._
+_Last updated: 2026-12-10._
 
 ## Open
 
@@ -17,11 +17,18 @@ _Last updated: 2026-12-09._
 - **The chat does not work through an ngrok link** unless `VITE_ORION_WS` is set. The chat box connects
   to `localhost:8000`, which is the visitor's own computer. The server needs a public address, and the
   ngrok website must be in `ALLOWED_ORIGINS`.
-- **A person cannot join the website chat yet.** The chat box now sends questions to the server.
-  If the customer asks for a person, ORION says they are waiting. No operator reply is sent.
-- **The admin page is not protected.** Its logins are samples, with the passwords in the website code,
-  so anyone who can open the site can sign in. It shows only sample data today. Add real staff logins
-  on the server before it shows real chats.
+- **The example settings name other AI models than the tested ones.** `.env.example` and the code
+  defaults say `DeepSeek-V4-Flash` and `gpt-5-nano`; the Orion-3 comparison used `gpt-4.1-mini` for both
+  calls. On a new computer, set both deployment names to `gpt-4.1-mini` and both `IS_REASONING` to `false`.
+- **Speed tests must avoid the answer cache (F010).** A repeated first question takes 0 s and would make
+  P50/P90 look better than they are. Use new questions, or run `scripts/data_ingestion.py` (which empties it) first.
+- **The staff login secret has a public default.** `STAFF_TOKEN_SECRET` is `change-me` unless set. On a
+  server without its own value, anyone can forge an admin login. Set it in the live server's `.env`.
+- **No tests for the staff side.** Staff login, cases, metrics and the operator socket are not tested.
+- **The staff accounts tab is a sample.** Adding or disabling a user there changes only that browser.
+- **Queued chats are not graded.** Closed chats wait in `grading_jobs` until grading is built (Module 11).
+- **`npm run dev` does not update the database.** After pulling a new migration, run
+  `cd backend && uv run alembic upgrade head`. `./run.sh` does this itself.
 - **F006: the sea video is not tested on a real phone or in Firefox.** It stalled on a phone before.
   The likely causes are fixed, but only checked in Chromium. See
   [`implementation/features/F006-frontend-polish-sea-background.md`](implementation/features/F006-frontend-polish-sea-background.md).
@@ -40,6 +47,9 @@ _Last updated: 2026-12-09._
 
 ## Recently fixed
 
+- **A person could not join the website chat.** An operator can now take the chat and reply (F005).
+- **The admin page used sample logins.** Staff now sign in on the server.
+- **Old chats were kept for ever.** Chats are now anonymised 90 days after they end (FR19.5).
 - **B004: ORION gave the fee of the wrong card.** Table titles are kept now, and the AI reads 30 passages
   per topic, as in Orion-3.
 - **F007: raw marks such as `###` in answers.**

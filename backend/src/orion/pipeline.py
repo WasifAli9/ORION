@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo
 
 from openai import BadRequestError
 
+from orion import cache
 from orion.citations import extract_source_ids, pick_sources, to_widget_sources
 from orion.config import Settings, get_settings
 from orion.escalation import escalation_trigger
@@ -225,6 +226,20 @@ class RAGPipeline:
         if reply := instant_reply(masked):
             return done(answer=reply, outcome="fixed")
 
+        # Only a first question without private data: a follow-up's answer depends on the chat before it.
+        cacheable = (
+            bool(self.redis)
+            and masked == query
+            and all(m["role"] != "user" or instant_reply(m["content"]) for m in history)
+        )
+        if cacheable:
+            t = time.time()
+            hit = await cache.find(self.redis, masked)
+            record_step("CacheTime", time.time() - t)
+            if hit:
+                await self._remember_chapters(conversation_id, hit["chapters"])
+                return done(**hit)
+
         try:
             chapters = await self.classify(masked, history, conversation_id)
         except TopicsUnavailableError:
@@ -278,6 +293,19 @@ class RAGPipeline:
             )
 
         sources = to_widget_sources(pick_sources(source_map, ids))
+        if cacheable and sources:
+            await cache.keep(
+                self.redis,
+                masked,
+                {
+                    "answer": answer,
+                    "outcome": "verified",
+                    "sources": sources,
+                    "claims_checked": len(check.claims),
+                    "chapters": chapters,
+                    "verification": check.as_dict(),
+                },
+            )
         return done(
             answer=answer,
             outcome=outcome if sources else "small_talk",

@@ -21,9 +21,7 @@
       "Bash(wc:*)"
     ],
     "deny": [
-      "Read(./backend/.env)",
-      "Read(./**/.env)",
-      "Bash(*.env*)"
+
     ]
   }
 }

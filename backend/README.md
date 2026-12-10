@@ -23,6 +23,14 @@ Or run `./run.sh` from the repo folder: it starts the containers, the server and
 The website chat connects to `/ws/chat`. `api.py` starts the parts it needs, and `chat.py` handles
 each message. Only websites listed in `ALLOWED_ORIGINS` can connect from a browser.
 
+Once a minute the server also closes quiet chats, summarises finished ones, queues them for grading
+and, `RETENTION_DAYS` days after a chat ends (90 by default), anonymises it. That cannot be undone.
+
+A first question with the same words as an earlier one is answered from the answer cache in Redis
+(`cache.py`). `data_ingestion.py` empties it after storing documents.
+
+Search works as in Orion-3: by meaning, with `PASSAGES_PER_TOPIC` passages (30) read for each topic.
+
 Never commit `.env`. It is git-ignored; `.env.example` lists every variable.
 
 There is one Python environment, `backend/.venv`, made by `uv sync`. Choose

@@ -36,6 +36,7 @@ class Conversation(Base):
     ended_at: Mapped[datetime | None]
     summary: Mapped[str | None] = mapped_column(Text)
     summarized_at: Mapped[datetime | None]
+    anonymized_at: Mapped[datetime | None]
     messages: Mapped[list["Message"]] = relationship(back_populates="conversation", order_by="Message.id")
 
 
@@ -54,6 +55,15 @@ class Message(Base):
     model: Mapped[str | None] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(default=_now)
     conversation: Mapped[Conversation] = relationship(back_populates="messages")
+
+
+class GradingJob(Base):
+    __tablename__ = "grading_jobs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    conversation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("conversations.id"), unique=True)
+    status: Mapped[str] = mapped_column(String(16), default="pending")
+    created_at: Mapped[datetime] = mapped_column(default=_now)
 
 
 @lru_cache

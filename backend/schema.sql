@@ -10,7 +10,8 @@ CREATE TABLE IF NOT EXISTS conversations (
     last_active_at TIMESTAMPTZ NOT NULL,
     ended_at TIMESTAMPTZ,
     summary TEXT,
-    summarized_at TIMESTAMPTZ
+    summarized_at TIMESTAMPTZ,
+    anonymized_at TIMESTAMPTZ
 );
 
 CREATE INDEX IF NOT EXISTS ix_conversations_business_id ON conversations (business_id);
@@ -94,6 +95,13 @@ CREATE TABLE IF NOT EXISTS callback_attempts (
 
 CREATE INDEX IF NOT EXISTS ix_callback_attempts_callback_id ON callback_attempts (callback_id);
 
+CREATE TABLE IF NOT EXISTS grading_jobs (
+    id SERIAL PRIMARY KEY,
+    conversation_id UUID NOT NULL UNIQUE REFERENCES conversations (id),
+    status VARCHAR(16) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL
+);
+
 INSERT INTO alembic_version (version_num)
-SELECT '0003'
+SELECT '0004'
 WHERE NOT EXISTS (SELECT 1 FROM alembic_version);

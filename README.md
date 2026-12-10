@@ -7,7 +7,7 @@ ORION is a Final Year Project at COMSATS University Islamabad (BS Software Engin
 2023–2027). Customers will reach it in two ways: a chat box on the business website, and an
 ordinary phone call. The web chat is being built first.
 
-> **Current phase: Development, web chat stage** (as of 9 December 2026).
+> **Current phase: Development, web chat stage** (as of 10 December 2026).
 > The website chat is connected to the server, so customers' questions go to the real answer
 > engine. It was tested in a browser in English, Urdu and Roman Urdu. The chat demo is planned for 10 December 2026, and phone calls come
 > after it. See [Where the project is now](#where-the-project-is-now).
@@ -94,8 +94,8 @@ flowchart LR
     C -.-> T[Phone channel]
     W --> S[Server<br/>Python, FastAPI]
     T -.-> S
-    O([Operator and<br/>administrator]) --> AD[Admin page<br/>sample data]
-    AD -.-> S
+    O([Operator and<br/>administrator]) --> AD[Admin page<br/>part real data]
+    AD --> S
     S --> P[Answer engine]
     P --> Q[(Qdrant<br/>document search)]
     P --> AI[AI models<br/>Azure Foundry]
@@ -126,11 +126,11 @@ flowchart LR
 | Landing page and chat widget | Built ([F006](docs/implementation/features/F006-frontend-polish-sea-background.md)) |
 | Storing the bank documents for search | Done: all 15 chapters, 157 documents |
 | Bank AL Habib instructions for the AI | In use, word for word except the name ORION ([F001](docs/implementation/features/F001-use-bahl-prompts-unchanged.md)) |
-| Remembering and saving conversations | Built, with a short summary of each finished chat for staff ([F008](docs/implementation/features/F008-chat-summaries.md)) |
+| Remembering and saving conversations | Built; old chats are anonymised after 90 days, with a short summary of each finished chat for staff ([F008](docs/implementation/features/F008-chat-summaries.md)) |
 | Daily logs, without customers' messages | Built |
 | Live connection between widget and server | Built ([F005](docs/implementation/features/F005-live-chat-websocket.md)) and tested in a browser |
-| Admin page | Screens built, with sample data and sample logins; not connected to the server |
-| Operator takeover | Screen built with sample data; does not work yet |
+| Admin page | Real staff logins; 6 screens show real data, 5 show sample data |
+| Operator takeover | Built: an operator takes the chat and replies; not yet covered by tests |
 | Speed and quality measurements | [40 fee answers all right, and faster than Orion-3](docs/testing/2026-12-09-answer-length-and-speed.md); full benchmark not built |
 | Phone calls | Starts after the chat demo |
 
@@ -140,12 +140,12 @@ flowchart LR
 
 ### Module progress
 
-About 30% of all modules together (9 December 2026). These are estimates of how many SRS features work today.
+About 38% of all modules together (10 December 2026). These are estimates of how many SRS features work today.
 [Details per module](docs/architecture/current-state.md#srs-modules).
 
 | Module | Done |
 |---|---|
-| 1. Web chat widget | 55% |
+| 1. Web chat widget | 65% |
 | 2. Phone channel | 0% |
 | 3. Voice activation | 0% |
 | 4. Speech (STT and TTS) | 0% |
@@ -153,17 +153,16 @@ About 30% of all modules together (9 December 2026). These are estimates of how 
 | 6. Semantic analysis | 30% |
 | 7. AI orchestrator | 60% |
 | 8. Documents and search | 50% |
-| 9. Sessions and memory | 80% |
-| 10. Escalation | 25% |
-| 11. Admin dashboard | 15% |
+| 9. Sessions and memory | 95% |
+| 10. Escalation | 65% |
+| 11. Admin dashboard | 50% |
 
 ### What comes next
 
-1. **Now:** rehearse the chat demo of 10 December.
-2. **Next step, Module 10 (simple version):** when a customer asks for a person, save a case and show staff
-   the list. Today nobody sees these customers.
-3. **Module 11:** real staff logins, then real chats, sources and cases in the admin page.
-4. **Module 10 (full version):** an operator replies inside the chat.
+1. **Now:** rehearse the chat demo of 10 December, including the operator takeover.
+2. **Before more real use:** set the staff login secret on the live server and test the staff side.
+3. **Module 11:** document upload, grading and the evaluation screens.
+4. **Modules 7 and 8:** fix the wrong-product answer and build the benchmark.
 5. **Modules 5, 4, 2 and 3:** detecting upset customers, speech, the phone channel and voice activation. The
    phone will use the same answer engine, with a speech model trained on Pakistani speech.
 

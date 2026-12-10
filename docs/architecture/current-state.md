@@ -1,6 +1,6 @@
 # Current state of ORION
 
-_Last updated: 2026-12-09. F001 to F003 are merged into `develop`; F004 to F008, B003 and B004 are in
+_Last updated: 2026-12-10. F001 to F003 are merged into `develop`; F004 to F010, B003 and B004 are in
 review. Chat demo due 2026-12-10; voice comes after it (ADR-0004)._
 
 ## In plain words
@@ -10,15 +10,17 @@ answers from the bank's documents in English, Urdu and Roman Urdu. The chat is r
 A typical answer takes about 5 seconds, and a long one up to 11. ORION searches and answers like the
 live Orion-3, but faster ([report](../testing/2026-12-09-answer-length-and-speed.md)). Sources are kept for the admin panel; customers do not see them.
 
-If a customer asks for a person, ORION says they are waiting, but no operator can reply yet.
+If a customer asks for a person, ORION saves a case. An operator can sign in, take the chat, reply, and
+give it back to the AI.
 
-The admin page has all its screens, in English and Urdu, but they show sample data and use sample
-logins. They are not connected to the server.
+The admin page has real staff logins. Dashboard, Analytics, Conversation Log, Escalations, Operator Chat
+and Settings show real data. Knowledge Base, Telephony, Evaluation, Confidence Report, Scorecard Review
+and the staff accounts tab still show sample data.
 
 ```mermaid
 flowchart LR
     W[Chat widget] <-- WebSocket --> API[Server]
-    AD[Admin page<br/>sample data] -.later.-> API
+    AD[Admin page<br/>part real, part sample] <--> API
     API --> P[Answer engine]
     API --> R[(Redis<br/>active chats)]
     API --> D[(PostgreSQL<br/>saved chats)]
@@ -31,10 +33,10 @@ flowchart LR
 
 | Order | Work | Why |
 |---|---|---|
-| 1 | **Rehearse the demo**, and lock Qdrant before using a shared network | The demo is on 10 December |
-| 2 | **Module 10, simple version**: save a case when a customer asks for a person, and show staff the list | Nobody sees these customers today |
-| 3 | **Module 11**: real staff logins first, then real chats, sources and cases | The admin page is not protected |
-| 4 | **Module 10, full version**: an operator replies in the chat | Needs the logins |
+| 1 | **Set `STAFF_TOKEN_SECRET` on the live server** | The built-in default would let anyone forge an admin login |
+| 2 | **Rehearse the demo**, including the operator takeover, and lock Qdrant before using a shared network | The demo is on 10 December |
+| 3 | Tests for the staff routes | Nothing tests staff login, cases, metrics or the operator socket |
+| 4 | **Module 11**: document upload, grading, evaluation screens | Five screens still show sample data |
 | 5 | Modules 7 and 8: fix the wrong-product answer, show answers line by line, build the benchmark | Quality and speed |
 | 6 | Modules 5, 4, 2 and 3: sentiment, speech, phone, voice activation | Voice comes after the chat (ADR-0004) |
 
@@ -42,12 +44,12 @@ Start now, because they take long: Urdu speech recordings (Module 4) and a SIP p
 
 ## SRS modules
 
-About 30% of all modules together. The percentages are estimates: how many of the module's features in the
+About 38% of all modules together. The percentages are estimates: how many of the module's features in the
 SRS work today. Screens with sample data count for little.
 
 | Module | Done | Works | Missing |
 |---|---|---|---|
-| 1. Web chat widget | 55% | Live chat, reconnecting, saved after a refresh | One-line embed script, brand settings, operator messages |
+| 1. Web chat widget | 65% | Live chat, reconnecting, saved after a refresh, operator messages | One-line embed script, brand settings |
 | 2. Phone channel | 0% | Only a screen with sample data | Everything |
 | 3. Voice activation | 0% | | Everything |
 | 4. Speech (STT and TTS) | 0% | | Everything, including the Urdu recordings |
@@ -55,9 +57,9 @@ SRS work today. Screens with sample data count for little.
 | 6. Semantic analysis | 30% | Choosing the topic, rewriting the question | Entities, intent tests |
 | 7. AI orchestrator | 60% | Two AI calls, number check, one retry, handover | Local model (Ollama), clarifying questions |
 | 8. RAG and knowledge base | 50% | Loading, search, sources, number check | Document versions, upload, retrieval benchmark |
-| 9. Session and memory | 80% | Active chats, saved chats, summaries (F008) | Grading queue, daily clean-up |
-| 10. Escalation engine | 25% | Rules, waiting message, summary | Cases, alerts, operator takeover |
-| 11. Admin dashboard | 15% | Screens with sample data | Real logins and real data |
+| 9. Session and memory | 95% | Active and saved chats, summaries, grading queue, anonymising old chats | Linking records to evaluation runs (FE-6), which needs the evaluation runs of Module 11 |
+| 10. Escalation engine | 65% | Rules, cases, alerts, operator takeover, callbacks | Sentiment trigger, tests for the staff routes |
+| 11. Admin dashboard | 50% | Real logins and real data on 6 screens | Upload, grading, evaluation, staff accounts, retention setting |
 
 ## What is built
 
@@ -67,25 +69,28 @@ SRS work today. Screens with sample data count for little.
 | Chat widget (React) | Connected to the server; sources are not shown to customers | `frontend/src/components/ChatWidget.jsx`, `frontend/src/chatSocket.js` |
 | Live chat on the server (F005) | Built, and tested in a browser with the real AI | `backend/src/orion/api.py`, `backend/src/orion/chat.py` |
 | One command to start everything | Built: `./run.sh` | `run.sh`, `scripts/dev.mjs` |
-| Admin page: login and 11 screens | Sample data and sample logins | `frontend/src/admin/` |
+| Admin page: login and 11 screens | Real logins; 6 screens use real data, 5 use sample data | `frontend/src/admin/` |
+| Staff sign-in, cases and operator socket | Built; no automatic tests yet | `backend/src/orion/staff_api.py`, `backend/src/orion/cases.py` |
+| Answer cache: a repeated first question is answered at once (F010) | Built, tested with the real AI | `backend/src/orion/cache.py` |
+| Grading queue and 90-day anonymising (F009) | Built, tested; nothing grades the queued chats yet | `backend/src/orion/retention.py` |
 | One question from start to finish | Works with the real AI | `backend/src/orion/pipeline.py` |
 | Bank AL Habib prompts, word for word except the name ORION (F001) | In use | `backend/src/orion/bahl_prompts.py` |
 | Hiding private data (CNIC, card, OTP…) | Built, tested | `backend/src/orion/pii.py` |
 | Hand-over-to-human rules | Built, tested | `backend/src/orion/escalation.py` |
-| Sources, for the admin panel | Work; the admin page does not show real ones yet | `backend/src/orion/citations.py` |
+| Sources, for the admin panel | Saved with each answer and returned to the admin page | `backend/src/orion/citations.py` |
 | Number check before showing an answer | Works | `backend/src/orion/verify.py` |
 | Search by meaning (Azure), as in Orion-3 | Works on the full data | `backend/src/orion/retrieval.py` |
 | Storing documents (F002) | Done: 157 documents, 4,271 chunks, 15 chapters | `backend/scripts/data_ingestion.py` |
 | Remembering active chats and saving conversations (F003) | Built, and used by the live chat | `backend/src/orion/sessions.py`, `backend/src/orion/db.py` |
 | Faster replies: open connections, backup address, warm-up (F004) | Built; a typical answer takes about 5 seconds | `backend/src/orion/llm.py` |
-| Chat summaries for staff (F008) | Built; the admin page does not show them yet | `backend/src/orion/summary.py` |
+| Chat summaries for staff (F008) | Built | `backend/src/orion/summary.py` |
 | Daily logs, without customers' messages | Built | `backend/src/orion/logs.py` |
 | Docker image | Not rebuilt since 2026-12-05, so it is out of date | `backend/Dockerfile` |
 | Check scripts | Built | `backend/scripts/`, listed in `backend/README.md` |
 
 ## Tests
 
-`cd backend && uv run pytest`: all 199 pass (2026-12-09). First real questions:
+`cd backend && uv run pytest`: all 210 pass (2026-12-10). First real questions:
 [`../testing/2026-12-07-first-real-questions.md`](../testing/2026-12-07-first-real-questions.md).
 
 ## Open issues

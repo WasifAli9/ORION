@@ -73,6 +73,8 @@ Bearer token required. Settings writes are administrator only.
 | `GET /api/knowledge/search?q=` | active passages |
 | `GET /api/settings` and `POST /api/settings` | unresolved limit, wait seconds, idle minutes, unused negative streak |
 
+After the retention period, message text and callback phone read `[removed]`, and summaries and case notes are empty.
+
 ## Not built
 
 | Method and path | Body / result |

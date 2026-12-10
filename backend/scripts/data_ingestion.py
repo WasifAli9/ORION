@@ -15,6 +15,9 @@ import asyncio
 import logging
 import time
 
+import redis.asyncio as redis
+
+from orion.cache import clear_answers
 from orion.config import get_settings
 from orion.embeddings import AzureEmbedder
 from orion.ingest import ingest_directory, kb_files
@@ -43,10 +46,20 @@ def main() -> int:
     # Many retries: a large file can hit the Azure rate limit. The backup is only for errors, to not pay twice.
     embedder = AzureEmbedder(s, max_retries=8, backup_after=None)
     failed = asyncio.run(ingest_directory(qdrant_client(s), embedder, s.KB_DIR, topics, s))
+    cleared = asyncio.run(_clear_cached_answers(s))
+    logger.info(f"Cleared {cleared} cached answers, so customers get answers from the new documents")
     logger.info(f"Ingestion complete: {len(topics)} topics in {time.time() - start:.0f}s, {len(failed)} files failed")
     for name in failed:
         logger.error(f"FAILED: {name}")
     return 1 if failed else 0
+
+
+async def _clear_cached_answers(s) -> int:
+    client = redis.Redis(host=s.REDIS_HOST, port=s.REDIS_PORT, db=s.REDIS_DB, password=s.REDIS_PASSWORD or None)
+    try:
+        return await clear_answers(client)
+    finally:
+        await client.aclose()
 
 
 if __name__ == "__main__":
