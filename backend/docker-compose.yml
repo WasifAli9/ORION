@@ -22,8 +22,8 @@ services:
     container_name: orion_qdrant
     restart: unless-stopped
     ports:
-      - "${QDRANT_PORT}:6333"
-      - "${QDRANT_GRPC_PORT:-6341}:6334"
+      - "127.0.0.1:${QDRANT_PORT}:6333"
+      - "127.0.0.1:${QDRANT_GRPC_PORT:-6341}:6334"
     volumes: [qdrant_storage:/qdrant/storage]
     environment:
       QDRANT__SERVICE__HTTP_PORT: 6333
