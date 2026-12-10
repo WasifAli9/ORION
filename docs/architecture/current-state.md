@@ -1,8 +1,9 @@
 # Current state of ORION
 
-_Last updated: 2026-12-10. F001 to F003 are done; F004 to F014, B003 and B004 are on `develop` and in
+_Last updated: 2026-12-11. F001 to F003 are done; F004 to F014, B003 and B004 are on `develop` and in
 review (F012 to F014 merged and pushed on 2026-12-10, commit `9461434`). Chat demo due 2026-12-10; voice comes after it (ADR-0004). Live demo also
-on Amazon Lightsail (`http://3.110.215.59`); deploy guide in [infrastructure.md](infrastructure.md)._
+on Amazon Lightsail (`http://3.110.215.59`); deploy guides in [infrastructure.md](infrastructure.md) and
+[ORION_Lightsail_Deploy_Guide.md](ORION_Lightsail_Deploy_Guide.md)._
 
 ## In plain words
 
@@ -16,8 +17,15 @@ an account" gets one clarifying question ([F013](../implementation/features/F013
 "tell me about the debit cards" gets an overview of each card. ORION searches and answers like the live Orion-3, but faster
 ([report](../testing/2026-12-09-answer-length-and-speed.md)). Sources are kept for the admin panel; customers do not see them.
 
-If a customer asks for a person, ORION saves a case. An operator can sign in, take the chat, reply, and
-give it back to the AI.
+If a customer asks for a person, ORION saves a case. Staff (administrator or operator) use the **same**
+admin site — there is no separate operator portal. Accepting a case makes **that signed-in person** the
+owner. They reply in **Live chat**, can hand the chat back to ORION, or end it. Another staff member does
+not see that live thread in their Live chat list, but Escalations still lists the case as “With staff”.
+
+Staff UI for handoff (2026-12-11): sidebar badges for waiting cases and owned live chats; Dashboard
+**Action required** defaults to **Needs accept**, falls back to **All open** when none are waiting, and
+scrolls after about four rows; Escalations and Live chat screens show clearer cards and a split live
+workspace (Accept → reply → Resolve).
 
 The admin page has real staff logins. Dashboard, Analytics, Conversation Log, Escalations, Operator Chat,
 Settings and Knowledge Base show real data. On Knowledge Base the administrator uploads a PDF or Markdown
@@ -109,8 +117,8 @@ SRS work today. Screens with sample data count for little.
 | 7. AI orchestrator | 75% | Two AI calls, number check, one retry, handover, answer cache, answer shown line by line (F012), one clarifying question (F013) | Local model (Ollama), prompt-injection tests, LangChain/tools decision (ADR) |
 | 8. RAG and knowledge base | 65% | Loading, search, sources, number check; upload, versions, rollback, delete, retry, chunk preview with background loading (F011, F014); search by words built, off by default (F014) | Search scores kept per answer, checking more than numbers, retrieval benchmark, local embedding model |
 | 9. Session and memory | 95% | Active and saved chats, summaries, grading queue, anonymising old chats | Linking records to evaluation runs (FE-6), which needs the evaluation runs of Module 11 |
-| 10. Escalation engine | 65% | Rules, cases, alerts, operator takeover, callbacks | Sentiment trigger, tests for the staff routes |
-| 11. Admin dashboard | 60% | Real logins; real data on 7 screens, including document upload, versions and rollback | Grading, evaluation, confidence report, scorecards, staff accounts, retention setting |
+| 10. Escalation engine | 70% | Rules, cases, alerts, operator takeover, callbacks; staff badges, Action required queue, Escalations and Live chat UI | Sentiment trigger, reject/dismiss without accept, tests for the staff routes |
+| 11. Admin dashboard | 65% | Real logins; real data on 7 screens, including document upload, versions and rollback; clearer escalation and live-chat screens | Grading, evaluation, confidence report, scorecards, staff accounts, retention setting |
 
 ## What is built
 
@@ -123,7 +131,8 @@ SRS work today. Screens with sample data count for little.
 | Admin page: login and 11 screens | Real logins; 7 screens use real data, 4 use sample data | `frontend/src/admin/` |
 | Document upload, versions, rollback, delete, retry, chunk preview (F011, F014) | Built and tested with an in-memory store; loading runs in the background | `backend/src/orion/documents.py` |
 | Staff sign-in, cases and operator socket | Built; only the document routes have automatic tests | `backend/src/orion/staff_api.py`, `backend/src/orion/cases.py` |
-| Lightsail deploy | Live demo host; Action on `main` | [infrastructure.md](infrastructure.md) |
+| Staff escalation and live-chat UI | Built on `develop`: badges, Action required, Escalations cards, Live chat workspace | `frontend/src/admin/` (`Escalations.jsx`, `OperatorChat.jsx`, `Dashboard.jsx`, `useEscalationAlerts.js`) |
+| Lightsail deploy | Live demo host; Action on `main` | [infrastructure.md](infrastructure.md), [ORION_Lightsail_Deploy_Guide.md](ORION_Lightsail_Deploy_Guide.md) |
 | Answer cache: a repeated first question is answered at once (F010) | Built, tested with the real AI | `backend/src/orion/cache.py` |
 | Grading queue and 90-day anonymising (F009) | Built, tested; nothing grades the queued chats yet | `backend/src/orion/retention.py` |
 | One question from start to finish | Works with the real AI | `backend/src/orion/pipeline.py` |

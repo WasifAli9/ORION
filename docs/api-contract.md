@@ -70,7 +70,7 @@ Bearer token required. Settings writes are administrator only.
 | `GET /api/conversations?from=&to=` | `{ items }` |
 | `GET /api/conversations/{id}` | conversation, messages with sources, and the case if any |
 | `GET /api/escalations?status=` | `{ items }` |
-| `POST /api/escalations/{id}/accept` | first pending accept wins |
+| `POST /api/escalations/{id}/accept` | first pending accept wins; the signed-in staff user (admin or operator) becomes owner — there is no separate operator portal |
 | `POST /api/escalations/{id}/resolve` | `{ category, note }` |
 | `POST /api/escalations/{id}/attempts` | `{ result }` is `completed`, `no_answer`, or `wrong_number` |
 | `GET /api/metrics?from=&to=` | counts, daily totals, outcomes, intents, latency percentiles |

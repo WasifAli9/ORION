@@ -71,7 +71,9 @@ DOCKER IMAGE (needs a lot of memory)
 
 LIGHTSAIL (public demo)
   Full write-up: docs/architecture/infrastructure.md
-  Local PDF copy: Requirements/ORION_Lightsail_Deploy_Guide.pdf
+  Markdown guide: docs/architecture/ORION_Lightsail_Deploy_Guide.md
+  PDF copies:     docs/architecture/ORION_Lightsail_Deploy_Guide.pdf
+                  Requirements/ORION_Lightsail_Deploy_Guide.pdf
 
   aws lightsail get-instance --region ap-south-1 --instance-name orion --query "instance.publicIpAddress" --output text
   ssh -i ./orion-lightsail.pem ubuntu@<ip>

@@ -92,7 +92,7 @@ Never commit `.env` or `*.pem`. Both are git-ignored.
 | `scripts/provision-lightsail.ps1` | Creates the 2 GB Ubuntu instance and the SSH key |
 | `scripts/deploy-lightsail.ps1 -HostName <ip>` | Builds and deploys from a Windows PC |
 | `scripts/lightsail-remote.sh` | Runs on the server: Docker, Alembic, systemd, Nginx |
-| `scripts/make_lightsail_guide_pdf.py` | Rebuilds `Requirements/ORION_Lightsail_Deploy_Guide.pdf` |
+| `scripts/make_lightsail_guide_pdf.py` | Rebuilds `Requirements/ORION_Lightsail_Deploy_Guide.pdf` and `docs/architecture/ORION_Lightsail_Deploy_Guide.pdf` |
 
 ## Open the server from a terminal
 
@@ -142,12 +142,14 @@ Chat ids use `frontend/src/id.js` so the site works on plain HTTP (browsers hide
   `LIGHTSAIL_HOST`, `ALLOWED_ORIGINS`, and the Action secrets if that happens.
 - Files copied to the server by hand still need `data_ingestion.py`; uploads through the admin page do not.
 - Azure usage is billed outside AWS.
-- A longer operator guide PDF also lives at
-  [`Requirements/ORION_Lightsail_Deploy_Guide.pdf`](../../Requirements/ORION_Lightsail_Deploy_Guide.pdf)
-  (that folder is local and not in git).
+- Longer deploy guide:
+  [Markdown](ORION_Lightsail_Deploy_Guide.md) ·
+  [PDF in docs](ORION_Lightsail_Deploy_Guide.pdf) ·
+  [PDF in Requirements](../../Requirements/ORION_Lightsail_Deploy_Guide.pdf)
 
 ## Related docs
 
+- [Lightsail deploy guide (Markdown)](ORION_Lightsail_Deploy_Guide.md)
 - [Current state](current-state.md)
 - [API contract](../api-contract.md)
 - [Known issues](../known-issues.md)

@@ -12,7 +12,8 @@ ordinary phone call. The web chat is being built first.
 > engine. It was tested in a browser in English, Urdu and Roman Urdu. A public demo also runs on
 > Amazon Lightsail (`http://3.110.215.59`). Phone calls come after the chat demo. See
 > [Where the project is now](#where-the-project-is-now) and
-> [Infrastructure and deployment](docs/architecture/infrastructure.md).
+> [Infrastructure and deployment](docs/architecture/infrastructure.md) ·
+> [Lightsail deploy guide](docs/architecture/ORION_Lightsail_Deploy_Guide.md).
 
 ## The team
 

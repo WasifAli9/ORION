@@ -30,6 +30,7 @@ const TREND_COLORS = {
   escalations: '#EF4444',
 }
 import { staffFetch } from '../api'
+import { caseStage, needsAccept, stageTone, withStaff } from '../escalationState'
 import { Drawer, IconButton, StatusPill, when } from '../ui'
 import { fill, percent, useAdminCopy, useChartTheme, usePortal } from '../portal'
 
@@ -149,10 +150,11 @@ export default function Dashboard() {
   const [from, setFrom] = useState('2026-12-01')
   const [to, setTo] = useState('2026-12-08')
   const [metrics, setMetrics] = useState(null)
-  const [queueTab, setQueueTab] = useState('all')
+  const [queueTab, setQueueTab] = useState('needs')
   const [openId, setOpenId] = useState(null)
   const [notice, setNotice] = useState('')
   const [loading, setLoading] = useState(false)
+  const [acceptingId, setAcceptingId] = useState(null)
   const [tick, setTick] = useState(0)
   const hour = new Date().getHours()
   const greet = hour < 12 ? t.greetMorning : hour < 17 ? t.greetAfternoon : t.greetEvening
@@ -190,8 +192,33 @@ export default function Dashboard() {
   const p50 = metrics?.latency?.p50
   const latencyN = metrics?.latency?.n || 0
   const recent = metrics?.recent || []
-  const high = recent.filter((item) => item.priority === 'high')
-  const queue = queueTab === 'high' ? high : recent
+  const pendingQueue = recent.filter(needsAccept)
+  const openQueue = recent.filter((item) => needsAccept(item) || withStaff(item))
+  const high = pendingQueue.filter((item) => item.priority === 'high')
+  const queue = queueTab === 'high' ? high : queueTab === 'all' ? openQueue : pendingQueue
+  const attentionCount = pendingQueue.length
+  const attentionHigh = high.length
+
+  useEffect(() => {
+    if (metrics == null) return
+    if (pendingQueue.length === 0 && queueTab === 'needs') {
+      setQueueTab('all')
+    }
+  }, [metrics, pendingQueue.length, queueTab])
+
+  async function acceptCase(id) {
+    setAcceptingId(id)
+    try {
+      await staffFetch(`/api/escalations/${id}/accept`, { method: 'POST' })
+      setNotice(t.youOwn)
+      setTick((value) => value + 1)
+    } catch (error) {
+      setNotice(error.message)
+    } finally {
+      setAcceptingId(null)
+    }
+  }
+
   const trend = useMemo(
     () =>
       (metrics?.daily || []).map((row) => ({
@@ -273,14 +300,14 @@ export default function Dashboard() {
             <Kpi tone="muted" icon={Frown} label={t.metricNegative} value="—" detail={t.notMeasured} />
           </section>
 
-          {escalations > 0 ? (
+          {attentionCount > 0 ? (
             <div className="ops-alert" role="status">
               <AlertTriangle size={18} aria-hidden="true" />
               <div>
-                <strong>{fill(t.opsAlertTitle, { n: escalations })}</strong>
+                <strong>{fill(t.opsAlertTitle, { n: attentionCount })}</strong>
                 <p>
                   {fill(t.opsAlertBody, {
-                    high: high.length,
+                    high: attentionHigh,
                     handed,
                     cannot: cannotConfirm,
                   })}
@@ -298,8 +325,24 @@ export default function Dashboard() {
                 <div>
                   <h2 className="admin-card-title">{t.opsActionRequired}</h2>
                   <p className="admin-muted">{t.opsActionBody}</p>
+                  <ol className="ops-flow-steps">
+                    <li>{t.nextAccept}</li>
+                    <li>{t.nextChat}</li>
+                    <li>{t.nextResolve}</li>
+                  </ol>
                 </div>
                 <div className="ops-tabs" role="tablist" aria-label={t.opsActionRequired}>
+                  <button
+                    type="button"
+                    id="ops-tab-needs"
+                    role="tab"
+                    aria-selected={queueTab === 'needs'}
+                    aria-controls="ops-panel-queue"
+                    className={queueTab === 'needs' ? 'is-on' : ''}
+                    onClick={() => setQueueTab('needs')}
+                  >
+                    {t.opsTabNeedsAccept} ({pendingQueue.length})
+                  </button>
                   <button
                     type="button"
                     id="ops-tab-all"
@@ -309,7 +352,7 @@ export default function Dashboard() {
                     className={queueTab === 'all' ? 'is-on' : ''}
                     onClick={() => setQueueTab('all')}
                   >
-                    {t.opsTabAll} ({recent.length})
+                    {t.opsTabAll} ({openQueue.length})
                   </button>
                   <button
                     type="button"
@@ -324,28 +367,62 @@ export default function Dashboard() {
                   </button>
                 </div>
               </div>
-              <div id="ops-panel-queue" role="tabpanel" aria-labelledby={queueTab === 'high' ? 'ops-tab-high' : 'ops-tab-all'}>
+              <div
+                id="ops-panel-queue"
+                role="tabpanel"
+                aria-labelledby={queueTab === 'high' ? 'ops-tab-high' : queueTab === 'all' ? 'ops-tab-all' : 'ops-tab-needs'}
+              >
                 {queue.length === 0 ? (
-                  <p className="admin-muted">{t.none}</p>
+                  <p className="admin-muted">{queueTab === 'needs' ? t.noPendingCases : t.none}</p>
                 ) : (
                   <ul className="ops-queue-list">
-                    {queue.map((item) => (
-                      <li key={item.id}>
-                        <button type="button" className="ops-queue-item" onClick={() => setOpenId(item.id)}>
-                          <span className="ops-queue-mark" aria-hidden="true">
-                            <ShieldAlert size={16} />
-                          </span>
-                          <span className="ops-queue-copy">
-                            <strong>C-{item.id}</strong>
-                            <span className="admin-muted">
-                              {when(item.created_at)} · {t[item.channel] || item.channel} · {t[item.trigger] || item.trigger}
-                            </span>
-                            {item.summary ? <span className="ops-queue-summary">{item.summary}</span> : null}
-                          </span>
-                          <StatusPill tone={item.priority === 'high' ? 'critical' : 'warning'}>{t[item.priority] || item.priority}</StatusPill>
-                        </button>
-                      </li>
-                    ))}
+                    {queue.map((item) => {
+                      const stage = caseStage(item)
+                      const waiting = needsAccept(item)
+                      return (
+                        <li key={item.id}>
+                          <div className={`ops-queue-item${waiting ? ' is-needs-accept' : ''}${item.priority === 'high' ? ' is-high' : ''}`}>
+                            <button type="button" className="ops-queue-main" onClick={() => setOpenId(item.id)}>
+                              <span className="ops-queue-mark" aria-hidden="true">
+                                <ShieldAlert size={16} />
+                              </span>
+                              <span className="ops-queue-copy">
+                                <strong>C-{item.id}</strong>
+                                <span className="admin-muted">
+                                  {when(item.created_at)} · {t[item.channel] || item.channel} · {t[item.trigger] || item.trigger}
+                                </span>
+                                {item.summary ? <span className="ops-queue-summary">{item.summary}</span> : null}
+                                <span className="ops-queue-owner">
+                                  {item.owner_email ? fill(t.ownedBy, { email: item.owner_email }) : t.unassigned}
+                                </span>
+                              </span>
+                            </button>
+                            <div className="ops-queue-meta">
+                              <StatusPill tone={stageTone(stage)}>{t[stage] || stage}</StatusPill>
+                              {item.priority === 'high' ? (
+                                <StatusPill tone="critical">{t.high}</StatusPill>
+                              ) : (
+                                <StatusPill tone="warning">{t[item.priority] || item.priority}</StatusPill>
+                              )}
+                              {waiting ? (
+                                <button
+                                  type="button"
+                                  className="admin-btn ops-queue-accept"
+                                  disabled={acceptingId === item.id}
+                                  onClick={() => acceptCase(item.id)}
+                                >
+                                  {t.acceptAndOpen}
+                                </button>
+                              ) : (
+                                <Link className="admin-btn ops-queue-accept is-ghost" to="/admin/live">
+                                  {t.openLiveForCase}
+                                </Link>
+                              )}
+                            </div>
+                          </div>
+                        </li>
+                      )
+                    })}
                   </ul>
                 )}
               </div>
@@ -450,14 +527,32 @@ export default function Dashboard() {
         <Drawer title={`C-${selected.id}`} closeLabel={t.close} onClose={() => setOpenId(null)}>
           <p>{selected.summary || t.none}</p>
           <p>
-            {t.status}: {t[selected.status] || selected.status}
+            {t.status}: {t[caseStage(selected)] || t[selected.status] || selected.status}
           </p>
           <p>
             {t.priority}: {t[selected.priority] || selected.priority}
           </p>
-          <Link className="admin-icon-btn is-primary" to="/admin/escalations" title={t.openEscalations} aria-label={t.openEscalations}>
-            <ShieldAlert size={16} strokeWidth={1.85} aria-hidden="true" />
-          </Link>
+          <p className="admin-muted">
+            {selected.owner_email ? fill(t.ownedBy, { email: selected.owner_email }) : t.unassigned}
+          </p>
+          <div className="admin-row">
+            {needsAccept(selected) ? (
+              <button
+                type="button"
+                className="admin-btn"
+                disabled={acceptingId === selected.id}
+                onClick={() => acceptCase(selected.id)}
+              >
+                {t.acceptAndOpen}
+              </button>
+            ) : null}
+            <Link className="admin-btn is-ghost" to="/admin/live">
+              {t.openLiveForCase}
+            </Link>
+            <Link className="admin-btn is-ghost" to="/admin/escalations">
+              {t.openEscalations}
+            </Link>
+          </div>
         </Drawer>
       ) : null}
     </div>

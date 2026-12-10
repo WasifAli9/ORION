@@ -22,6 +22,7 @@ import { NAV_ITEMS } from './nav'
 import { useAdminCopy, usePortal } from './portal'
 import { readSession, signOut, staffName } from './session'
 import { IconButton } from './ui'
+import useEscalationAlerts from './useEscalationAlerts'
 
 const ICONS = {
   dashboard: LayoutDashboard,
@@ -46,10 +47,21 @@ export default function AdminShell() {
   const session = readSession()
   const person = session ? { name: session.name, email: session.email } : null
   const links = NAV_ITEMS.filter((item) => item.roles.includes(session?.role))
+  const alerts = useEscalationAlerts()
 
   function leave() {
     signOut()
     navigate('/login', { replace: true })
+  }
+
+  function badgeFor(id) {
+    if (id === 'escalations' && alerts.pendingCount > 0) {
+      return { count: alerts.pendingCount, label: t.navPendingBadge.replace('{n}', String(alerts.pendingCount)) }
+    }
+    if (id === 'live' && alerts.liveCount > 0) {
+      return { count: alerts.liveCount, label: t.navLiveBadge.replace('{n}', String(alerts.liveCount)) }
+    }
+    return null
   }
 
   return (
@@ -64,6 +76,7 @@ export default function AdminShell() {
         <nav className="admin-nav">
           {links.map((item) => {
             const Icon = ICONS[item.id] || LayoutDashboard
+            const badge = badgeFor(item.id)
             return (
               <NavLink
                 key={item.id}
@@ -73,7 +86,12 @@ export default function AdminShell() {
                 onClick={() => setOpen(false)}
               >
                 <Icon size={18} strokeWidth={1.75} aria-hidden="true" />
-                <span>{t[`nav${item.id[0].toUpperCase()}${item.id.slice(1)}`]}</span>
+                <span className="admin-link-label">{t[`nav${item.id[0].toUpperCase()}${item.id.slice(1)}`]}</span>
+                {badge ? (
+                  <span className="admin-nav-badge" aria-label={badge.label}>
+                    {badge.count > 99 ? '99+' : badge.count}
+                  </span>
+                ) : null}
               </NavLink>
             )
           })}
