@@ -31,19 +31,7 @@ const TREND_COLORS = {
 }
 import { staffFetch } from '../api'
 import { Drawer, IconButton, StatusPill, when } from '../ui'
-import { fill, percent, useAdminCopy, usePortal } from '../portal'
-
-const OUTCOME_COLOR = {
-  unknown: '#30445B',
-  small_talk: '#B49A66',
-  fixed: '#2E8B75',
-  escalate: '#3378B3',
-  cannot_confirm: '#D94F4F',
-  verified: '#6E5428',
-  customer_ended: '#17263D',
-  operator_ended: '#7BA3C9',
-  inactive: '#8A8172',
-}
+import { fill, percent, useAdminCopy, useChartTheme, usePortal } from '../portal'
 
 function shortDay(day) {
   if (!day) return ''
@@ -57,13 +45,14 @@ function outcomeCount(rows, key) {
 }
 
 function OutcomeRing({ rows, t }) {
+  const chart = useChartTheme()
   const slices = rows
     .filter((row) => row.count > 0)
     .map((row) => ({
       key: row.key,
       name: t[row.key] || row.key,
       count: row.count,
-      fill: OUTCOME_COLOR[row.key] || '#30445B',
+      fill: chart.outcomes[row.key] || chart.palette[0],
     }))
   const total = slices.reduce((sum, row) => sum + row.count, 0)
   if (!total) return <p className="admin-muted">{t.none}</p>
@@ -155,6 +144,7 @@ function Kpi({ tone, label, value, detail, icon: Icon }) {
 export default function Dashboard() {
   const t = useAdminCopy()
   const { locale } = usePortal()
+  const chart = useChartTheme()
   const [period, setPeriod] = useState('week')
   const [from, setFrom] = useState('2026-12-01')
   const [to, setTo] = useState('2026-12-08')
@@ -379,14 +369,14 @@ export default function Dashboard() {
               {trend.length === 0 ? (
                 <p className="admin-muted">{t.none}</p>
               ) : (
-                <div className="ops-chart">
+                <div className="ops-chart admin-chart">
                   <ResponsiveContainer width="100%" height={260}>
                     <LineChart data={trend} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-                      <CartesianGrid stroke="rgba(23, 38, 61, 0.12)" strokeDasharray="4 4" />
-                      <XAxis dataKey="day" tick={{ fill: '#30445B', fontSize: 12 }} axisLine={false} tickLine={false} />
-                      <YAxis allowDecimals={false} tick={{ fill: '#30445B', fontSize: 12 }} axisLine={false} tickLine={false} width={28} />
+                      <CartesianGrid stroke={chart.grid} strokeDasharray="4 4" />
+                      <XAxis dataKey="day" tick={{ fill: chart.tick, fontSize: 12 }} axisLine={false} tickLine={false} />
+                      <YAxis allowDecimals={false} tick={{ fill: chart.tick, fontSize: 12 }} axisLine={false} tickLine={false} width={28} />
                       <Tooltip />
-                      <Legend verticalAlign="bottom" height={32} iconType="circle" wrapperStyle={{ fontSize: 13, color: '#17263D' }} />
+                      <Legend verticalAlign="bottom" height={32} iconType="circle" wrapperStyle={{ fontSize: 13, color: chart.legend }} />
                       <Line
                         type="monotone"
                         dataKey="conversations"

@@ -2,11 +2,12 @@ import { useState } from 'react'
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { CONFIDENCE_BANDS, HIGH_CONFIDENCE_ERRORS, RELIABILITY, TASK_TOTALS, THRESHOLDS } from '../sampleData'
 import { ChartFrame, ChartTooltip, PageHeader, sampleLine } from '../ui'
-import { localize, percent, useAdminCopy, usePortal } from '../portal'
+import { localize, percent, useAdminCopy, useChartTheme, usePortal } from '../portal'
 
 export default function ConfidenceReport() {
   const t = useAdminCopy()
   const { locale } = usePortal()
+  const chart = useChartTheme()
   const [threshold, setThreshold] = useState(0.6)
   const point = THRESHOLDS.reduce((best, row) => (Math.abs(row.threshold - threshold) < Math.abs(best.threshold - threshold) ? row : best))
   const applicable = TASK_TOTALS.successful + TASK_TOTALS.partial + TASK_TOTALS.failed + TASK_TOTALS.escalated
@@ -52,9 +53,9 @@ export default function ConfidenceReport() {
         <ChartFrame title={t.reliability} summary={sampleLine(t, bandN)}>
           <ResponsiveContainer width="100%" height={240}>
             <LineChart data={RELIABILITY}>
-              <CartesianGrid stroke="rgba(23,38,61,0.08)" />
-              <XAxis dataKey="band" />
-              <YAxis unit="%" />
+              <CartesianGrid stroke={chart.grid} />
+              <XAxis dataKey="band" tick={{ fill: chart.tick, fontSize: 12 }} />
+              <YAxis unit="%" tick={{ fill: chart.tick, fontSize: 12 }} />
               <Tooltip content={ChartTooltip} />
               <Line type="monotone" dataKey="accuracy" stroke="#2E8B75" strokeWidth={2} />
             </LineChart>

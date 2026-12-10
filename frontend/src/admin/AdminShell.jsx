@@ -16,6 +16,7 @@ import {
   ShieldAlert,
   X,
 } from 'lucide-react'
+import ThemeButton from '../components/ThemeButton'
 import { copy } from '../i18n'
 import { NAV_ITEMS } from './nav'
 import { useAdminCopy, usePortal } from './portal'
@@ -88,6 +89,7 @@ export default function AdminShell() {
             <span className="admin-muted-light">{t[`role${session?.role === 'administrator' ? 'Admin' : 'Operator'}`]}</span>
           </p>
           <span className="admin-tools">
+            <ThemeButton mode={portal.theme} resolved={portal.resolved} onTheme={portal.onTheme} t={publicCopy} />
             <IconButton icon={LogOut} label={t.signOut} onClick={leave} />
           </span>
         </header>

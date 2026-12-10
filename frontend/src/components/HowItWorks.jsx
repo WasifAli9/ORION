@@ -12,6 +12,11 @@ const draw = (reduce, delay) => ({
 
 export default function HowItWorks({ t, onOpenChat }) {
   const reduce = useReducedMotion()
+  const summary = [
+    { key: 'knowledge', index: '01', title: t.howSummary1Title, body: t.howSummary1Body },
+    { key: 'understand', index: '02', title: t.howSummary2Title, body: t.howSummary2Body },
+    { key: 'assist', index: '03', title: t.howSummary3Title, body: t.howSummary3Body },
+  ]
   const steps = [
     { key: 'ask', index: '01', title: t.stepAsk, body: t.stepAskBody, action: t.openWebChat, onClick: onOpenChat, Mark: AskMark },
     { key: 'search', index: '02', title: t.stepSearch, body: t.stepSearchBody, action: t.howSeeParts, href: '#parts', Mark: SearchMark },
@@ -21,8 +26,8 @@ export default function HowItWorks({ t, onOpenChat }) {
   ]
 
   return (
-    <section id="how" className="how-section land-section band-mid relative">
-      <div className="relative mx-auto max-w-5xl text-center">
+    <section id="how" className="how-section land-section band-mid relative" aria-labelledby="how-title">
+      <div className="how-head relative mx-auto max-w-5xl text-center">
         <motion.p
           className="how-kicker"
           initial={reduce ? false : { opacity: 0, y: 8 }}
@@ -34,6 +39,7 @@ export default function HowItWorks({ t, onOpenChat }) {
           {t.howEyebrow}
         </motion.p>
         <motion.h2
+          id="how-title"
           className="how-title font-display text-deep"
           initial={reduce ? false : { opacity: 0, y: 16 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -52,7 +58,29 @@ export default function HowItWorks({ t, onOpenChat }) {
           {t.howLead}
         </motion.p>
       </div>
-      <ol className="how-steps relative mt-10 grid gap-4 md:grid-cols-3 xl:grid-cols-5">
+
+      <motion.div
+        className="how-summary"
+        initial={reduce ? false : { opacity: 0, y: 18 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={VIEWPORT}
+        transition={{ duration: reduce ? 0 : 0.55, ease: EASE, delay: reduce ? 0 : 0.12 }}
+      >
+        <p className="how-summary-label">{t.howSummaryLabel}</p>
+        <ol className="how-summary-track">
+          {summary.map((item, index) => (
+            <li key={item.key} className="how-summary-card">
+              <span className="how-summary-index">{item.index}</span>
+              <h3>{item.title}</h3>
+              <p>{item.body}</p>
+              {index < summary.length - 1 ? <span className="how-summary-connector" aria-hidden="true" /> : null}
+            </li>
+          ))}
+        </ol>
+      </motion.div>
+
+      <p className="how-detail-label">{t.howDetailLabel}</p>
+      <ol className="how-steps relative mt-6 grid gap-4 md:grid-cols-3 xl:grid-cols-5">
         {steps.map((step, index) => (
           <motion.li
             key={step.key}
@@ -82,10 +110,8 @@ export default function HowItWorks({ t, onOpenChat }) {
           </motion.li>
         ))}
       </ol>
-      <p className="mt-8 text-center">
-        <a className="text-sm font-semibold text-navy underline decoration-brass underline-offset-2 hover:text-brass-ink" href="#parts">
-          {t.howSeeParts}
-        </a>
+      <p className="how-parts-link mt-8 text-center">
+        <a href="#parts">{t.howSeeParts}</a>
       </p>
     </section>
   )
