@@ -190,7 +190,10 @@ if (dockerUp) {
   }
 }
 
-start('api', uv, ['run', 'python', path.join(root, 'scripts', 'api_host.py')], backend)
+const apiArgs = windows
+  ? ['run', 'python', path.join(root, 'scripts', 'api_host.py')]
+  : ['run', 'uvicorn', 'orion.api:app', '--reload']
+start('api', uv, apiArgs, backend)
 const apiReady = await waitFor('API', healthOk, 180000)
 if (!apiReady) console.error('The website will open, but the chat stays offline until the API is healthy.')
 

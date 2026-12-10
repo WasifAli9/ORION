@@ -1,5 +1,25 @@
-import { useEffect, useRef } from 'react'
+import { forwardRef, useEffect, useRef } from 'react'
+import { X } from 'lucide-react'
 import { fill } from './portal'
+
+export const IconButton = forwardRef(function IconButton(
+  { icon: Icon, label, tone = 'default', className = '', type = 'button', ...props },
+  ref,
+) {
+  const toneClass = tone === 'danger' ? 'is-danger' : tone === 'primary' ? 'is-primary' : ''
+  return (
+    <button
+      ref={ref}
+      type={type}
+      className={`admin-icon-btn ${toneClass} ${className}`.trim()}
+      title={label}
+      aria-label={label}
+      {...props}
+    >
+      <Icon size={16} strokeWidth={1.85} aria-hidden="true" />
+    </button>
+  )
+})
 
 export function SampleMark({ children }) {
   return <span className="sample-mark">{children}</span>
@@ -101,9 +121,7 @@ export function Drawer({ title, onClose, children, closeLabel }) {
       >
         <header className="admin-row admin-drawer-head">
           <h2 id="drawer-title">{title}</h2>
-          <button type="button" className="admin-btn admin-btn-ghost" ref={focusRef} onClick={onClose}>
-            {closeLabel}
-          </button>
+          <IconButton ref={focusRef} icon={X} label={closeLabel} onClick={onClose} />
         </header>
         <div className="admin-drawer-body">{children}</div>
       </aside>

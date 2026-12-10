@@ -12,11 +12,13 @@ from orion.cases import due_timeouts
 from orion.chat import close_quiet, serve_chat
 from orion.config import get_settings
 from orion.db import get_engine
+from orion.documents import fail_unfinished
 from orion.live import LiveHub
 from orion.llm import FoundryLLM
 from orion.logs import setup_logging
 from orion.pipeline import RAGPipeline
 from orion.prompts import build_classification_prompt
+from orion.retention import anonymize_expired, queue_grading
 from orion.retrieval import Retriever
 from orion.sessions import SessionStore
 from orion.staff_api import router as staff_router
@@ -54,6 +56,8 @@ async def lifespan(app: FastAPI):
     seed_db = app.state.db_factory()
     try:
         seed_staff(seed_db, settings)
+        fail_unfinished(seed_db, settings)
+        seed_db.commit()
     finally:
         seed_db.close()
 
@@ -68,6 +72,8 @@ async def lifespan(app: FastAPI):
             for conversation_id in expired:
                 await app.state.hub.push_customer(conversation_id, {"type": "wait_expired"})
             await summarize_chats(pipeline.llm, app.state.db_factory, settings)
+            await asyncio.to_thread(queue_grading, app.state.db_factory, settings)
+            await asyncio.to_thread(anonymize_expired, app.state.db_factory, settings)
 
     task = asyncio.create_task(sweep())
     try:

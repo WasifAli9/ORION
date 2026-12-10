@@ -15,13 +15,16 @@ Phone calls come later. Right now we are building the web chat.
 flowchart LR
     A[Customer types a question] --> B[Hide private data<br/>card numbers, CNIC, OTP]
     B --> C{Asked for a person?}
-    C -- yes --> H[Hand over to a human operator]
-    C -- no --> D[Understand the question<br/>AI call 1]
+    C -- yes --> H[Save a case; an operator<br/>takes over the chat]
+    C -- no --> K{Same first question<br/>answered before?}
+    K -- yes --> I
+    K -- no --> D[Understand the question<br/>AI call 1]
     D --> E[Search the business documents]
     E --> F[Write the answer<br/>AI call 2]
-    F --> G{Every number in the answer<br/>found in the documents?}
-    G -- yes --> I[Send answer, keep its<br/>sources for the admin]
-    G -- no, after one retry --> J[Say: I can't confirm that,<br/>and offer a human]
+    F -- choice not named --> Q[Ask one clarifying question]
+    F --> G{Every number in each line<br/>found in the documents?}
+    G -- yes --> I[Show it line by line, keep<br/>its sources for the admin]
+    G -- no, after one retry --> H
 ```
 
 ## Where things are
@@ -132,6 +135,7 @@ business owner or a new teammate.
 | Feature, bug, spike tickets | `docs/implementation/` | `/dispatch`, `feature-implementation`, `spike-implementation` |
 | Decisions that are hard to undo | `docs/adr/` | `adr` |
 | How the system is built today | `docs/architecture/` | `architecture` |
+| Live host and deploy | `docs/architecture/infrastructure.md` | `architecture` |
 | Technical research | `docs/tech_discovery/` | `tech-discovery` |
 | What customers and staff get | `docs/product_discovery/` | `product-discovery` |
 | Speed and quality measurements | `docs/perf/` | see "Measurement" |

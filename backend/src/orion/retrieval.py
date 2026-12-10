@@ -1,4 +1,4 @@
-"""Search by meaning over the knowledge base, as in the BAHL prototype (Orion-3)."""
+"""Search over the knowledge base: by meaning, as in the BAHL prototype (Orion-3), optionally also by words."""
 
 import asyncio
 import logging
@@ -6,7 +6,7 @@ import re
 from dataclasses import dataclass, field
 from functools import lru_cache
 
-from qdrant_client import AsyncQdrantClient
+from qdrant_client import AsyncQdrantClient, models
 
 from orion.config import Settings, get_settings
 from orion.embeddings import AzureEmbedder
@@ -68,12 +68,29 @@ class Retriever:
             return []
         limit = limit or self.s.PASSAGES_PER_TOPIC
         vector = await self.embed_query(query)
-        results = await asyncio.gather(
-            *[
+        if self.s.SEARCH_MODE == "hybrid":
+            words = next(iter(sparse_model(self.s.EMBEDDING_SPARSE_MODEL).query_embed(query)))
+            sparse = models.SparseVector(indices=words.indices.tolist(), values=words.values.tolist())
+            # Rank fusion: a passage high in either list moves up; scores are ranks, not similarities.
+            searches = [
+                self.client.query_points(
+                    name,
+                    prefetch=[
+                        models.Prefetch(query=vector, using=DENSE, limit=limit),
+                        models.Prefetch(query=sparse, using=SPARSE, limit=limit),
+                    ],
+                    query=models.FusionQuery(fusion=models.Fusion.RRF),
+                    limit=limit,
+                    with_payload=True,
+                )
+                for name in names
+            ]
+        else:
+            searches = [
                 self.client.query_points(name, query=vector, using=DENSE, limit=limit, with_payload=True)
                 for name in names
             ]
-        )
+        results = await asyncio.gather(*searches)
         passages = [
             Passage(
                 text=p.payload.get("text", ""),

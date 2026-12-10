@@ -51,4 +51,9 @@ def test_system_prompt_is_the_bank_text_then_the_sources_rule():
     prompt = build_system_prompt("[Source 1]\nFee {x} is Rs 150.", "Monday")
     assert prompt.startswith(bahl_prompts.BASE_SYSTEM_PROMPT.split("{current_datetime}")[0] + "Monday")
     assert "Fee {x} is Rs 150." in prompt and "{context}" not in prompt
-    assert prompt.endswith(prompts.SOURCES_RULE)
+    assert prompt.endswith(prompts.SOURCES_RULE + prompts.CLARIFY_RULE)
+
+
+def test_the_answer_prompt_allows_one_clarifying_question():
+    prompt = build_system_prompt("[Source 1]\nFees.", "Monday")
+    assert "ONE short clarifying question" in prompt and "SOURCES: clarify" in prompt

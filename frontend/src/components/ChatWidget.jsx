@@ -5,21 +5,40 @@ import { ChatText } from '../chatText'
 import { MESSAGE_MAX, RECONNECT_LIMIT, SESSION_TTL_MS } from '../config'
 import { copy } from '../i18n'
 import { clearSession, loadSession, saveSession } from '../session'
-import { IconClose, IconMic, IconSend } from './Icons'
-import ThemeButton from './ThemeButton'
+import { IconChevronDown, IconClose, IconInfo, IconMic, IconSend } from './Icons'
 
 function uid() {
   return newId()
 }
 
-function greetingMessage(text) {
-  return { id: 'greeting', role: 'ai', text, animate: false }
+function nowStamp() {
+  return Date.now()
 }
 
-export default function ChatWidget({ locale, onLocale, open, onOpenChange, presentation, theme, resolved, onTheme }) {
+function greetingMessage(text) {
+  return { id: 'greeting', role: 'ai', text, animate: false, at: nowStamp(), stream: false }
+}
+
+function formatTime(at, locale) {
+  if (!at) return ''
+  try {
+    return new Date(at).toLocaleTimeString(locale === 'ur' ? 'ur-PK' : 'en-GB', {
+      hour: '2-digit',
+      minute: '2-digit',
+    })
+  } catch {
+    return ''
+  }
+}
+
+function prefersReducedMotion() {
+  return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+export default function ChatWidget({ locale, onLocale, open, onOpenChange, presentation }) {
   const t = copy[locale] ?? copy.en
   const stored = useMemo(() => loadSession(SESSION_TTL_MS), [])
-  const [messages, setMessages] = useState(() => stored?.messages ?? [greetingMessage(t.greeting)])
+  const [messages, setMessages] = useState(() => stored?.messages?.filter((m) => m.id !== 'streaming') ?? [greetingMessage(t.greeting)])
   const [phase, setPhase] = useState(stored?.phase ?? 'chat')
   const [draft, setDraft] = useState('')
   const [pending, setPending] = useState(false)
@@ -34,14 +53,21 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
   const [callbackPhone, setCallbackPhone] = useState('')
   const [callbackTime, setCallbackTime] = useState('')
   const [callbackConsent, setCallbackConsent] = useState(false)
+  const [disclosureOpen, setDisclosureOpen] = useState(false)
+  const [showJump, setShowJump] = useState(false)
   const threadRef = useRef(null)
+  const bottomRef = useRef(null)
   const inputRef = useRef(null)
   const recognitionRef = useRef(null)
+  const stickToBottom = useRef(true)
   const sessionId = useRef(stored?.live ? stored.id : uid())
   const [serverId, setServerId] = useState(stored?.live ? stored.id : '')
   const [chatKey, setChatKey] = useState(0)
   const busy = useRef(false)
   const socketRef = useRef(null)
+
+  const hasUserMessage = messages.some((message) => message.role === 'customer')
+  const showQuickReplies = phase === 'chat' && !pending && !hasUserMessage
 
   useEffect(() => {
     setMessages((current) => {
@@ -65,8 +91,8 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
 
   useEffect(() => {
     const node = threadRef.current
-    if (!node) return
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (!node || !stickToBottom.current) return
+    const reduce = prefersReducedMotion()
     node.scrollTo({ top: node.scrollHeight, behavior: reduce ? 'auto' : 'smooth' })
   }, [messages, pending, open, sheet])
 
@@ -113,6 +139,9 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
         } else if (event.type === 'operator_left') {
           push({ id: uid(), role: 'system', text: t.left })
           setPhase((current) => (current === 'done' || current === 'rating' ? current : 'chat'))
+        } else if (event.type === 'partial') {
+          const draft = { id: 'streaming', role: 'ai', text: event.text }
+          setMessages((current) => [...current.filter((m) => m.id !== 'streaming'), draft])
         } else if (event.type === 'wait_expired') {
           setPhase('timeout')
         } else if (event.type === 'closed') {
@@ -125,10 +154,20 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
   }, [chatKey])
 
   function push(message) {
-    setMessages((current) => [...current, { animate: true, ...message }])
+    setMessages((current) => [
+      ...current,
+      {
+        animate: true,
+        at: nowStamp(),
+        stream: message.role === 'ai',
+        ...message,
+      },
+    ])
   }
 
   function showReply(event) {
+    // The finished reply takes the place of the lines shown while it was being written.
+    setMessages((current) => current.filter((m) => m.id !== 'streaming'))
     if (event.type === 'answer') {
       push({
         id: event.id || uid(),
@@ -138,30 +177,33 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
         intent: event.intent,
         outcome: event.outcome,
         offerEscalation: event.outcome === 'cannot_confirm',
+        stream: !prefersReducedMotion(),
       })
       setPhase((current) => (current === 'waiting' ? 'chat' : current))
       return
     }
     if (event.type === 'escalated') {
-      push({ id: uid(), role: 'system', text: t.waiting })
+      push({ id: uid(), role: 'system', text: t.waiting, stream: false })
       setPhase('waiting')
       return
     }
     if (event.type === 'received' || event.type === 'resumed' || event.type === 'closed') return
     if (event.type === 'callback_saved') {
-      push({ id: uid(), role: 'system', text: t.callbackSaved })
+      push({ id: uid(), role: 'system', text: t.callbackSaved, stream: false })
       return
     }
-    push({ id: uid(), role: 'system', text: event.message || t.serverError })
+    push({ id: uid(), role: 'system', text: event.message || t.serverError, stream: false })
   }
 
   async function sendText(raw) {
     const text = raw.trim()
     if (!text || text.length > MESSAGE_MAX || busy.current || phase === 'rating' || phase === 'done' || phase === 'timeout') return
     busy.current = true
+    stickToBottom.current = true
+    setShowJump(false)
     setPending(true)
     setWaitKind(phase === 'chat' ? 'ai' : 'human')
-    push({ id: uid(), role: 'customer', text })
+    push({ id: uid(), role: 'customer', text, stream: false })
     setDraft('')
     setVoiceNote('')
     setVoiceError('')
@@ -178,9 +220,11 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
   async function onTalkHuman() {
     if (busy.current || phase !== 'chat') return
     busy.current = true
+    stickToBottom.current = true
+    setShowJump(false)
     setPending(true)
     setWaitKind('human')
-    push({ id: uid(), role: 'customer', text: t.talkHuman })
+    push({ id: uid(), role: 'customer', text: t.talkHuman, stream: false })
     try {
       const event = await socketRef.current.requestHuman()
       showReply(event)
@@ -221,6 +265,7 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
     setConnection('reconnecting')
     setAttempt(0)
     setSheet(null)
+    setDisclosureOpen(false)
     setChatKey((key) => key + 1)
   }
 
@@ -254,19 +299,51 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
     setListening(false)
   }
 
+  function onThreadScroll() {
+    const node = threadRef.current
+    if (!node) return
+    const distance = node.scrollHeight - node.scrollTop - node.clientHeight
+    const nearBottom = distance < 72
+    stickToBottom.current = nearBottom
+    setShowJump(!nearBottom)
+  }
+
+  function jumpToLatest() {
+    const node = threadRef.current
+    if (!node) return
+    stickToBottom.current = true
+    setShowJump(false)
+    node.scrollTo({
+      top: node.scrollHeight,
+      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+    })
+  }
+
   const statusLabel = connection === 'ready' ? t.ready : connection === 'offline' ? t.offline : t.reconnecting
-  const statusColor = connection === 'ready' ? 'bg-success' : connection === 'offline' ? 'bg-critical' : 'bg-warning'
+  const statusTone = connection === 'ready' ? 'is-ready' : connection === 'offline' ? 'is-offline' : 'is-wait'
+  const subtitle =
+    connection === 'ready'
+      ? t.widgetOnline
+      : `${statusLabel}${connection === 'reconnecting' ? ` · ${t.attempt} ${attempt} ${t.of} ${RECONNECT_LIMIT}` : ''}`
+
+  const quickReplies = [
+    { key: 'account', label: t.chipAccount, onClick: () => sendText(t.chipAccount) },
+    { key: 'cards', label: t.chipCards, onClick: () => sendText(t.chipCards) },
+    { key: 'branches', label: t.chipBranches, onClick: () => sendText(t.chipBranches) },
+    { key: 'human', label: t.chipHuman, onClick: onTalkHuman },
+  ]
 
   if (!open) {
     return (
-        <button
-          type="button"
-          className="logo-launch fixed bottom-5 right-5 z-40 grid h-14 w-14 place-items-center rounded-full transition hover:scale-105"
-          onClick={() => onOpenChange(true)}
-          aria-label={t.openChat}
-        >
-          <img src="/logo.webp" alt="" className="h-auto w-[72%] object-contain" />
-        </button>
+      <button
+        type="button"
+        className="logo-launch"
+        onClick={() => onOpenChange(true)}
+        aria-label={t.openChat}
+        title={t.openChat}
+      >
+        <img src="/logo.webp" alt="" className="logo-launch-mark" />
+      </button>
     )
   }
 
@@ -274,76 +351,126 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
     <section
       dir={t.dir}
       lang={locale}
-      className="chat-panel glass-panel panel-in fixed inset-0 z-40 flex h-[100dvh] w-full flex-col overflow-hidden md:inset-y-0 md:left-auto md:right-0 md:h-[100dvh] md:w-[480px]"
+      className="chat-panel panel-in"
       aria-label={t.widgetTitle}
     >
       <header className="chat-head">
         <img src="/logo.webp" alt="" className="chat-mark" />
-        <div className="min-w-0 flex-1">
-          <h2 className="font-display text-sm font-semibold text-navy">{t.widgetTitle}</h2>
-          <p className="mt-0.5 flex items-center gap-1.5 text-xs text-ink">
-            {connection !== 'ready' ? <span className={`live-dot h-2 w-2 shrink-0 rounded-full ${statusColor}`} /> : null}
-            <span>
-              {t.widgetStatus}
-              {connection !== 'ready' ? ` · ${statusLabel}` : ''}
-              {connection === 'reconnecting' ? ` · ${t.attempt} ${attempt} ${t.of} ${RECONNECT_LIMIT}` : ''}
-            </span>
+        <div className="chat-head-copy min-w-0 flex-1">
+          <h2 className="chat-head-title">{t.widgetTitle}</h2>
+          <p className="chat-head-status">
+            <span className={`chat-status-dot ${statusTone}`} aria-hidden="true" />
+            <span>{subtitle}</span>
           </p>
         </div>
-        <div className="flex items-center gap-1">
-          <ThemeButton mode={theme} resolved={resolved} onTheme={onTheme} t={t} />
-          {['en', 'ur'].map((code) => (
-            <button
-              key={code}
-              type="button"
-              className={`chat-lang ${locale === code ? 'is-on' : ''}`}
-              onClick={() => onLocale(code)}
-              aria-pressed={locale === code}
-            >
-              {code}
-            </button>
-          ))}
-          <button type="button" className="icon-btn" onClick={() => onOpenChange(false)} aria-label={t.close}>
+        <div className="chat-head-tools">
+          <div className="chat-lang-switch" role="group" aria-label={t.language}>
+            {['en', 'ur'].map((code) => (
+              <button
+                key={code}
+                type="button"
+                className={`chat-lang ${locale === code ? 'is-on' : ''}`}
+                onClick={() => onLocale(code)}
+                aria-pressed={locale === code}
+              >
+                {code}
+              </button>
+            ))}
+          </div>
+          <button type="button" className="icon-btn chat-icon-btn" onClick={() => onOpenChange(false)} aria-label={t.close}>
             <IconClose />
           </button>
         </div>
       </header>
 
-      <p className="chat-note">{t.disclosure}</p>
-      {presentation ? (
-        <p className="bg-warning/20 px-4 py-1 text-[11px] font-medium text-deep">{t.presentation}</p>
-      ) : null}
+      <div className="chat-disclosure">
+        <button
+          type="button"
+          className={`chat-disclosure-toggle${disclosureOpen ? ' is-open' : ''}`}
+          aria-expanded={disclosureOpen}
+          onClick={() => setDisclosureOpen((openNote) => !openNote)}
+        >
+          <IconInfo className="h-4 w-4" />
+          <span className="chat-disclosure-summary">{disclosureOpen ? t.disclosureLess : t.disclosureToggle}</span>
+        </button>
+        {disclosureOpen ? <p className="chat-disclosure-body">{t.disclosure}</p> : null}
+      </div>
+
+      {presentation ? <p className="chat-banner is-warn">{t.presentation}</p> : null}
       {connection !== 'ready' ? (
-        <p className="bg-warning/25 px-4 py-2 text-xs text-deep" role="status">
+        <p className="chat-banner is-warn" role="status">
           {connection === 'offline'
             ? t.offline
             : `${t.reconnecting}. ${t.attempt} ${attempt} ${t.of} ${RECONNECT_LIMIT}.`}
         </p>
       ) : null}
 
-      <div ref={threadRef} className="chat-thread flex-1 space-y-3 overflow-y-auto px-4 py-4" aria-live="polite">
-        {messages.map((message) => (
-          <Message key={message.id} message={message} t={t} presentation={presentation} actionsEnabled={phase === 'chat' && !pending} onTalkHuman={onTalkHuman} onNoThanks={onNoThanks} />
-        ))}
-        {pending && waitKind === 'ai' ? (
-          <p className="flex items-center gap-2 text-xs text-ink">
-            <span className="flex gap-1" aria-hidden="true">
-              <span className="dot-pulse h-1.5 w-1.5 rounded-full bg-brass" />
-              <span className="dot-pulse h-1.5 w-1.5 rounded-full bg-brass [animation-delay:150ms]" />
-              <span className="dot-pulse h-1.5 w-1.5 rounded-full bg-brass [animation-delay:300ms]" />
-            </span>
-            {t.preparing}
-          </p>
+      <div className="chat-thread-wrap">
+        <div
+          ref={threadRef}
+          className="chat-thread"
+          aria-live="polite"
+          onScroll={onThreadScroll}
+        >
+          {messages.map((message, index) => {
+            const prev = messages[index - 1]
+            const showAvatar = !['customer', 'system'].includes(message.role) && (!prev || prev.role !== message.role)
+            return (
+              <Message
+                key={message.id}
+                message={message}
+                t={t}
+                locale={locale}
+                presentation={presentation}
+                showAvatar={showAvatar}
+                actionsEnabled={phase === 'chat' && !pending}
+                onTalkHuman={onTalkHuman}
+                onNoThanks={onNoThanks}
+              />
+            )
+          })}
+
+          {showQuickReplies ? (
+            <div className="chat-quick">
+              {quickReplies.map((chip) => (
+                <button key={chip.key} type="button" className="chat-quick-chip" onClick={chip.onClick}>
+                  {chip.label}
+                </button>
+              ))}
+            </div>
+          ) : null}
+
+          {pending && waitKind === 'ai' && messages.at(-1)?.id !== 'streaming' ? (
+            <div className="chat-typing" role="status">
+              <span className="chat-avatar" aria-hidden="true">
+                <img src="/logo.webp" alt="" />
+              </span>
+              <p className="chat-bubble is-ai is-typing">
+                <span className="chat-typing-dots" aria-hidden="true">
+                  <i />
+                  <i />
+                  <i />
+                </span>
+                <span>{t.preparing}</span>
+              </p>
+            </div>
+          ) : null}
+          <div ref={bottomRef} />
+        </div>
+
+        {showJump ? (
+          <button type="button" className="chat-jump" onClick={jumpToLatest}>
+            <IconChevronDown />
+            {t.scrollLatest}
+          </button>
         ) : null}
       </div>
 
-      {phase === 'rating' ? (
-        <RatingBar t={t} onRate={finish} onSkip={() => finish(null)} />
-      ) : null}
+      {phase === 'rating' ? <RatingBar t={t} onRate={finish} onSkip={() => finish(null)} /> : null}
       {phase === 'done' ? (
-        <div className="border-t border-navy/5 px-4 py-3">
-          <p className="text-sm text-deep">{rating ? t.thanks : t.skipped}</p>
-          <button type="button" className="btn-brand mt-3 rounded-control px-3 py-2 text-sm font-semibold" onClick={startNew}>
+        <div className="chat-footer-block">
+          <p className="chat-footer-copy">{rating ? t.thanks : t.skipped}</p>
+          <button type="button" className="chat-primary-btn" onClick={startNew}>
             {t.newChat}
           </button>
         </div>
@@ -351,7 +478,7 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
 
       {phase === 'timeout' ? (
         <form
-          className="border-t border-navy/5 px-4 py-3"
+          className="chat-footer-block"
           onSubmit={async (event) => {
             event.preventDefault()
             if (!callbackConsent || busy.current) return
@@ -364,10 +491,10 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
             }
           }}
         >
-          <p className="text-sm text-deep">{t.waitExpired}</p>
+          <p className="chat-footer-copy">{t.waitExpired}</p>
           <button
             type="button"
-            className="btn-brand mt-3 rounded-control px-3 py-2 text-sm font-semibold"
+            className="chat-primary-btn"
             onClick={async () => {
               if (busy.current) return
               busy.current = true
@@ -382,23 +509,24 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
           >
             {t.continueAi}
           </button>
-          <label className="mt-3 block text-sm text-deep">
+          <label className="chat-field-label">
             {t.callbackPhone}
-            <input className="mt-1 w-full rounded-control border border-line px-3 py-2" value={callbackPhone} onChange={(event) => setCallbackPhone(event.target.value)} />
+            <input className="chat-text-input" value={callbackPhone} onChange={(event) => setCallbackPhone(event.target.value)} />
           </label>
-          <label className="mt-2 block text-sm text-deep">
+          <label className="chat-field-label">
             {t.callbackTime}
-            <input className="mt-1 w-full rounded-control border border-line px-3 py-2" value={callbackTime} onChange={(event) => setCallbackTime(event.target.value)} />
+            <input className="chat-text-input" value={callbackTime} onChange={(event) => setCallbackTime(event.target.value)} />
           </label>
-          <label className="mt-2 flex items-start gap-2 text-sm text-deep">
+          <label className="chat-check-label">
             <input type="checkbox" checked={callbackConsent} onChange={(event) => setCallbackConsent(event.target.checked)} />
             {t.callbackConsent}
           </label>
-          <button type="submit" className="btn-brand mt-3 rounded-control px-3 py-2 text-sm font-semibold" disabled={!callbackConsent}>
+          <button type="submit" className="chat-primary-btn" disabled={!callbackConsent}>
             {t.requestCallback}
           </button>
         </form>
       ) : null}
+
       {phase === 'chat' || phase === 'waiting' || phase === 'operator' ? (
         <form
           className="chat-compose"
@@ -407,11 +535,17 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
             sendText(draft)
           }}
         >
-          {voiceNote ? <p className="px-1 pb-1 text-xs text-brass">{voiceNote}</p> : null}
-          {voiceError ? <p className="px-1 pb-1 text-xs text-critical" role="alert">{voiceError}</p> : null}
-          {listening ? <p className="px-1 pb-1 text-xs text-[#e8e4da]">{t.listening}</p> : null}
+          {voiceNote ? <p className="chat-compose-note is-ok">{voiceNote}</p> : null}
+          {voiceError ? (
+            <p className="chat-compose-note is-bad" role="alert">
+              {voiceError}
+            </p>
+          ) : null}
+          {listening ? <p className="chat-compose-note is-mic">{t.listening}</p> : null}
           <div className="chat-field">
-            <label className="sr-only" htmlFor="orion-draft">{t.placeholder}</label>
+            <label className="sr-only" htmlFor="orion-draft">
+              {t.placeholder}
+            </label>
             <textarea
               id="orion-draft"
               ref={inputRef}
@@ -419,7 +553,7 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
               maxLength={MESSAGE_MAX}
               value={draft}
               placeholder={t.placeholder}
-              className="max-h-28 flex-1 resize-none bg-transparent px-2 py-2 text-sm text-[#f8f7f2] outline-none placeholder:text-[#8993a1]"
+              className="chat-draft"
               onChange={(event) => {
                 setDraft(event.target.value.slice(0, MESSAGE_MAX))
                 event.target.style.height = 'auto'
@@ -434,7 +568,7 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
             />
             <button
               type="button"
-              className={`chat-mic ${listening ? 'is-on' : ''}`}
+              className={`chat-mic${listening ? ' is-on' : ''}`}
               aria-label={t.mic}
               aria-pressed={listening}
               onClick={listening ? stopVoice : startVoice}
@@ -443,17 +577,17 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
             </button>
             <button
               type="submit"
-              className="btn-brand grid h-9 w-9 place-items-center rounded-full disabled:cursor-not-allowed disabled:opacity-40"
+              className={`chat-send${draft.trim().length === 0 || pending ? ' is-muted' : ''}`}
               aria-label={t.send}
               disabled={pending || draft.trim().length === 0}
             >
               <IconSend />
             </button>
           </div>
-          <div className="mt-1 flex items-center justify-between px-1 text-[11px] text-[#8993a1]">
+          <div className="chat-compose-meta">
             <span>{draft.length > 0 ? `${draft.length}/${MESSAGE_MAX} ${t.chars}` : ''}</span>
           </div>
-          <div className="mt-1 flex items-center justify-between px-1">
+          <div className="chat-compose-actions">
             <button type="button" className="chat-chip" onClick={onTalkHuman} disabled={phase !== 'chat' || pending}>
               {t.talkHuman}
             </button>
@@ -465,17 +599,17 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
       ) : null}
 
       {sheet === 'end' ? (
-        <div className="absolute inset-0 grid place-items-end bg-deep/30 p-4 backdrop-blur-sm">
-          <div className="glass-card w-full rounded-[22px] p-4" role="dialog" aria-modal="true" aria-labelledby="end-title">
-            <h3 id="end-title" className="text-deep font-display text-base font-semibold">{t.endTitle}</h3>
-            <p className="mt-1 text-sm text-ink">{t.endBody}</p>
-            <div className="mt-4 flex justify-end gap-2">
-              <button type="button" className="rounded-control px-3 py-2 text-sm text-navy hover:bg-surface" onClick={() => setSheet(null)}>
+        <div className="chat-sheet">
+          <div className="chat-sheet-card" role="dialog" aria-modal="true" aria-labelledby="end-title">
+            <h3 id="end-title">{t.endTitle}</h3>
+            <p>{t.endBody}</p>
+            <div className="chat-sheet-actions">
+              <button type="button" className="chat-sheet-keep" onClick={() => setSheet(null)}>
                 {t.keepChatting}
               </button>
               <button
                 type="button"
-                className="rounded-control bg-deep px-3 py-2 text-sm font-semibold text-white hover:bg-navy"
+                className="chat-sheet-confirm"
                 onClick={() => {
                   setSheet(null)
                   setPhase('rating')
@@ -491,67 +625,109 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
   )
 }
 
-function Message({ message, t, presentation, actionsEnabled, onTalkHuman, onNoThanks }) {
+function Message({ message, t, locale, presentation, showAvatar, actionsEnabled, onTalkHuman, onNoThanks }) {
   if (message.role === 'system') {
-    return <p className={`text-center text-xs leading-5 text-ink ${message.animate ? 'rise' : ''}`}>{message.text}</p>
+    return <p className={`chat-system${message.animate ? ' rise' : ''}`}>{message.text}</p>
   }
 
   const mine = message.role === 'customer'
   const operator = message.role === 'operator'
   const label = mine ? t.you : operator ? t.operator : t.agent
+  const time = formatTime(message.at, locale)
 
   return (
-    <article className={`${mine ? 'ms-auto max-w-[85%]' : 'me-auto max-w-[90%]'} ${message.animate ? 'rise' : ''}`}>
-      <p className={`mb-1 text-[11px] font-medium text-ink ${mine ? 'text-end' : ''}`}>{label}</p>
-      <div
-        className={
-          mine
-            ? 'chat-bubble chat-mine rounded-[18px] rounded-br-md bg-slate px-3 py-2 text-sm leading-6 text-white'
-            : `chat-bubble glass-bubble rounded-[18px] rounded-bl-md px-3 py-2 text-sm leading-6 ${operator ? 'border-s-2 border-brass' : ''}`
-        }
-      >
-        {mine ? <p className="whitespace-pre-wrap">{message.text}</p> : <ChatText text={message.text} />}
-        {message.claimsChecked ? (
-          <p className="mt-1 text-[11px] chat-claims">{message.claimsChecked} {t.claims}</p>
-        ) : null}
-        {message.offerEscalation ? (
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" className="rounded-full border border-navy/15 bg-white/80 px-2.5 py-1.5 text-xs font-medium text-navy transition hover:-translate-y-px hover:border-brass disabled:opacity-40 dark:bg-white/10" onClick={onTalkHuman} disabled={!actionsEnabled}>
-              {t.talkPerson}
-            </button>
-            <button type="button" className="rounded-control px-2.5 py-1.5 text-xs font-semibold text-brass-ink hover:bg-white/70 dark:text-alabaster dark:hover:bg-white/10 disabled:opacity-40" onClick={onNoThanks} disabled={!actionsEnabled}>
-              {t.noThanks}
-            </button>
-          </div>
+    <article className={`chat-msg${mine ? ' is-mine' : ' is-theirs'}${message.animate ? ' rise' : ''}`}>
+      {!mine && showAvatar ? (
+        <span className="chat-avatar" aria-hidden="true">
+          <img src="/logo.webp" alt="" />
+        </span>
+      ) : (
+        <span className="chat-avatar-spacer" aria-hidden="true" />
+      )}
+      <div className="chat-msg-body">
+        <div className="chat-msg-meta">
+          <span>{label}</span>
+          {time ? <time dateTime={new Date(message.at).toISOString()}>{time}</time> : null}
+        </div>
+        <div className={`chat-bubble${mine ? ' is-user' : operator ? ' is-operator' : ' is-ai'}`}>
+          {mine ? (
+            <p className="chat-plain">{message.text}</p>
+          ) : (
+            <StreamedBody text={message.text} stream={Boolean(message.stream && message.animate)} />
+          )}
+          {message.claimsChecked ? (
+            <p className="chat-claims">
+              {message.claimsChecked} {t.claims}
+            </p>
+          ) : null}
+          {message.offerEscalation ? (
+            <div className="chat-escalate">
+              <button type="button" className="chat-escalate-yes" onClick={onTalkHuman} disabled={!actionsEnabled}>
+                {t.talkPerson}
+              </button>
+              <button type="button" className="chat-escalate-no" onClick={onNoThanks} disabled={!actionsEnabled}>
+                {t.noThanks}
+              </button>
+            </div>
+          ) : null}
+        </div>
+        {presentation && mine ? (
+          <p className="chat-presentation-meta">
+            {t.intent}: {message.intent} · {t.sentiment}: {t[message.sentiment] ?? message.sentiment}
+          </p>
         ) : null}
       </div>
-      {presentation && mine ? (
-        <p className="mt-1 text-end text-[11px] text-ink">
-          {t.intent}: {message.intent} · {t.sentiment}: {t[message.sentiment] ?? message.sentiment}
-        </p>
-      ) : null}
     </article>
+  )
+}
+
+function StreamedBody({ text, stream }) {
+  const words = useMemo(() => String(text || '').trim().split(/\s+/).filter(Boolean), [text])
+  const [count, setCount] = useState(stream ? 0 : words.length)
+  const reduce = prefersReducedMotion()
+
+  useEffect(() => {
+    if (!stream || reduce) {
+      setCount(words.length)
+      return undefined
+    }
+    setCount(0)
+    let index = 0
+    const id = window.setInterval(() => {
+      index += 1
+      setCount(index)
+      if (index >= words.length) window.clearInterval(id)
+    }, 28)
+    return () => window.clearInterval(id)
+  }, [stream, reduce, words])
+
+  if (!stream || reduce || count >= words.length) {
+    return <ChatText text={text} />
+  }
+
+  return (
+    <p className="chat-plain">
+      {words.slice(0, count).join(' ')}
+      <span className="chat-stream-caret" aria-hidden="true" />
+    </p>
   )
 }
 
 function RatingBar({ t, onRate, onSkip }) {
   return (
-    <div className="border-t border-navy/5 px-4 py-3">
-      <p className="text-sm font-medium text-deep">{t.rateTitle}</p>
-      <p className="text-xs text-ink">{t.rateOptional}</p>
-      <div className="mt-2 flex gap-2">
+    <div className="chat-footer-block">
+      <p className="chat-footer-copy is-strong">{t.rateTitle}</p>
+      <p className="chat-footer-copy">{t.rateOptional}</p>
+      <div className="chat-score-row">
         {[1, 2, 3, 4, 5].map((score) => (
-          <button
-            key={score}
-            type="button"
-            className="chat-score"
-            onClick={() => onRate(score)}
-          >
+          <button key={score} type="button" className="chat-score" onClick={() => onRate(score)}>
             {score}
           </button>
         ))}
       </div>
-      <button type="button" className="mt-2 text-xs text-ink hover:text-deep" onClick={onSkip}>{t.skip}</button>
+      <button type="button" className="chat-end" onClick={onSkip}>
+        {t.skip}
+      </button>
     </div>
   )
 }

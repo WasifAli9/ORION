@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
+import { Bot, Hand, MessageSquare, NotebookPen, PhoneOff, Send, ShieldAlert } from 'lucide-react'
 import { operatorSocketUrl, staffFetch } from '../api'
+import { needsAccept } from '../escalationState'
 import { readSession } from '../session'
-import { Drawer, EmptyState } from '../ui'
-import { useAdminCopy } from '../portal'
+import { Drawer, EmptyState, IconButton, PageHeader, StatusPill, when } from '../ui'
+import { fill, useAdminCopy } from '../portal'
 
 export default function OperatorChat() {
   const t = useAdminCopy()
@@ -17,8 +19,10 @@ export default function OperatorChat() {
   const [notice, setNotice] = useState('')
   const socketRef = useRef(null)
   const activeRef = useRef(null)
+  const threadRef = useRef(null)
   const chat = chats.find((item) => item.id === active) || null
   activeRef.current = chat
+  const live = chat?.phase === 'operator'
 
   async function load() {
     const body = await staffFetch('/api/escalations')
@@ -28,7 +32,10 @@ export default function OperatorChat() {
       return !item.owner_email || (item.owner_email === session.email && item.phase === 'operator')
     })
     setChats(rows)
-    setActive((current) => current || rows[0]?.id || null)
+    setActive((current) => {
+      if (current && rows.some((row) => row.id === current)) return current
+      return rows[0]?.id || null
+    })
   }
 
   useEffect(() => {
@@ -50,6 +57,12 @@ export default function OperatorChat() {
       stop = true
     }
   }, [chat?.conversation_id])
+
+  useEffect(() => {
+    const node = threadRef.current
+    if (!node) return
+    node.scrollTop = node.scrollHeight
+  }, [messages, chat?.id])
 
   useEffect(() => {
     const socket = new WebSocket(operatorSocketUrl())
@@ -85,6 +98,7 @@ export default function OperatorChat() {
     if (!chat) return
     try {
       await staffFetch(`/api/escalations/${chat.id}/accept`, { method: 'POST' })
+      setNotice(t.youOwn)
       await load()
     } catch (error) {
       setNotice(error.message)
@@ -105,76 +119,131 @@ export default function OperatorChat() {
   }
 
   const chatNotes = chat ? notes[chat.id] || [] : []
+  const waitingCount = chats.filter(needsAccept).length
 
   return (
-    <div className="admin-split">
-      <section className="admin-card">
-        <h1>{t.liveTitle}</h1>
-        <p className="admin-muted">{t.liveBody}</p>
-        {notice ? <p role="status">{notice}</p> : null}
-        {chats.length === 0 ? (
-          <EmptyState title={t.liveEmptyTitle} body={t.liveEmptyBody} />
-        ) : (
-          <ul className="admin-list">
-            {chats.map((item) => (
-              <li key={item.id}>
-                <button type="button" className={`admin-list-btn ${item.id === chat?.id ? 'is-on' : ''}`} onClick={() => setActive(item.id)}>
-                  <span>
-                    <strong>C-{item.id}</strong>
-                    <span className="admin-muted">{item.phase === 'operator' ? t.operator : t.waiting}</span>
-                  </span>
+    <div className="live-page">
+      <PageHeader title={t.liveTitle} body={t.liveBody}>
+        {notice ? (
+          <p className="esc-notice" role="status">
+            {notice}
+          </p>
+        ) : null}
+      </PageHeader>
+
+      <div className="live-shell">
+        <aside className="live-rail admin-card">
+          <div className="live-rail-head">
+            <h2 className="admin-card-title">{t.liveQueue}</h2>
+            <span className="live-rail-count">
+              {waitingCount > 0 ? fill(t.liveWaitingCount, { n: waitingCount }) : fill(t.liveOpenCount, { n: chats.length })}
+            </span>
+          </div>
+
+          {chats.length === 0 ? (
+            <EmptyState title={t.liveEmptyTitle} body={t.liveEmptyBody} />
+          ) : (
+            <ul className="live-queue">
+              {chats.map((item) => {
+                const waiting = needsAccept(item)
+                return (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      className={`live-queue-item${item.id === chat?.id ? ' is-on' : ''}${waiting ? ' is-waiting' : ''}`}
+                      onClick={() => setActive(item.id)}
+                    >
+                      <span className="live-queue-mark" aria-hidden="true">
+                        <ShieldAlert size={16} />
+                      </span>
+                      <span className="live-queue-copy">
+                        <strong>C-{item.id}</strong>
+                        <span className="admin-muted">
+                          {when(item.created_at)} · {t[item.trigger] || item.trigger}
+                        </span>
+                        {item.summary ? <span className="live-queue-summary">{item.summary}</span> : null}
+                      </span>
+                      <StatusPill tone={waiting ? 'critical' : 'info'}>{waiting ? t.waiting : t.operator}</StatusPill>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </aside>
+
+        {chat ? (
+          <section className="live-panel admin-card">
+            <header className="live-panel-head">
+              <div>
+                <p className="ops-eyebrow">{live ? t.liveActive : t.needs_accept}</p>
+                <h2 className="live-panel-title">C-{chat.id}</h2>
+                <p className="admin-muted">
+                  {t[chat.channel] || chat.channel} · {t[chat.trigger] || chat.trigger}
+                  {chat.summary ? ` · ${chat.summary}` : ''}
+                </p>
+              </div>
+              <div className="live-panel-tools">
+                <StatusPill tone={live ? 'info' : 'critical'}>{live ? t.operator : t.waiting}</StatusPill>
+                <IconButton icon={Hand} label={t.takeOver} tone="primary" disabled={live} onClick={takeOver} />
+                <IconButton icon={Bot} label={t.handBack} disabled={!live} onClick={() => command('return_to_ai')} />
+                <IconButton icon={PhoneOff} label={t.endCase} tone="danger" disabled={!live} onClick={() => command('end')} />
+                <IconButton icon={NotebookPen} label={t.note} onClick={() => setShowNotes(true)} />
+              </div>
+            </header>
+
+            {!live ? (
+              <div className="live-banner">
+                <p>{t.liveAcceptHint}</p>
+                <button type="button" className="admin-btn" onClick={takeOver}>
+                  <Hand size={15} strokeWidth={1.85} aria-hidden="true" />
+                  {t.takeOver}
                 </button>
-              </li>
-            ))}
-          </ul>
+              </div>
+            ) : null}
+
+            <div ref={threadRef} className="live-thread" aria-live="polite">
+              {messages.length === 0 ? (
+                <p className="admin-muted live-thread-empty">{t.liveNoMessages}</p>
+              ) : (
+                messages.map((message) => {
+                  const role = message.role === 'agent' ? 'agent' : message.role
+                  return (
+                    <article key={message.id} className={`live-bubble is-${role}`}>
+                      <header>
+                        <strong>{t[role] || role}</strong>
+                      </header>
+                      <p>{message.text}</p>
+                    </article>
+                  )
+                })
+              )}
+            </div>
+
+            <form className="live-compose" onSubmit={send}>
+              <label className="sr-only" htmlFor="operator-draft">
+                {t.composer}
+              </label>
+              <textarea
+                id="operator-draft"
+                className="admin-input live-compose-input"
+                rows="3"
+                placeholder={live ? t.composer : t.liveAcceptHint}
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+                disabled={!live}
+              />
+              <IconButton type="submit" icon={Send} label={t.send} tone="primary" disabled={!live || !draft.trim()} />
+            </form>
+          </section>
+        ) : (
+          <section className="live-panel admin-card live-panel-empty">
+            <MessageSquare size={28} strokeWidth={1.6} aria-hidden="true" />
+            <EmptyState title={t.liveEmptyTitle} body={t.livePickHint} />
+          </section>
         )}
-      </section>
-      {chat ? (
-        <section className="admin-card">
-          <div className="admin-row">
-            <h2 className="admin-card-title">C-{chat.id}</h2>
-          </div>
-          <ul className="admin-thread">
-            {messages.map((message) => (
-              <li key={message.id} className={`bubble-${message.role === 'agent' ? 'agent' : message.role}`}>
-                <strong>{t[message.role] || message.role}</strong>
-                <p>{message.text}</p>
-              </li>
-            ))}
-          </ul>
-          <div className="admin-row">
-            <button type="button" className="admin-btn" disabled={chat.phase === 'operator'} onClick={takeOver}>
-              {t.takeOver}
-            </button>
-            <button type="button" className="admin-btn admin-btn-ghost" disabled={chat.phase !== 'operator'} onClick={() => command('return_to_ai')}>
-              {t.handBack}
-            </button>
-            <button type="button" className="admin-btn admin-btn-ghost" disabled={chat.phase !== 'operator'} onClick={() => command('end')}>
-              {t.endCase}
-            </button>
-            <button type="button" className="admin-btn admin-btn-ghost" onClick={() => setShowNotes(true)}>
-              {t.note}
-            </button>
-          </div>
-          <form className="admin-compose" onSubmit={send}>
-            <label className="sr-only" htmlFor="operator-draft">
-              {t.composer}
-            </label>
-            <textarea
-              id="operator-draft"
-              className="admin-input"
-              rows="3"
-              placeholder={t.composer}
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
-              disabled={chat.phase !== 'operator'}
-            />
-            <button type="submit" className="admin-btn" disabled={chat.phase !== 'operator' || !draft.trim()}>
-              {t.send}
-            </button>
-          </form>
-        </section>
-      ) : null}
+      </div>
+
       {showNotes && chat ? (
         <Drawer title={t.note} closeLabel={t.close} onClose={() => setShowNotes(false)}>
           <p className="admin-muted">{t.notePlaceholder}</p>

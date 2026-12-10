@@ -3,25 +3,56 @@
 Running log of open and recently fixed issues. Each entry: ticket id, one-line title, what
 breaks for whom, and the fix (or "nothing implemented"), linking the ticket.
 
-_Last updated: 2026-12-09._
+_Last updated: 2026-12-10 (evening)._
 
 ## Open
 
+- **Nine in ten answers take up to 8.5 seconds, the slowest 14.2.** Most of it is the two AI calls; the
+  slowest used the backup address. Streaming (F012) shows the first line only 0.27 s earlier for half the
+  questions (up to 3 s on long answers): Azure takes about 2 s to start writing. See the
+  [speed report](perf/2026-12-10-saved-chats-and-answer-cache.md) and the
+  [streaming report](perf/2026-12-10-streaming-and-clarifying.md).
+- **ORION does not always ask a clarifying question when it should (F013).** "What is the account
+  maintenance fee?" still gets the Signature Account fee instead of "which account?". Broad questions such
+  as "I want to open an account" do get one. After an overview of several products, a follow-up such as
+  "what is the annual fee?" gets a table for all of them, not "which one?".
+- **The grading queue fills only after the server restarts with the F009 code.** 20 closed chats are
+  waiting; `grading_jobs` is empty until then.
+- **Azure keys and database passwords were pasted into an AI chat on 2026-12-10.** Rotate the Azure keys.
 - **A feature can be given to the wrong card.** In a long answer, ORION gave the Signature card's purchase
-  protection to the Platinum card. The check covers numbers only.
+  protection to the Platinum card. The check covers numbers only: a number passes if it appears in any
+  retrieved passage, even one about another card.
 - **The bank's documents disagree on the Woman debit card.** Its page says supplementary cards have no extra
   cost; the fee table says PKR 2,700 a year.
-- **The SRS promises search by meaning and by words (Module 8, FE-9).** ORION now searches by meaning only
-  (ADR-0002). Update the SRS, or explain the comparison in the evaluation.
-- **Lists of products can miss an item.** Asked which debit cards exist, ORION names about 9 of 10.
+- **Search by words is built but switched off (F014, SRS FE-9).** `SEARCH_MODE=dense` keeps the F007 choice.
+  A first comparison found it not worse and better on two questions, but with 3 tries each
+  ([report](perf/2026-12-10-word-search.md)). The owner decides whether to switch it on.
+- **The admin Knowledge page does not yet follow a load.** Uploads now answer at once with "Queued" (F014);
+  the page must refresh the list until the document is Active or Failed.
+- **Lists of products can miss an item.** "Tell me about the debit cards" lists 5 to 7 of the 11 cards
+  (4 runs on 2026-12-10, `scripts/chat_cli.py`). Signature, Freelancer FCY, UnionPay and PayPak are never
+  among the 60 passages search returns, and about 27 of those 60 come from unrelated `digital` pages
+  (Ways to Bank, SMS alerts, app FAQs). No document has a clean list of all cards: the list on the debit
+  card page was a picture slider and is unreadable. Next step to try: keep at most a few passages per
+  section, and compare it on the question set before switching it on.
 - **The chat does not work through an ngrok link** unless `VITE_ORION_WS` is set. The chat box connects
   to `localhost:8000`, which is the visitor's own computer. The server needs a public address, and the
-  ngrok website must be in `ALLOWED_ORIGINS`.
-- **A person cannot join the website chat yet.** The chat box now sends questions to the server.
-  If the customer asks for a person, ORION says they are waiting. No operator reply is sent.
-- **The admin page is not protected.** Its logins are samples, with the passwords in the website code,
-  so anyone who can open the site can sign in. It shows only sample data today. Add real staff logins
-  on the server before it shows real chats.
+  ngrok website must be in `ALLOWED_ORIGINS`. The live Lightsail URL works when its origin is listed.
+  See [architecture/infrastructure.md](architecture/infrastructure.md).
+- **The public demo is HTTP only.** Browsers show “Not secure”. Add TLS before a customer-facing launch.
+- **The example settings name other AI models than the tested ones.** `.env.example` and the code
+  defaults say `DeepSeek-V4-Flash` and `gpt-5-nano`; the Orion-3 comparison used `gpt-4.1-mini` for both
+  calls. On a new computer, set both deployment names to `gpt-4.1-mini` and both `IS_REASONING` to `false`.
+- **Speed tests must avoid the answer cache (F010).** A repeated first question takes 0 s and would make
+  P50/P90 look better than they are. Use new questions, or run `scripts/data_ingestion.py` (which empties it) first.
+- **The staff login secret has a public default.** `STAFF_TOKEN_SECRET` is `change-me` unless set. On a
+  server without its own value, anyone can forge an admin login. Set it in the live server's `.env`.
+- **Few tests for the staff side.** The document routes are tested (F011, F014); staff login, cases, metrics
+  and the operator socket are not.
+- **The staff accounts tab is a sample.** Adding or disabling a user there changes only that browser.
+- **Queued chats are not graded.** Closed chats wait in `grading_jobs` until grading is built (Module 11).
+- **`npm run dev` does not update the database.** After pulling a new migration, run
+  `cd backend && uv run alembic upgrade head`. `./run.sh` does this itself.
 - **F006: the sea video is not tested on a real phone or in Firefox.** It stalled on a phone before.
   The likely causes are fixed, but only checked in Chromium. See
   [`implementation/features/F006-frontend-polish-sea-background.md`](implementation/features/F006-frontend-polish-sea-background.md).
@@ -34,12 +65,44 @@ _Last updated: 2026-12-09._
   because that is its file name.
 - **The SRS says customers see sources (FR2.4).** The owner decided they do not (F004). Update the SRS
   before the evaluation. FR18.2 also still mentions page labels, which were removed.
-- **Qdrant has no key and is open to the local network** (owner's decision, 2026-12-07). Anyone on
-  the same network can read, change or delete the stored documents. Add a key and bind the port to
-  this computer before ORION runs on a server or a shared network, including demo day.
+- **Local Docker Qdrant has no API key.** On the Lightsail host the ports are bound to `127.0.0.1`.
+  On a laptop, keep Qdrant off shared networks or add a key before demo day on a café Wi‑Fi.
 
 ## Recently fixed
 
+- **The folder indexes for spikes, product discovery, releases and tech discovery were missing** (deleted in
+  `0cd3ad3`). Restored from `f59322f` on 2026-12-10, so `/dispatch spike` and the release and discovery skills
+  can add their lines again.
+- **Claude Code could print `backend/.env` without asking.** `.claude/settings.json` allowed every shell
+  command that mentions `.env`. That rule is gone; reading or changing `backend/.env` and `.env_orion` now
+  asks first, and `CLAUDE.md` says to open `backend/.env` only when the user asks for a change to it.
+- **FAQ answers were filed under the wrong card.** In FAQ pages the questions are bold "Q …?" lines, so
+  every answer was filed under the heading above them all ("…Signature Debit Card?"). Silver's and
+  Platinum's fees reached the AI labelled as Signature, and Platinum's POS limit was given as 750,000
+  instead of 1,000,000. `question_headings()` in `ingest.py` now turns those lines into headings; the
+  documents were loaded again on 2026-12-10.
+- **"Tell me about …" got a vague answer.** The F013 clarifying rule forbade listing products for any
+  broad question. Now a question about a whole product family gets an overview per product; a question
+  for one value or one action still gets "which one?".
+- **F014: every upload failed.** `MAX_UPLOAD_MB` had been removed from the settings, so `develop` failed 3 tests.
+- **F014: rollback brought back the new text.** Each version now keeps its own copy.
+- **F014: a deleted document came back** when the documents were loaded again. Delete now removes the file
+  from the knowledge folder; the record stays.
+- **F014: a big upload kept the page waiting.** Loading now runs in the background (Queued, Processing).
+- **F014: after a document changed, saved answers could still quote the old one.** Every change clears them.
+
+- **A person could not join the website chat.** An operator can now take the chat and reply (F005).
+- **The admin page used sample logins.** Staff now sign in on the server.
+- **Old chats were kept for ever.** Chats are now anonymised 90 days after they end (FR19.5).
+- **Live chat stayed offline on Lightsail (WebSocket 403).** `ALLOWED_ORIGINS` had only localhost.
+  The public IP was added and the API restarted.
+- **Blank dark page on the public HTTP site.** `crypto.randomUUID` is unavailable off HTTPS; chat
+  ids now use `frontend/src/id.js`.
+- **Live host had documents on disk but empty Qdrant.** Ingest completed for all 15 topics on the
+  server (2026-12-09).
+- **Staff could not use Lightsail until an inline `lightsail:*` policy was attached to ORION_User.**
+- **Operator takeover and real staff login.** Cases, accept/reply/return/end, and JWT staff sessions
+  work on the live host (F005 follow-on).
 - **B004: ORION gave the fee of the wrong card.** Table titles are kept now, and the AI reads 30 passages
   per topic, as in Orion-3.
 - **F007: raw marks such as `###` in answers.**

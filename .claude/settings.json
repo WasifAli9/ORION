@@ -20,9 +20,13 @@
       "Bash(ls:*)",
       "Bash(wc:*)"
     ],
-    "deny": [
-      "Read(./backend/.env)",
-      "Read(./**/.env)",
+    "deny": [],
+    "ask": [
+      "Read(backend/.env)",
+      "Edit(backend/.env)",
+      "Write(backend/.env)",
+      "Read(.env_orion)",
+      "Edit(.env_orion)",
       "Bash(*.env*)"
     ]
   }

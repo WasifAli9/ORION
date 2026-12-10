@@ -7,7 +7,6 @@ import pytest
 from openai import BadRequestError
 
 from orion.pipeline import RAGPipeline, detect_language, parse_classification
-from orion.prompts import CANNOT_CONFIRM
 from orion.retrieval import Passage
 from orion.topics import TopicsUnavailableError
 
@@ -238,3 +237,119 @@ def test_warm_up_never_raises_when_azure_is_down():
             raise TimeoutError
 
     asyncio.run(RAGPipeline(Down(), Down(), None).warm_up())
+
+
+class MemoryRedis:
+    def __init__(self):
+        self.data, self.ttl = {}, {}
+
+    async def get(self, key):
+        return self.data.get(key)
+
+    async def set(self, key, value, ex=None):
+        self.data[key], self.ttl[key] = value, ex
+
+    async def scan_iter(self, match):
+        for key in list(self.data):
+            if key.startswith(match.rstrip("*")):
+                yield key
+
+    async def delete(self, *keys):
+        for key in keys:
+            self.data.pop(key, None)
+
+
+def answers(redis):
+    return [k for k in redis.data if k.startswith("orion:answer:")]
+
+
+ANSWER = "A late fee of Rs 150 applies after the 15th.\nSOURCES: 1"
+
+
+def ask(redis, text, history=(), llm=None):
+    llm = llm or FakeLLM('{"chapter_name": {"billing": "late fee"}}', [ANSWER])
+    result = asyncio.run(
+        RAGPipeline(llm, FakeRetriever(), classification_prompt, redis=redis).run(text, "c1", list(history))
+    )
+    return result, llm
+
+
+def test_the_same_first_question_is_answered_from_the_cache():
+    redis = MemoryRedis()
+    first, _ = ask(redis, "What is the late fee?")
+    again, llm = ask(redis, "  what is the LATE fee  ")
+    assert llm.calls == [] and again.answer == first.answer and again.outcome == "verified"
+    assert again.sources == first.sources and again.chapters == {"billing": "late fee"}
+    assert "CacheTime" in again.timings
+
+
+def test_follow_ups_private_data_and_failed_checks_are_not_cached():
+    redis = MemoryRedis()
+    ask(redis, "What is the late fee?", history=[{"role": "user", "content": "card fee?"}])
+    ask(redis, "My CNIC is 42101-1234567-1, what is the late fee?")
+    ask(
+        redis,
+        "What is the late fee for cards?",
+        llm=FakeLLM('{"chapter_name": {"b": "x"}}', ["Rs 999.\nSOURCES: 1"] * 2),
+    )
+    assert answers(redis) == []
+
+
+def test_a_greeting_before_the_question_still_counts_as_first():
+    redis = MemoryRedis()
+    ask(redis, "What is the late fee?")
+    _, llm = ask(
+        redis,
+        "What is the late fee?",
+        history=[{"role": "user", "content": "hi"}, {"role": "assistant", "content": "Hello"}],
+    )
+    assert llm.calls == []
+
+
+def test_clearing_the_cache_forgets_every_answer():
+    from orion.cache import clear_answers
+
+    redis = MemoryRedis()
+    ask(redis, "What is the late fee?")
+    redis.data["orion:session:x"] = "kept"
+    asyncio.run(clear_answers(redis))
+    assert answers(redis) == [] and redis.data["orion:session:x"] == "kept"
+
+
+class StreamingLLM(FakeLLM):
+    async def stream(self, messages, deployment, temperature=0.3):
+        self.calls.append("generation")
+        answer = self.answers.pop(0)
+        for i in range(0, len(answer), 7):
+            yield answer[i : i + 7]
+
+
+def run_streaming(*answers):
+    shown = []
+
+    async def on_text(text):
+        shown.append(text)
+
+    llm = StreamingLLM('{"chapter_name": {"billing": "late fee"}}', answers)
+    return run(llm, on_text=on_text), shown
+
+
+def test_checked_lines_are_shown_before_the_answer_is_finished():
+    r, shown = run_streaming("The late fee is Rs 150.\nIt applies after the 15th.\nSOURCES: 1")
+    assert shown == ["The late fee is Rs 150.", "The late fee is Rs 150.\nIt applies after the 15th."]
+    assert r.outcome == "verified" and r.answer == shown[-1]
+
+
+def test_a_line_with_a_wrong_number_is_never_shown():
+    r, shown = run_streaming(
+        "Here is the fee.\nThe late fee is Rs 200.\nPay after the 15th.\nSOURCES: 1",
+        "The late fee is Rs 150.\nSOURCES: 1",
+    )
+    assert shown == ["Here is the fee."]
+    assert r.outcome == "retried_verified" and "150" in r.answer
+
+
+def test_a_clarifying_question_is_marked_and_has_no_sources():
+    question = "Do you mean the Conventional or the Islamic account?"
+    r = run(FakeLLM('{"chapter_name": {"billing": "fee"}}', [f"{question}\nSOURCES: clarify"]))
+    assert (r.outcome, r.answer, r.sources) == ("clarified", question, [])

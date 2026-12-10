@@ -14,7 +14,7 @@
 
 ## Environment files
 
-- Never print or copy values from `backend/.env`. Use `backend/.env.example` to see which
+- Don't read or print `backend/.env` unless the user asks for a change to it; then change only the named setting. Use `backend/.env.example` to see which
   settings exist.
 - New settings go into `.env.example` with an empty or sample value.
 

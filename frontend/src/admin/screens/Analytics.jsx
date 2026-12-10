@@ -2,27 +2,7 @@ import { useEffect, useState } from 'react'
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, LabelList, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { staffFetch } from '../api'
 import { ChartFrame, ChartTooltip, PageHeader } from '../ui'
-import { fill, useAdminCopy } from '../portal'
-
-const PALETTE = ['#17263D', '#3378B3', '#2E8B75', '#B49A66', '#6E5428', '#30445B', '#D94F4F', '#7BA3C9']
-
-const OUTCOME_COLOR = {
-  unknown: '#30445B',
-  small_talk: '#B49A66',
-  fixed: '#2E8B75',
-  escalate: '#3378B3',
-  cannot_confirm: '#D94F4F',
-  verified: '#6E5428',
-}
-
-const STAGE_COLOR = {
-  ClassificationTime: '#30445B',
-  RetrievalTime: '#3378B3',
-  GenerationTime: '#B49A66',
-  VerificationTime: '#2E8B75',
-  LLMTime: '#17263D',
-  AppTime: '#6E5428',
-}
+import { fill, useAdminCopy, useChartTheme } from '../portal'
 
 function day(date) {
   return date.toISOString().slice(0, 10)
@@ -55,17 +35,17 @@ function milliseconds(value) {
   return value == null ? '—' : `${Number(value).toLocaleString()} ms`
 }
 
-function paint(rows, colors) {
+function paint(rows, colors, palette) {
   return rows.map((row, index) => ({
     ...row,
-    fill: colors[row.key] || PALETTE[index % PALETTE.length],
+    fill: colors[row.key] || palette[index % palette.length],
   }))
 }
 
-const axis = { axisLine: false, tickLine: false }
-
 export default function Analytics() {
   const t = useAdminCopy()
+  const chart = useChartTheme()
+  const axis = { axisLine: false, tickLine: false, tick: { fill: chart.tick, fontSize: 12 } }
   const initial = recentRange()
   const [channel, setChannel] = useState('web')
   const [from, setFrom] = useState(initial.from)
@@ -79,14 +59,17 @@ export default function Analytics() {
   const intents = paint(
     phone ? [] : (metrics?.intents || []).map((row) => ({ key: row.key, name: labelFor(t, row.key), count: row.count })),
     {},
+    chart.palette,
   )
   const outcomes = paint(
     phone ? [] : (metrics?.outcomes || []).map((row) => ({ key: row.key, name: labelFor(t, row.key), count: row.count })),
-    OUTCOME_COLOR,
+    chart.outcomes,
+    chart.palette,
   )
   const stages = paint(
     phone ? [] : (metrics?.latency?.stages || []).map((row) => ({ key: row.key, name: labelFor(t, row.key), ms: row.ms })),
-    STAGE_COLOR,
+    chart.stages,
+    chart.palette,
   )
   const summary = phone ? t.notMeasured : fill(t.liveRows, { n: conversations })
   const latency = metrics?.latency
@@ -135,7 +118,7 @@ export default function Analytics() {
       ) : (
         <>
           <div className="analytics-stats">
-            <Stat label={t.metricConversations} value={conversations} detail={summary} color="#17263D" />
+            <Stat label={t.metricConversations} value={conversations} detail={summary} color={chart.line} />
             <Stat label="P50" value={milliseconds(latency?.p50)} detail={latency?.n ? fill(t.timedRows, { n: latency.n }) : ''} color="#3378B3" />
             <Stat label="P90" value={milliseconds(latency?.p90)} color="#B49A66" />
             <Stat label="P95" value={milliseconds(latency?.p95)} color="#2E8B75" />
@@ -150,18 +133,27 @@ export default function Analytics() {
                       <stop offset="100%" stopColor="#3378B3" stopOpacity={0.03} />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid vertical={false} />
+                  <CartesianGrid vertical={false} stroke={chart.grid} />
                   <XAxis dataKey="day" {...axis} />
                   <YAxis allowDecimals={false} width={36} {...axis} />
                   <Tooltip content={ChartTooltip} />
-                  <Area type="monotone" dataKey="count" name={t.chartCount} stroke="#17263D" strokeWidth={2.5} fill="url(#conversation-fill)" dot={{ r: 4, fill: '#B49A66', stroke: '#17263D', strokeWidth: 2 }} animationDuration={900} />
+                  <Area
+                    type="monotone"
+                    dataKey="count"
+                    name={t.chartCount}
+                    stroke={chart.line}
+                    strokeWidth={2.5}
+                    fill="url(#conversation-fill)"
+                    dot={{ r: 4, fill: '#B49A66', stroke: chart.line, strokeWidth: 2 }}
+                    animationDuration={900}
+                  />
                 </AreaChart>
               </ResponsiveContainer>
             </ChartFrame>
           </div>
           <div className="admin-wide">
             <ChartFrame title={t.byIntent}>
-              {intents.length ? <ColumnChart rows={intents} name={t.chartCount} /> : <p className="admin-muted">{t.none}</p>}
+              {intents.length ? <ColumnChart rows={intents} name={t.chartCount} axis={axis} grid={chart.grid} /> : <p className="admin-muted">{t.none}</p>}
             </ChartFrame>
           </div>
           <div className="admin-wide">
@@ -190,11 +182,11 @@ function Stat({ label, value, detail, color }) {
   )
 }
 
-function ColumnChart({ rows, name }) {
+function ColumnChart({ rows, name, axis, grid }) {
   return (
     <ResponsiveContainer width="100%" height={260}>
       <BarChart data={rows} margin={{ top: 22, right: 8, left: 0, bottom: 4 }}>
-        <CartesianGrid vertical={false} />
+        <CartesianGrid vertical={false} stroke={grid} />
         <XAxis dataKey="name" interval={0} {...axis} />
         <YAxis allowDecimals={false} width={32} {...axis} />
         <Tooltip content={ChartTooltip} />
@@ -202,7 +194,7 @@ function ColumnChart({ rows, name }) {
           {rows.map((row) => (
             <Cell key={row.key} fill={row.fill} />
           ))}
-          <LabelList dataKey="count" position="top" />
+          <LabelList dataKey="count" position="top" fill={axis.tick.fill} />
         </Bar>
       </BarChart>
     </ResponsiveContainer>

@@ -7,10 +7,13 @@ ORION is a Final Year Project at COMSATS University Islamabad (BS Software Engin
 2023–2027). Customers will reach it in two ways: a chat box on the business website, and an
 ordinary phone call. The web chat is being built first.
 
-> **Current phase: Development, web chat stage** (as of 9 December 2026).
+> **Current phase: Development, web chat stage** (as of 10 December 2026, demo day).
 > The website chat is connected to the server, so customers' questions go to the real answer
-> engine. It was tested in a browser in English, Urdu and Roman Urdu. The chat demo is planned for 10 December 2026, and phone calls come
-> after it. See [Where the project is now](#where-the-project-is-now).
+> engine. It was tested in a browser in English, Urdu and Roman Urdu. A public demo also runs on
+> Amazon Lightsail (`http://3.110.215.59`). Phone calls come after the chat demo. See
+> [Where the project is now](#where-the-project-is-now) and
+> [Infrastructure and deployment](docs/architecture/infrastructure.md) ·
+> [Lightsail deploy guide](docs/architecture/ORION_Lightsail_Deploy_Guide.md).
 
 ## The team
 
@@ -58,31 +61,43 @@ products and services.
 Suppose a customer asks, "What is the yearly fee for this card?"
 
 1. ORION hides any private data in the message.
-2. If the customer asked for a person, the chat goes to an operator.
-3. Otherwise, a first AI call works out the topic and rewrites the message as a clear search
+2. If the customer asked for a person, ORION saves a case. An operator signs in, takes the chat and
+   replies in it, then ends it or gives it back to ORION.
+3. If a new chat starts with the same words as an earlier first question, ORION gives the saved,
+   already checked answer at once.
+4. Otherwise, a first AI call works out the topic and rewrites the message as a clear search
    question.
-4. ORION searches the documents by meaning.
-5. A second AI call writes an answer using only the passages that were found.
-6. ORION checks every number in that answer. If one is not in the documents, it tries once
-   more. If the check fails again, it says it cannot confirm the answer.
+5. ORION searches the documents by meaning.
+6. A second AI call writes an answer using only the passages that were found. If the documents
+   give different answers for a choice the customer has not named (Conventional or Islamic, for
+   example), ORION asks one short clarifying question instead.
+7. ORION checks every number in the answer, line by line, and shows each line as soon as it passes.
+   If a number is not in the documents, it stops, writes the answer once more, and replaces what was
+   shown. If the check fails again, the chat goes to a person.
 
 ```mermaid
 flowchart TD
     A[Customer asks a question] --> B[Hide private data]
     B --> C{Asked for a person?}
-    C -- yes --> H[Hand over to an operator]
-    C -- no --> D[Understand the question<br/>AI call 1]
+    C -- yes --> H[Save a case; an operator<br/>takes over the chat]
+    C -- no --> K{Same first question<br/>answered before?}
+    K -- yes --> I
+    K -- no --> D[Understand the question<br/>AI call 1]
     D --> E[Search the business documents]
     E --> F[Write the answer<br/>AI call 2]
+    F -- choice not named --> CQ[Ask one<br/>clarifying question]
     F --> G{Every number found<br/>in the documents?}
-    G -- yes --> I[Send the answer and keep<br/>its sources for the admin]
+    G -- yes --> I[Show it line by line; keep<br/>its sources for the admin]
     G -- no, first time --> R[Rewrite once, using<br/>only the passages]
     R --> G
-    G -- no, second time --> J[Say it cannot be confirmed<br/>and offer a person]
+    G -- no, second time --> H
 ```
 
 ORION also hands the chat over for sensitive topics such as fraud, or when it fails to confirm
-an answer twice in a row.
+an answer twice in a row. When the documents do not hold the answer, it says it cannot confirm it.
+
+After a chat ends, ORION writes a short summary for staff and puts the chat on the list for grading.
+90 days later it removes the chat's words and keeps only the numbers.
 
 ## How the parts fit together
 
@@ -94,8 +109,8 @@ flowchart LR
     C -.-> T[Phone channel]
     W --> S[Server<br/>Python, FastAPI]
     T -.-> S
-    O([Operator and<br/>administrator]) --> AD[Admin page<br/>sample data]
-    AD -.-> S
+    O([Operator and<br/>administrator]) --> AD[Admin page<br/>part real data]
+    AD --> S
     S --> P[Answer engine]
     P --> Q[(Qdrant<br/>document search)]
     P --> AI[AI models<br/>Azure Foundry]
@@ -105,8 +120,9 @@ flowchart LR
 
 ## Where the project is now
 
-The project plan has six phases. We are in the fourth, working on its first milestone (30% of
-the implementation): the server, sessions, and document search.
+The project plan has six phases. We are in the fourth: the web chat, staff tools, and a live
+Lightsail demo. Details of the host and the GitHub Action are in
+[docs/architecture/infrastructure.md](docs/architecture/infrastructure.md).
 
 ```mermaid
 flowchart LR
@@ -120,50 +136,57 @@ flowchart LR
 
 | Part | State |
 |---|---|
-| Answer engine: search, sources, number check, one retry | Works with the real AI; a typical answer takes about 5 seconds |
+| Answer engine: search, sources, number check, one retry | Works with the real AI; half the answers take 4.75 s or less, 9 in 10 take 8.5 s or less ([report](docs/perf/2026-12-10-saved-chats-and-answer-cache.md)) |
+| Answer cache | A repeated first question is answered at once ([F010](docs/implementation/features/F010-answer-cache.md)) |
+| Answer shown line by line | Built; each line is checked first. Saves 0.27 s (P50), up to 3 s on long answers ([F012](docs/implementation/features/F012-stream-the-answer.md), [report](docs/perf/2026-12-10-streaming-and-clarifying.md)) |
+| Clarifying question | Built; asked on broad questions such as "I want to open an account", not yet on every ambiguous fee ([F013](docs/implementation/features/F013-clarifying-question.md)) |
 | Hiding private data | Built and tested |
 | Rules for handing over to a person | Built and tested |
 | Landing page and chat widget | Built ([F006](docs/implementation/features/F006-frontend-polish-sea-background.md)) |
 | Storing the bank documents for search | Done: all 15 chapters, 157 documents |
 | Bank AL Habib instructions for the AI | In use, word for word except the name ORION ([F001](docs/implementation/features/F001-use-bahl-prompts-unchanged.md)) |
-| Remembering and saving conversations | Built, with a short summary of each finished chat for staff ([F008](docs/implementation/features/F008-chat-summaries.md)) |
+| Remembering and saving conversations | Built; old chats are anonymised after 90 days, with a short summary of each finished chat for staff ([F008](docs/implementation/features/F008-chat-summaries.md)) |
 | Daily logs, without customers' messages | Built |
 | Live connection between widget and server | Built ([F005](docs/implementation/features/F005-live-chat-websocket.md)) and tested in a browser |
-| Admin page | Screens built, with sample data and sample logins; not connected to the server |
-| Operator takeover | Screen built with sample data; does not work yet |
+| Admin page | Real staff logins; 7 screens show real data, 4 show sample data |
+| Uploading the business's documents | Built: upload, background loading, versions, rollback and delete ([F011](docs/implementation/features/F011-admin-knowledge-upload.md), [F014](docs/implementation/features/F014-knowledge-versions-and-word-search.md)) |
+| Search by exact words | Built, switched off until the owner decides ([comparison](docs/perf/2026-12-10-word-search.md)) |
+| Operator takeover | Built: an operator takes the chat and replies; works on the live host; not yet covered by tests |
+| Public Lightsail demo | Live at `http://3.110.215.59`; deploy Action on `main` ([guide](docs/architecture/infrastructure.md)) |
 | Speed and quality measurements | [40 fee answers all right, and faster than Orion-3](docs/testing/2026-12-09-answer-length-and-speed.md); full benchmark not built |
 | Phone calls | Starts after the chat demo |
 
-**What stands between us and the demo:** a rehearsal. Details are in
+**What stands between us and a smooth demo:** a rehearsal, HTTPS for the public host, and the
+three GitHub Action secrets if automatic deploy is not finished. Details are in
 [`docs/known-issues.md`](docs/known-issues.md) and
 [`docs/architecture/current-state.md`](docs/architecture/current-state.md).
 
 ### Module progress
 
-About 30% of all modules together (9 December 2026). These are estimates of how many SRS features work today.
+About 41% of all modules together (10 December 2026). These are estimates of how many SRS features work today.
 [Details per module](docs/architecture/current-state.md#srs-modules).
 
 | Module | Done |
 |---|---|
-| 1. Web chat widget | 55% |
+| 1. Web chat widget | 65% |
 | 2. Phone channel | 0% |
 | 3. Voice activation | 0% |
 | 4. Speech (STT and TTS) | 0% |
 | 5. Sentiment | 0% |
 | 6. Semantic analysis | 30% |
-| 7. AI orchestrator | 60% |
-| 8. Documents and search | 50% |
-| 9. Sessions and memory | 80% |
-| 10. Escalation | 25% |
-| 11. Admin dashboard | 15% |
+| 7. AI orchestrator | 75% |
+| 8. Documents and search | 65% |
+| 9. Sessions and memory | 95% |
+| 10. Escalation | 65% |
+| 11. Admin dashboard | 60% |
 
 ### What comes next
 
-1. **Now:** rehearse the chat demo of 10 December.
-2. **Next step, Module 10 (simple version):** when a customer asks for a person, save a case and show staff
-   the list. Today nobody sees these customers.
-3. **Module 11:** real staff logins, then real chats, sources and cases in the admin page.
-4. **Module 10 (full version):** an operator replies inside the chat.
+1. **Now:** rehearse the chat demo of 10 December, including the operator takeover.
+2. **Before more real use:** set the staff login secret on the live server and test the staff side.
+3. **Module 11:** grading and the evaluation screens; the Knowledge page should follow a load until it is done.
+4. **Modules 7 and 8:** a local model (Ollama) for presentations, prompt-injection tests, fix the
+   wrong-product answer and build the benchmark.
 5. **Modules 5, 4, 2 and 3:** detecting upset customers, speech, the phone channel and voice activation. The
    phone will use the same answer engine, with a speech model trained on Pakistani speech.
 

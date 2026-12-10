@@ -12,12 +12,12 @@ SOURCES_TTL_S = 24 * 60 * 60
 # "SOURCES: ..." at the end of a line: on its own line, or glued to the last
 # sentence/cell ("...at ORION. SOURCES: none"). Mid-line only the
 # upper-case label the prompt asks for counts; any case at the line start. At
-# least one id (also as "[Source 2]"), "none" or "unavailable" must follow, so answer text like
+# least one id (also as "[Source 2]"), "none", "unavailable" or "clarify" must follow, so answer text like
 # "Sources: salary" or a "**Funding sources:**" heading is kept.
 _ID_CHAR = r"(?:[\s*_,.\[\]]|(?i:source))"
 _SOURCES_TAIL = re.compile(
     r"(?:^[\s*_]*(?i:sources)|\s*[*_]*\bSOURCES)[\s*_]*:"
-    rf"({_ID_CHAR}*\d(?:{_ID_CHAR}|\d)*|[\s*_]*(?i:none|unavailable)[\s*_.]*)$"
+    rf"({_ID_CHAR}*\d(?:{_ID_CHAR}|\d)*|[\s*_]*(?i:none|unavailable|clarify)[\s*_.]*)$"
 )
 _SOURCE_LABEL = re.compile(r" ?\[Source \d+\]", re.IGNORECASE)
 

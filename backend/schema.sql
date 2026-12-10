@@ -10,7 +10,8 @@ CREATE TABLE IF NOT EXISTS conversations (
     last_active_at TIMESTAMPTZ NOT NULL,
     ended_at TIMESTAMPTZ,
     summary TEXT,
-    summarized_at TIMESTAMPTZ
+    summarized_at TIMESTAMPTZ,
+    anonymized_at TIMESTAMPTZ
 );
 
 CREATE INDEX IF NOT EXISTS ix_conversations_business_id ON conversations (business_id);
@@ -94,6 +95,50 @@ CREATE TABLE IF NOT EXISTS callback_attempts (
 
 CREATE INDEX IF NOT EXISTS ix_callback_attempts_callback_id ON callback_attempts (callback_id);
 
+CREATE TABLE IF NOT EXISTS grading_jobs (
+    id SERIAL PRIMARY KEY,
+    conversation_id UUID NOT NULL UNIQUE REFERENCES conversations (id),
+    status VARCHAR(16) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS knowledge_documents (
+    id UUID PRIMARY KEY,
+    business_id VARCHAR(64) NOT NULL,
+    title VARCHAR(255) NOT NULL,
+    filename VARCHAR(255) NOT NULL,
+    topic VARCHAR(64) NOT NULL,
+    file_type VARCHAR(16) NOT NULL,
+    size_bytes INTEGER NOT NULL,
+    checksum VARCHAR(64) NOT NULL,
+    status VARCHAR(16) NOT NULL DEFAULT 'Active',
+    version INTEGER NOT NULL DEFAULT 1,
+    uploader VARCHAR(120) NOT NULL DEFAULT '',
+    uploaded_at TIMESTAMPTZ NOT NULL,
+    chunk_count INTEGER,
+    error TEXT,
+    storage_relpath VARCHAR(512) NOT NULL,
+    managed BOOLEAN NOT NULL DEFAULT TRUE
+);
+
+CREATE INDEX IF NOT EXISTS ix_knowledge_documents_business_id ON knowledge_documents (business_id);
+CREATE INDEX IF NOT EXISTS ix_knowledge_documents_topic ON knowledge_documents (topic);
+CREATE INDEX IF NOT EXISTS ix_knowledge_documents_checksum ON knowledge_documents (checksum);
+
+CREATE TABLE IF NOT EXISTS knowledge_document_versions (
+    id SERIAL PRIMARY KEY,
+    document_id UUID NOT NULL REFERENCES knowledge_documents (id),
+    version INTEGER NOT NULL,
+    checksum VARCHAR(64) NOT NULL,
+    status VARCHAR(16) NOT NULL DEFAULT 'Active',
+    size_bytes INTEGER NOT NULL,
+    uploaded_at TIMESTAMPTZ NOT NULL,
+    storage_relpath VARCHAR(512) NOT NULL,
+    chunk_count INTEGER
+);
+
+CREATE INDEX IF NOT EXISTS ix_knowledge_document_versions_document_id ON knowledge_document_versions (document_id);
+
 INSERT INTO alembic_version (version_num)
-SELECT '0003'
+SELECT '0005'
 WHERE NOT EXISTS (SELECT 1 FROM alembic_version);

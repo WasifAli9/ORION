@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
+import { KeyRound, RotateCcw, UserCheck, UserX } from 'lucide-react'
 import { staffFetch } from '../api'
 import { directory, markPasswordReset, readSession, saveStaffAccount, setStaffActive, staffName } from '../session'
-import { ConfirmDialog, PageHeader, StatusPill } from '../ui'
+import { ConfirmDialog, IconButton, PageHeader, StatusPill } from '../ui'
 import { fill, useAdminCopy, usePortal } from '../portal'
 
 const TABS = ['prompt', 'rules', 'policy', 'widget', 'voice', 'retention', 'staff', 'history']
@@ -332,32 +333,32 @@ export default function Settings() {
                       <StatusPill tone={account.active ? 'success' : 'warning'}>{account.active ? t.activeLabel : t.inactiveLabel}</StatusPill>
                     </td>
                     <td className="admin-row">
-                      <button
-                        type="button"
-                        className="admin-btn admin-btn-ghost"
+                      <IconButton
+                        icon={KeyRound}
+                        label={t.resetPassword}
                         onClick={() => {
                           markPasswordReset(account.email)
                           setNotice(t.resetDone)
                           remember(t.resetPassword)
                         }}
-                      >
-                        {t.resetPassword}
-                      </button>
+                      />
                       {account.active ? (
-                        <button type="button" className="admin-btn admin-btn-danger" onClick={() => setDeactivateEmail(account.email)}>
-                          {t.deactivate}
-                        </button>
+                        <IconButton
+                          icon={UserX}
+                          label={t.deactivate}
+                          tone="danger"
+                          onClick={() => setDeactivateEmail(account.email)}
+                        />
                       ) : (
-                        <button
-                          type="button"
-                          className="admin-btn"
+                        <IconButton
+                          icon={UserCheck}
+                          label={t.reactivate}
+                          tone="primary"
                           onClick={() => {
                             setStaffActive(account.email, true)
                             refreshStaff()
                           }}
-                        >
-                          {t.reactivate}
-                        </button>
+                        />
                       )}
                     </td>
                   </tr>
@@ -379,15 +380,13 @@ export default function Settings() {
                     {item.at} · {t.changedBy}
                   </span>
                 </span>
-                <button
-                  type="button"
-                  className="admin-btn admin-btn-ghost"
+                <IconButton
+                  icon={RotateCcw}
+                  label={t.restore}
                   onClick={() => {
                     setNotice(t.saved)
                   }}
-                >
-                  {t.restore}
-                </button>
+                />
               </li>
             ))}
           </ul>

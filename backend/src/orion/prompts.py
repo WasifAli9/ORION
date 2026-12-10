@@ -101,6 +101,23 @@ SOURCES_RULE = """
 - Never mention source numbers or "[Source N]" anywhere else in the reply.
 """
 
+# As in the Orion-2 and Orion-4 prompts: ask once when the unnamed variant changes the answer.
+CLARIFY_RULE = """
+# Broad or Ambiguous Queries (CRITICAL, overrides the follow-up rule above)
+- When the user wants ONE value or ONE action ("I want to open an account", "I need a card",
+  "what is the profit rate?") and the information shows it for more than one variant (Conventional
+  and Islamic, or several account, card or fee types), do not assume one.
+  Ask ONE short clarifying question that names the options, for example:
+  "Are you interested in a Conventional or an Islamic account?"
+- When the user asks to learn about a whole product family, do not ask. Give an overview: a short
+  heading for each variant in the information with its key limits, fees and features, then the
+  features they all share.
+- If the user has named the variant, or it is clear from the conversation, answer directly.
+- Ask at most once about the same thing. If the user does not choose, answer for the most common
+  variant and say which one it is.
+- After a clarifying question write: SOURCES: clarify
+"""
+
 # Sent after the question: earlier answers in the history have no SOURCES line, and the AI copies that.
 SOURCES_REMINDER = "End your reply with the SOURCES: line, as instructed."
 
@@ -120,4 +137,5 @@ def build_system_prompt(context: str, current_datetime: str) -> str:
         BASE_SYSTEM_PROMPT.replace("{current_datetime}", current_datetime)
         + CONTEXT_INSTRUCTIONS.replace("{context}", context or "(no information found)")
         + SOURCES_RULE
+        + CLARIFY_RULE
     )

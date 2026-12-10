@@ -8,10 +8,10 @@ const PARTS = [
   { k: 'check', name: 'orbitCheck', body: 'orbitCheckBody', href: '#how' },
   { k: 'human', name: 'orbitHuman', body: 'orbitHumanBody', href: '#support' },
   { k: 'lang', name: 'orbitLang', body: 'orbitLangBody', href: '#top' },
-  { k: 'packages', name: 'orbitPackages', body: 'orbitPackagesBody', href: '#packages' },
-  { k: 'billing', name: 'orbitBilling', body: 'orbitBillingBody', href: '#billing' },
-  { k: 'coverage', name: 'orbitCoverage', body: 'orbitCoverageBody', href: '#coverage' },
-  { k: 'privacy', name: 'orbitPrivacy', body: 'orbitPrivacyBody', href: '#privacy' },
+  { k: 'docs', name: 'orbitDocs', body: 'orbitDocsBody', href: '#how' },
+  { k: 'abstain', name: 'orbitAbstain', body: 'orbitAbstainBody', href: '#how' },
+  { k: 'sample', name: 'orbitSample', body: 'orbitSampleBody', href: '#trust' },
+  { k: 'privacy', name: 'orbitPrivacy', body: 'orbitPrivacyBody', href: '#trust' },
 ]
 
 const INCLINATION = [0.06, -0.14, 0.11, -0.07, 0.17, -0.12, 0.08, -0.04, 0.13, -0.09]
@@ -92,15 +92,20 @@ function drawRing(ctx, view, body, side) {
     const onThisSide = (side < 0 && depth > 0) || (side > 0 && depth <= 0)
     if (onThisSide) {
       const lit = view.lit === body.k
-      let alpha = lit ? 0.55 : body.big ? 0.3 : 0.11
-      if (depth > 0) alpha *= 0.55
+      const dark = document.documentElement.classList.contains('dark')
+      let alpha = lit ? 0.72 : body.big ? 0.48 : dark ? 0.22 : 0.28
+      if (depth > 0) alpha *= 0.65
       const gap = ((body.th - theta) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2)
       if (gap < 0.9) alpha += (1 - gap / 0.9) * (body.big ? 0.5 : 0.35)
       ctx.strokeStyle = body.big
         ? `rgba(255,199,102,${alpha})`
         : lit
-          ? `rgba(236,227,208,${alpha})`
-          : `rgba(200,210,220,${alpha})`
+          ? dark
+            ? `rgba(236,227,208,${alpha})`
+            : `rgba(1,55,101,${alpha})`
+          : dark
+            ? `rgba(200,210,220,${alpha})`
+            : `rgba(48,68,91,${alpha})`
       ctx.beginPath()
       ctx.moveTo(previous.x, previous.y)
       ctx.lineTo(point.x, point.y)
@@ -145,14 +150,20 @@ function drawPlanet(ctx, view, body, point, sun) {
   ctx.arc(point.x, point.y, radius * 2.6, 0, Math.PI * 2)
   ctx.fill()
   const lit = view.lit === body.k
-  ctx.strokeStyle = lit ? 'rgba(236,227,208,0.9)' : 'rgba(207,226,243,0.35)'
-  ctx.lineWidth = 1
+  const dark = document.documentElement.classList.contains('dark')
+  ctx.strokeStyle = lit
+    ? 'rgba(180,154,102,0.95)'
+    : dark
+      ? 'rgba(207,226,243,0.45)'
+      : 'rgba(1,55,101,0.4)'
+  ctx.lineWidth = 1.25
   ctx.beginPath()
   ctx.arc(point.x, point.y, radius + 4.5, 0, Math.PI * 2)
   ctx.stroke()
   if (view.w >= 700 && !body.hide) {
     const direction = point.x < view.cx ? -1 : 1
-    ctx.strokeStyle = 'rgba(160,170,180,0.35)'
+    const dark = document.documentElement.classList.contains('dark')
+    ctx.strokeStyle = dark ? 'rgba(232,228,218,0.4)' : 'rgba(23,38,61,0.35)'
     ctx.beginPath()
     ctx.moveTo(point.x + direction * radius * 0.8, point.y - radius * 0.8)
     ctx.lineTo(point.x + direction * 24, point.y - 30)
@@ -200,24 +211,73 @@ function clearBlack(image) {
 function markSize(view, center) {
   const source = view.mark
   if (!source?.width) return null
-  const height = Math.min(view.h * 0.34, Math.max(112, view.scale * 0.46 * center.k))
+  const dark = document.documentElement.classList.contains('dark')
+  const height = dark
+    ? Math.min(view.h * 0.18, Math.max(72, view.scale * 0.26 * center.k))
+    : Math.min(view.h * 0.28, Math.max(96, view.scale * 0.38 * center.k))
   return { width: height * (source.width / source.height), height }
+}
+
+function drawSpherePlate(ctx, cx, cy, radius) {
+  const hx = cx - radius * 0.32
+  const hy = cy - radius * 0.38
+
+  const body = ctx.createRadialGradient(hx, hy, radius * 0.05, cx + radius * 0.12, cy + radius * 0.18, radius)
+  body.addColorStop(0, 'rgba(255,252,245,1)')
+  body.addColorStop(0.28, 'rgba(242,236,224,0.98)')
+  body.addColorStop(0.62, 'rgba(214,200,172,0.96)')
+  body.addColorStop(0.86, 'rgba(156,138,108,0.94)')
+  body.addColorStop(1, 'rgba(92,78,58,0.9)')
+  ctx.fillStyle = body
+  ctx.beginPath()
+  ctx.arc(cx, cy, radius, 0, Math.PI * 2)
+  ctx.fill()
+
+  const gloss = ctx.createRadialGradient(hx, hy, 0, hx, hy, radius * 0.55)
+  gloss.addColorStop(0, 'rgba(255,255,255,0.72)')
+  gloss.addColorStop(0.35, 'rgba(255,255,255,0.22)')
+  gloss.addColorStop(1, 'rgba(255,255,255,0)')
+  ctx.fillStyle = gloss
+  ctx.beginPath()
+  ctx.arc(cx, cy, radius, 0, Math.PI * 2)
+  ctx.fill()
+
+  const rim = ctx.createRadialGradient(cx, cy, radius * 0.72, cx, cy, radius)
+  rim.addColorStop(0, 'rgba(255,255,255,0)')
+  rim.addColorStop(0.7, 'rgba(255,255,255,0)')
+  rim.addColorStop(0.9, 'rgba(232,214,176,0.35)')
+  rim.addColorStop(1, 'rgba(120,98,68,0.55)')
+  ctx.fillStyle = rim
+  ctx.beginPath()
+  ctx.arc(cx, cy, radius, 0, Math.PI * 2)
+  ctx.fill()
+
+  ctx.strokeStyle = 'rgba(180,154,102,0.4)'
+  ctx.lineWidth = 1.25
+  ctx.beginPath()
+  ctx.arc(cx, cy, radius - 0.5, 0, Math.PI * 2)
+  ctx.stroke()
 }
 
 function drawCore(ctx, view, front) {
   const center = project(0, 0, 0, view)
   const size = markSize(view, center)
   const glowRadius = size ? Math.max(size.width, size.height) * 0.55 : view.scale * 0.28
+  const dark = document.documentElement.classList.contains('dark')
   if (!front) {
     const glow = ctx.createRadialGradient(center.x, center.y, glowRadius * 0.12, center.x, center.y, glowRadius)
-    glow.addColorStop(0, 'rgba(245,165,36,0.2)')
-    glow.addColorStop(0.5, 'rgba(180,154,102,0.07)')
+    glow.addColorStop(0, dark ? 'rgba(245,165,36,0.28)' : 'rgba(245,165,36,0.2)')
+    glow.addColorStop(0.5, dark ? 'rgba(180,154,102,0.12)' : 'rgba(180,154,102,0.07)')
     glow.addColorStop(1, 'rgba(245,165,36,0)')
     ctx.fillStyle = glow
     ctx.beginPath()
     ctx.arc(center.x, center.y, glowRadius, 0, Math.PI * 2)
     ctx.fill()
   } else if (size) {
+    if (dark) {
+      const radius = Math.max(size.width, size.height) * 0.48
+      drawSpherePlate(ctx, center.x, center.y, radius)
+    }
     ctx.drawImage(view.mark, center.x - size.width / 2, center.y - size.height / 2, size.width, size.height)
   }
   const box = size
@@ -423,9 +483,12 @@ export default function ModuleOrbit({ t, onOpenChat }) {
   const current = PARTS.find((part) => part.k === selected) || null
 
   return (
-    <section className="orbit" id="parts" aria-label={t.orbitTitle}>
+    <section className="orbit orbit-band land-section band-mid reveal" id="parts" aria-labelledby="orbit-title">
       <div className="orbit-head">
-        <h2 className="font-display">{t.orbitTitle}</h2>
+        <p className="land-eyebrow orbit-eyebrow">{t.orbitEyebrow}</p>
+        <h2 id="orbit-title" className="font-display">
+          {t.orbitTitle}
+        </h2>
         <p>{t.orbitBody}</p>
       </div>
       <div className="galaxy">
@@ -446,11 +509,12 @@ export default function ModuleOrbit({ t, onOpenChat }) {
               }}
               type="button"
               className={`galaxy-planet${part.big ? ' is-big' : ''}${selected === part.k ? ' is-on' : ''}`}
+              aria-label={t[part.name]}
               aria-pressed={selected === part.k}
               onClick={() => setSelected(part.k)}
             >
-              <span className="galaxy-hit" />
-              <span className="galaxy-label">
+              <span className="galaxy-hit" aria-hidden="true" />
+              <span className="galaxy-label" aria-hidden="true">
                 <em>{String(index + 1).padStart(2, '0')}</em>
                 <b>{t[part.name]}</b>
               </span>

@@ -49,10 +49,8 @@ Migration `0002`: `conversations.summary`, `conversations.summarized_at`, `messa
 
 ## Not in this ticket
 
-| Remaining in Module 9 | Needed first |
-|---|---|
-| Grading queue (FR19.3) | Scoring rules, and the grading itself (Module 11) |
-| Daily clean-up of old chats (FR19.5) | The owner decides how long chats are kept |
+The grading queue (FR19.3) and the anonymising of old chats (FR19.5) were added later (F009), in
+`retention.py`, with tests in `backend/tests/test_retention.py`. The grading itself belongs to Module 11.
 
 ## Test Cases
 

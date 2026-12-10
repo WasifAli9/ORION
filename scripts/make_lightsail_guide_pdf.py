@@ -1,6 +1,11 @@
-"""Build Requirements/ORION_Lightsail_Deploy_Guide.pdf."""
+"""Build ORION_Lightsail_Deploy_Guide.pdf into Requirements/ and docs/architecture/.
+
+The editable Markdown twin is docs/architecture/ORION_Lightsail_Deploy_Guide.md.
+Keep that file in sync when this script's wording changes.
+"""
 
 from pathlib import Path
+from shutil import copy2
 
 from reportlab.lib.colors import HexColor
 from reportlab.lib.pagesizes import A4
@@ -8,8 +13,11 @@ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph, Preformatted, SimpleDocTemplate
 
-out = Path(__file__).resolve().parents[1] / "Requirements" / "ORION_Lightsail_Deploy_Guide.pdf"
+root = Path(__file__).resolve().parents[1]
+out = root / "Requirements" / "ORION_Lightsail_Deploy_Guide.pdf"
+docs_out = root / "docs" / "architecture" / "ORION_Lightsail_Deploy_Guide.pdf"
 out.parent.mkdir(parents=True, exist_ok=True)
+docs_out.parent.mkdir(parents=True, exist_ok=True)
 
 doc = SimpleDocTemplate(
     str(out),
@@ -258,4 +266,6 @@ curl -s http://127.0.0.1:6340/collections"""
 p("End of guide. Update the public IP in this document if Lightsail assigns a new address.")
 
 doc.build(story)
+copy2(out, docs_out)
 print(f"wrote {out} ({out.stat().st_size} bytes)")
+print(f"wrote {docs_out} ({docs_out.stat().st_size} bytes)")

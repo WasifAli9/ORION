@@ -1,22 +1,20 @@
 import { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { Eye, EyeOff } from 'lucide-react'
 import { IconChat, IconShield, IconUser } from '../components/Icons'
-import ThemeButton from '../components/ThemeButton'
-import { copy } from '../i18n'
 import { canAccess } from './nav'
-import { useAdminCopy, usePortal } from './portal'
+import { useAdminCopy } from './portal'
 import { staffLogin } from './api'
 import { homeFor, readSession, saveStaffSession } from './session'
 
 export default function StaffLogin() {
-  const { locale, setLocale, theme, resolved, onTheme } = usePortal()
   const t = useAdminCopy()
-  const publicCopy = copy[locale]
   const navigate = useNavigate()
   const location = useLocation()
   const existing = readSession()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -46,19 +44,9 @@ export default function StaffLogin() {
           className="glass-card login-form rounded-card p-6 sm:p-8"
           onSubmit={submit}
         >
-          <div className="mb-5 flex items-center justify-between gap-3">
+          <div className="mb-5">
             <span className="logo-plate">
               <img className="logo-plate-mark" src="/logo.webp" alt="ORION" />
-            </span>
-            <span className="flex items-center gap-2">
-              <button
-                type="button"
-                className="rounded-full border border-line px-3 py-1 text-xs font-semibold text-navy"
-                onClick={() => setLocale(locale === 'en' ? 'ur' : 'en')}
-              >
-                {publicCopy.otherLang}
-              </button>
-              <ThemeButton mode={theme} resolved={resolved} onTheme={onTheme} t={publicCopy} />
             </span>
           </div>
           <h1 className="font-display text-3xl text-navy">{t.loginTitle}</h1>
@@ -80,14 +68,25 @@ export default function StaffLogin() {
           </label>
           <label className="mt-4 block text-sm font-semibold text-navy">
             {t.password}
-            <input
-              className="admin-input mt-1"
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              required
-            />
+            <span className="relative mt-1 block">
+              <input
+                className="admin-input pe-11"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="current-password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                required
+              />
+              <button
+                type="button"
+                className="absolute end-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full text-navy/70 transition hover:bg-navy/5 hover:text-navy"
+                onClick={() => setShowPassword((open) => !open)}
+                aria-label={showPassword ? t.hidePassword : t.showPassword}
+                aria-pressed={showPassword}
+              >
+                {showPassword ? <EyeOff size={18} strokeWidth={1.75} aria-hidden="true" /> : <Eye size={18} strokeWidth={1.75} aria-hidden="true" />}
+              </button>
+            </span>
           </label>
           <button type="submit" className="login-submit mt-6 w-full rounded-control px-4 py-3" disabled={busy}>
             {t.signIn}
