@@ -60,6 +60,7 @@ now use ORION's own code. Run them from `backend/`, for example
 | `smoke_test_foundry.py` | Whether the AI keys and models work. **Run this first when keys arrive.** | 2 or 3 |
 | `probe_followups.py` | Whether "and the replacement fee?" keeps the earlier product | 5 |
 | `probe_answers.py` | Whether a bad answer comes from the search or from the writing | `retrieve`: none, or 1 per question with `--classify`. `generate`: 1 or 2 per question |
+| `latency_report.py` | P50, P90 and P95 of every step for all saved replies | none |
 | `chat_cli.py` | What happens on each turn of a chat, without the website | usually 2 per question |
 | `generate_descriptions.py` | Drafts a description of each topic | 1 per topic, none with `--tree-only` |
 | `generate_questions.py` | Drafts test questions in English, Urdu or Roman Urdu | 1 per topic |

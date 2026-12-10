@@ -7,7 +7,7 @@ ORION is a Final Year Project at COMSATS University Islamabad (BS Software Engin
 2023–2027). Customers will reach it in two ways: a chat box on the business website, and an
 ordinary phone call. The web chat is being built first.
 
-> **Current phase: Development, web chat stage** (as of 10 December 2026).
+> **Current phase: Development, web chat stage** (as of 10 December 2026, demo day).
 > The website chat is connected to the server, so customers' questions go to the real answer
 > engine. It was tested in a browser in English, Urdu and Roman Urdu. The chat demo is planned for 10 December 2026, and phone calls come
 > after it. See [Where the project is now](#where-the-project-is-now).
@@ -58,31 +58,39 @@ products and services.
 Suppose a customer asks, "What is the yearly fee for this card?"
 
 1. ORION hides any private data in the message.
-2. If the customer asked for a person, the chat goes to an operator.
-3. Otherwise, a first AI call works out the topic and rewrites the message as a clear search
+2. If the customer asked for a person, ORION saves a case. An operator signs in, takes the chat and
+   replies in it, then ends it or gives it back to ORION.
+3. If a new chat starts with the same words as an earlier first question, ORION gives the saved,
+   already checked answer at once.
+4. Otherwise, a first AI call works out the topic and rewrites the message as a clear search
    question.
-4. ORION searches the documents by meaning.
-5. A second AI call writes an answer using only the passages that were found.
-6. ORION checks every number in that answer. If one is not in the documents, it tries once
-   more. If the check fails again, it says it cannot confirm the answer.
+5. ORION searches the documents by meaning.
+6. A second AI call writes an answer using only the passages that were found.
+7. ORION checks every number in that answer. If one is not in the documents, it tries once
+   more. If the check fails again, the chat goes to a person.
 
 ```mermaid
 flowchart TD
     A[Customer asks a question] --> B[Hide private data]
     B --> C{Asked for a person?}
-    C -- yes --> H[Hand over to an operator]
-    C -- no --> D[Understand the question<br/>AI call 1]
+    C -- yes --> H[Save a case; an operator<br/>takes over the chat]
+    C -- no --> K{Same first question<br/>answered before?}
+    K -- yes --> I
+    K -- no --> D[Understand the question<br/>AI call 1]
     D --> E[Search the business documents]
     E --> F[Write the answer<br/>AI call 2]
     F --> G{Every number found<br/>in the documents?}
     G -- yes --> I[Send the answer and keep<br/>its sources for the admin]
     G -- no, first time --> R[Rewrite once, using<br/>only the passages]
     R --> G
-    G -- no, second time --> J[Say it cannot be confirmed<br/>and offer a person]
+    G -- no, second time --> H
 ```
 
 ORION also hands the chat over for sensitive topics such as fraud, or when it fails to confirm
-an answer twice in a row.
+an answer twice in a row. When the documents do not hold the answer, it says it cannot confirm it.
+
+After a chat ends, ORION writes a short summary for staff and puts the chat on the list for grading.
+90 days later it removes the chat's words and keeps only the numbers.
 
 ## How the parts fit together
 
@@ -120,7 +128,8 @@ flowchart LR
 
 | Part | State |
 |---|---|
-| Answer engine: search, sources, number check, one retry | Works with the real AI; a typical answer takes about 5 seconds |
+| Answer engine: search, sources, number check, one retry | Works with the real AI; half the answers take 4.75 s or less, 9 in 10 take 8.5 s or less ([report](docs/perf/2026-12-10-saved-chats-and-answer-cache.md)) |
+| Answer cache | A repeated first question is answered at once ([F010](docs/implementation/features/F010-answer-cache.md)) |
 | Hiding private data | Built and tested |
 | Rules for handing over to a person | Built and tested |
 | Landing page and chat widget | Built ([F006](docs/implementation/features/F006-frontend-polish-sea-background.md)) |
@@ -151,7 +160,7 @@ About 38% of all modules together (10 December 2026). These are estimates of how
 | 4. Speech (STT and TTS) | 0% |
 | 5. Sentiment | 0% |
 | 6. Semantic analysis | 30% |
-| 7. AI orchestrator | 60% |
+| 7. AI orchestrator | 65% |
 | 8. Documents and search | 50% |
 | 9. Sessions and memory | 95% |
 | 10. Escalation | 65% |

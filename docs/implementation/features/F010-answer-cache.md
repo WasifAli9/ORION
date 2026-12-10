@@ -66,6 +66,7 @@ matched by words, not meaning (owner's choice, 2026-12-10), and in Redis instead
 |---|---|
 | Matching by meaning | Could give one card's fee for another card |
 | A setting to switch it off | Nobody asked for it yet |
+| Neo4j, as in Orion-3 | Owner kept Redis (2026-12-10): same speed, one service fewer to run and deploy |
 
 ## Files Affected
 

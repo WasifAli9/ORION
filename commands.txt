@@ -22,7 +22,8 @@ FIRST TIME ON A NEW COMPUTER
   cp backend/.env.example backend/.env      only if backend/.env does not exist; then fill it in
   ./run.sh                                  installs the packages and creates the tables
   (cd backend && uv run python scripts/data_ingestion.py)
-                                            stores the bank documents; costs money (Azure)
+                                            stores the bank documents; costs money (Azure);
+                                            also empties the answer cache
 
 
 START ONE PART ONLY
@@ -38,6 +39,7 @@ CHECK
   (cd backend && uv run python scripts/check_topics.py --stored)     are the documents stored?
   (cd backend && uv run python scripts/smoke_test_foundry.py)        do the AI keys work? (2 or 3 AI calls)
   (cd backend && uv run python scripts/chat_cli.py)           chat in the terminal (uses AI calls)
+  (cd backend && uv run python scripts/latency_report.py)     how fast the saved replies were (no AI calls)
 
 
 LOGS

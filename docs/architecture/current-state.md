@@ -7,8 +7,10 @@ review. Chat demo due 2026-12-10; voice comes after it (ADR-0004)._
 
 The chat widget on the website is connected to the server. Questions go to the answer engine, which
 answers from the bank's documents in English, Urdu and Roman Urdu. The chat is remembered and saved.
-A typical answer takes about 5 seconds, and a long one up to 11. ORION searches and answers like the
-live Orion-3, but faster ([report](../testing/2026-12-09-answer-length-and-speed.md)). Sources are kept for the admin panel; customers do not see them.
+Half of the answers take 4.75 seconds or less, and 9 in 10 take 8.5 seconds or less
+([speed report](../perf/2026-12-10-saved-chats-and-answer-cache.md)). A repeated first question is
+answered at once from the answer cache. ORION searches and answers like the live Orion-3, but faster
+([report](../testing/2026-12-09-answer-length-and-speed.md)). Sources are kept for the admin panel; customers do not see them.
 
 If a customer asks for a person, ORION saves a case. An operator can sign in, take the chat, reply, and
 give it back to the AI.
@@ -29,12 +31,46 @@ flowchart LR
     P --> V[Number check<br/>works]
 ```
 
+## How a question is answered
+
+```mermaid
+flowchart TD
+    Q[Customer message] --> M[Hide private data]
+    M --> E{Asks for a person,<br/>or a sensitive topic?}
+    E -- yes --> CASE[Save a case;<br/>an operator can take the chat]
+    E -- no --> F{Greeting or<br/>goodbye?}
+    F -- yes --> FIX[Set reply]
+    F -- no --> CA{First question, same words<br/>as a saved answer?}
+    CA -- yes --> HIT[Saved answer, 0 s]
+    CA -- no --> C1[AI call 1: pick the topic<br/>P50 1.5 s]
+    C1 --> S[Search 30 passages per topic<br/>P50 0.7 s]
+    S --> C2[AI call 2: write the answer<br/>P50 2.4 s]
+    C2 --> V{Every number in<br/>the passages?}
+    V -- yes --> OK[Reply; keep sources for staff;<br/>save first answers in the cache]
+    V -- no, once --> C2
+    V -- no, twice --> CASE
+```
+
+After the chat, once a minute: quiet chats are closed, finished chats get a summary and a grading job,
+and 90 days after a chat ends its words are removed.
+
+## Speed
+
+| Measure | Value | Report |
+|---|---|---|
+| Whole reply, P50 / P90 / P95 | 4.75 / 8.53 / 9.67 s (53 answers) | [2026-12-10](../perf/2026-12-10-saved-chats-and-answer-cache.md) |
+| Number check | 0.02 s at most | same |
+| Retry after a failed check | 1 in 72 replies, 2.8 s | same |
+| Repeated first question (cache) | 0.00 s instead of 7.81 s (1 question) | same |
+| Against the live Orion-3 | P50 5.1 s against 8.4 s | [2026-12-09](../testing/2026-12-09-answer-length-and-speed.md) |
+
 ## What to work on next
 
 | Order | Work | Why |
 |---|---|---|
 | 1 | **Set `STAFF_TOKEN_SECRET` on the live server** | The built-in default would let anyone forge an admin login |
 | 2 | **Rehearse the demo**, including the operator takeover, and lock Qdrant before using a shared network | The demo is on 10 December |
+| 2b | Show the answer line by line (streaming) | The biggest cut in felt waiting time; the cache helps only repeated questions |
 | 3 | Tests for the staff routes | Nothing tests staff login, cases, metrics or the operator socket |
 | 4 | **Module 11**: document upload, grading, evaluation screens | Five screens still show sample data |
 | 5 | Modules 7 and 8: fix the wrong-product answer, show answers line by line, build the benchmark | Quality and speed |
@@ -55,7 +91,7 @@ SRS work today. Screens with sample data count for little.
 | 4. Speech (STT and TTS) | 0% | | Everything, including the Urdu recordings |
 | 5. Sentiment | 0% | | Everything |
 | 6. Semantic analysis | 30% | Choosing the topic, rewriting the question | Entities, intent tests |
-| 7. AI orchestrator | 60% | Two AI calls, number check, one retry, handover | Local model (Ollama), clarifying questions |
+| 7. AI orchestrator | 65% | Two AI calls, number check, one retry, handover, answer cache | Local model (Ollama), clarifying questions |
 | 8. RAG and knowledge base | 50% | Loading, search, sources, number check | Document versions, upload, retrieval benchmark |
 | 9. Session and memory | 95% | Active and saved chats, summaries, grading queue, anonymising old chats | Linking records to evaluation runs (FE-6), which needs the evaluation runs of Module 11 |
 | 10. Escalation engine | 65% | Rules, cases, alerts, operator takeover, callbacks | Sentiment trigger, tests for the staff routes |
@@ -82,7 +118,7 @@ SRS work today. Screens with sample data count for little.
 | Search by meaning (Azure), as in Orion-3 | Works on the full data | `backend/src/orion/retrieval.py` |
 | Storing documents (F002) | Done: 157 documents, 4,271 chunks, 15 chapters | `backend/scripts/data_ingestion.py` |
 | Remembering active chats and saving conversations (F003) | Built, and used by the live chat | `backend/src/orion/sessions.py`, `backend/src/orion/db.py` |
-| Faster replies: open connections, backup address, warm-up (F004) | Built; a typical answer takes about 5 seconds | `backend/src/orion/llm.py` |
+| Faster replies: open connections, backup address, warm-up (F004) | Built; half the answers take 4.75 s or less | `backend/src/orion/llm.py` |
 | Chat summaries for staff (F008) | Built | `backend/src/orion/summary.py` |
 | Daily logs, without customers' messages | Built | `backend/src/orion/logs.py` |
 | Docker image | Not rebuilt since 2026-12-05, so it is out of date | `backend/Dockerfile` |
@@ -90,7 +126,9 @@ SRS work today. Screens with sample data count for little.
 
 ## Tests
 
-`cd backend && uv run pytest`: all 210 pass (2026-12-10). First real questions:
+`cd backend && uv run python scripts/latency_report.py` prints the speed of all saved replies.
+
+`cd backend && uv run pytest`: all 214 pass (2026-12-10). First real questions:
 [`../testing/2026-12-07-first-real-questions.md`](../testing/2026-12-07-first-real-questions.md).
 
 ## Open issues

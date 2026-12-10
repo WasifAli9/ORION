@@ -7,6 +7,15 @@ _Last updated: 2026-12-10._
 
 ## Open
 
+- **Nine in ten answers take up to 8.5 seconds, the slowest 14.2.** Most of it is the two AI calls; the
+  slowest used the backup address. Streaming would make the wait feel shorter. See the
+  [speed report](perf/2026-12-10-saved-chats-and-answer-cache.md).
+- **The grading queue fills only after the server restarts with the F009 code.** 20 closed chats are
+  waiting; `grading_jobs` is empty until then.
+- **Azure keys and database passwords were pasted into an AI chat on 2026-12-10.** Rotate the Azure keys.
+- **Four folder indexes were deleted in commit `0cd3ad3`**: `README.md` of `implementation/spikes/`,
+  `product_discovery/`, `releases/` and `tech_discovery/`. `/dispatch spike` and the release and discovery
+  skills add a line to those indexes. Restore them with `git checkout f59322f -- <path>` if still needed.
 - **A feature can be given to the wrong card.** In a long answer, ORION gave the Signature card's purchase
   protection to the Platinum card. The check covers numbers only.
 - **The bank's documents disagree on the Woman debit card.** Its page says supplementary cards have no extra
