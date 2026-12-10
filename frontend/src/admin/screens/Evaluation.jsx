@@ -1,6 +1,7 @@
 import { useState } from 'react'
+import { Download, FileJson, Plus, Upload } from 'lucide-react'
 import { COMPARISON, CONFIGS, DATASETS, SAMPLE_RUNS, SNAPSHOTS, cloneSample } from '../sampleData'
-import { PageHeader, StatusPill, sampleLine } from '../ui'
+import { IconButton, PageHeader, StatusPill, sampleLine } from '../ui'
 import { fill, useAdminCopy } from '../portal'
 
 function download(filename, contents, type) {
@@ -111,8 +112,8 @@ export default function Evaluation() {
             </li>
           ))}
         </ul>
-        <label className="admin-btn admin-btn-ghost">
-          {t.importSet}
+        <label className="admin-icon-btn" title={t.importSet} aria-label={t.importSet}>
+          <Upload size={16} strokeWidth={1.85} aria-hidden="true" />
           <input
             className="sr-only"
             type="file"
@@ -165,9 +166,7 @@ export default function Evaluation() {
             value={draftCriterion.weight}
             onChange={(event) => setDraftCriterion({ ...draftCriterion, weight: event.target.value })}
           />
-          <button type="submit" className="admin-btn">
-            {t.addCriterion}
-          </button>
+          <IconButton type="submit" icon={Plus} label={t.addCriterion} tone="primary" />
         </form>
         {weightError ? <p role="alert">{weightError}</p> : null}
       </section>
@@ -248,12 +247,8 @@ export default function Evaluation() {
       <section className="admin-card">
         <div className="admin-row">
           <h2 className="admin-card-title">{t.compare}</h2>
-          <button type="button" className="admin-btn admin-btn-ghost" onClick={() => exportResults('csv')}>
-            {t.exportCsvRun}
-          </button>
-          <button type="button" className="admin-btn admin-btn-ghost" onClick={() => exportResults('json')}>
-            {t.exportJson}
-          </button>
+          <IconButton icon={Download} label={t.exportCsvRun} onClick={() => exportResults('csv')} />
+          <IconButton icon={FileJson} label={t.exportJson} onClick={() => exportResults('json')} />
         </div>
         <p className="admin-muted">{t.compareNote}</p>
         <div className="admin-table-wrap">

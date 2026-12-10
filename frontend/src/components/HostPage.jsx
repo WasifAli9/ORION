@@ -1,17 +1,40 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import {
+  BookOpen,
+  Building2,
+  CreditCard,
+  Headset,
+  MessageSquare,
+  Phone,
+  Receipt,
+  Send,
+  Shield,
+  Smartphone,
+  WalletCards,
+} from 'lucide-react'
 import { business } from '../config'
 import { copy } from '../i18n'
-import { Headset, MapPinned, Package } from 'lucide-react'
 import { IconClose, IconMenu, IconPhone } from './Icons'
 import HowItWorks from './HowItWorks'
 import ModuleOrbit from './ModuleOrbit'
 import ThemeButton from './ThemeButton'
 
 const SECTION_LINKS = [
-  { href: '#packages', key: 'navPackages', icon: Package },
-  { href: '#coverage', key: 'navCoverage', icon: MapPinned },
+  { href: '#how', key: 'navHow', icon: BookOpen },
+  { href: '#topics', key: 'navTopics', icon: WalletCards },
+  { href: '#trust', key: 'navTrust', icon: Shield },
+  { href: '#channels', key: 'navChannels', icon: MessageSquare },
   { href: '#support', key: 'navSupport', icon: Headset },
+]
+
+const TOPICS = [
+  { key: 'accounts', icon: WalletCards },
+  { key: 'cards', icon: CreditCard },
+  { key: 'fees', icon: Receipt },
+  { key: 'branches', icon: Building2 },
+  { key: 'digital', icon: Smartphone },
+  { key: 'remit', icon: Send },
 ]
 
 export default function HostPage({ locale, onLocale, onOpenChat, theme, resolved, onTheme }) {
@@ -103,12 +126,7 @@ export default function HostPage({ locale, onLocale, onOpenChat, theme, resolved
           <div className="page-frame pb-3">
             <nav className="glass-card rounded-xl p-2" aria-label={t.navLabel}>
               {SECTION_LINKS.map((link) => (
-                <a
-                  key={link.href}
-                  href={link.href}
-                  className="nav-link"
-                  onClick={closeMenu}
-                >
+                <a key={link.href} href={link.href} className="nav-link" onClick={closeMenu}>
                   <link.icon size={16} strokeWidth={1.75} aria-hidden="true" />
                   {t[link.key]}
                 </a>
@@ -120,20 +138,20 @@ export default function HostPage({ locale, onLocale, onOpenChat, theme, resolved
           </div>
         </div>
       </header>
-      <div className="page-frame">
 
+      <div className="page-frame">
         <main id="top" className="pb-24 pt-8">
-          <section className="hero-first ocean-copy mx-auto max-w-4xl py-8 text-center">
+          <section className="land-section band-sea hero-first ocean-copy mx-auto max-w-4xl text-center">
             <h1 className="hero-title fade-up font-display text-deep">
               <span className="block">{heroLead}{heroAccent ? (locale === 'ur' ? '،' : ',') : ''}</span>
               {heroAccent ? <span className="hero-accent mt-2 block">{heroAccent}</span> : null}
             </h1>
             <p className="fade-up d1 mx-auto mt-5 max-w-[58ch] text-base leading-7 text-ink">{t.heroBody}</p>
             <div className="fade-up d2 mt-7 flex flex-wrap items-center justify-center gap-3">
-              <button type="button" className="btn-brand btn-on-ocean rounded-full px-6 py-3 text-sm font-semibold transition duration-200 hover:-translate-y-0.5" onClick={onOpenChat}>
+              <button type="button" className="btn-brand btn-on-ocean rounded-full px-6 py-3 text-sm font-semibold" onClick={onOpenChat}>
                 {t.openWebChat}
               </button>
-              <a href={`tel:${business.phoneTel}`} className="btn-ocean-ghost inline-flex items-center rounded-full px-6 py-3 text-sm font-semibold transition duration-200 hover:-translate-y-0.5">
+              <a href={`tel:${business.phoneTel}`} className="btn-ocean-ghost inline-flex items-center rounded-full px-6 py-3 text-sm font-semibold">
                 {t.callOrion}
               </a>
             </div>
@@ -141,7 +159,9 @@ export default function HostPage({ locale, onLocale, onOpenChat, theme, resolved
               <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-info" />
               <span>
                 {t.disclosure}{' '}
-                <a className="font-medium underline decoration-brass underline-offset-2 hover:text-alabaster" href="#privacy">{t.privacy}</a>
+                <a className="font-medium underline decoration-brass underline-offset-2 hover:text-alabaster" href="#trust">
+                  {t.privacy}
+                </a>
               </span>
             </p>
             <ul className="fade-up d4 mt-6 flex flex-wrap justify-center gap-2 sm:grid sm:grid-cols-3 sm:gap-3">
@@ -151,24 +171,108 @@ export default function HostPage({ locale, onLocale, onOpenChat, theme, resolved
             </ul>
           </section>
 
-          <ModuleOrbit t={t} onOpenChat={onOpenChat} />
-
           <HowItWorks t={t} onOpenChat={onOpenChat} />
 
-          <section id="support" className="ocean-copy py-16 text-center">
-            <h2 className="reveal font-display text-4xl font-medium leading-tight text-deep sm:text-5xl">{t.humanTitle}</h2>
+          <section id="topics" className="land-section band-mid ocean-copy reveal" aria-labelledby="topics-title">
+            <div className="mx-auto max-w-5xl text-center">
+              <h2 id="topics-title" className="font-display text-3xl font-medium leading-tight text-deep sm:text-4xl">
+                {t.topicsTitle}
+              </h2>
+              <p className="mx-auto mt-4 max-w-[58ch] text-sm leading-6 text-ink">{t.topicsBody}</p>
+            </div>
+            <ul className="mx-auto mt-10 grid max-w-5xl gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {TOPICS.map((topic) => {
+                const Icon = topic.icon
+                return (
+                  <li key={topic.key}>
+                    <button type="button" className="land-card topic-card" onClick={onOpenChat}>
+                      <span className="topic-icon" aria-hidden="true">
+                        <Icon size={20} strokeWidth={1.75} />
+                      </span>
+                      <span className="font-display text-base font-semibold text-deep">{t[`topic_${topic.key}`]}</span>
+                      <span className="text-sm leading-6 text-ink">{t[`topic_${topic.key}Body`]}</span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+
+          <ModuleOrbit t={t} onOpenChat={onOpenChat} />
+
+          <section id="trust" className="land-section band-deep ocean-copy reveal" aria-labelledby="trust-title">
+            <div className="mx-auto max-w-4xl text-center">
+              <h2 id="trust-title" className="font-display text-3xl font-medium leading-tight text-deep sm:text-4xl">
+                {t.trustTitle}
+              </h2>
+              <p className="mx-auto mt-4 max-w-[58ch] text-sm leading-6 text-ink">{t.trustBody}</p>
+            </div>
+            <ul className="mx-auto mt-10 grid max-w-4xl gap-3 sm:grid-cols-2">
+              <TrustItem title={t.trustAi} body={t.trustAiBody} />
+              <TrustItem title={t.trustDocs} body={t.trustDocsBody} />
+              <TrustItem title={t.trustCheck} body={t.trustCheckBody} />
+              <TrustItem title={t.trustAbstain} body={t.trustAbstainBody} />
+              <TrustItem title={t.trustPii} body={t.trustPiiBody} />
+              <TrustItem title={t.trustTrain} body={t.trustTrainBody} />
+            </ul>
+            <p className="mx-auto mt-8 max-w-[58ch] text-center text-xs leading-5 text-ink">{t.sampleNote}</p>
+          </section>
+
+          <section id="channels" className="land-section band-deep ocean-copy reveal" aria-labelledby="channels-title">
+            <div className="mx-auto max-w-4xl text-center">
+              <h2 id="channels-title" className="font-display text-3xl font-medium leading-tight text-deep sm:text-4xl">
+                {t.channelsTitle}
+              </h2>
+              <p className="mx-auto mt-4 max-w-[58ch] text-sm leading-6 text-ink">{t.channelsBody}</p>
+            </div>
+            <div className="mx-auto mt-10 grid max-w-4xl gap-4 md:grid-cols-2">
+              <article className="land-card channel-card">
+                <span className="topic-icon" aria-hidden="true">
+                  <MessageSquare size={20} strokeWidth={1.75} />
+                </span>
+                <h3 className="font-display text-xl font-semibold text-deep">{t.channelWeb}</h3>
+                <p className="text-sm leading-6 text-ink">{t.channelWebBody}</p>
+                <button type="button" className="btn-brand rounded-full px-5 py-2.5 text-sm font-semibold" onClick={onOpenChat}>
+                  {t.openWebChat}
+                </button>
+              </article>
+              <article className="land-card channel-card">
+                <span className="topic-icon" aria-hidden="true">
+                  <Phone size={20} strokeWidth={1.75} />
+                </span>
+                <h3 className="font-display text-xl font-semibold text-deep">{t.channelPhone}</h3>
+                <p className="text-sm leading-6 text-ink">{t.channelPhoneBody}</p>
+                <a href={`tel:${business.phoneTel}`} className="btn-ocean-ghost inline-flex items-center rounded-full px-5 py-2.5 text-sm font-semibold">
+                  <bdi dir="ltr">{business.phoneDisplay}</bdi>
+                </a>
+              </article>
+            </div>
+          </section>
+
+          <section id="support" className="land-section band-deep ocean-copy reveal text-center" aria-labelledby="support-title">
+            <h2 id="support-title" className="font-display text-3xl font-medium leading-tight text-deep sm:text-5xl">
+              {t.humanTitle}
+            </h2>
             <p className="mx-auto mt-4 max-w-[54ch] text-sm leading-6 text-ink">{t.humanBody}</p>
+            <p className="mx-auto mt-3 text-sm font-medium text-navy">{t.hoursValue}</p>
             <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-              <button type="button" className="btn-brand btn-on-ocean rounded-full px-6 py-3 text-sm font-semibold transition duration-200 hover:-translate-y-0.5" onClick={onOpenChat}>
+              <button type="button" className="btn-brand btn-on-ocean rounded-full px-6 py-3 text-sm font-semibold" onClick={onOpenChat}>
                 {t.openWebChat}
               </button>
-              <a href={`tel:${business.phoneTel}`} className="btn-ocean-ghost inline-flex items-center rounded-full px-6 py-3 text-sm font-semibold transition duration-200 hover:-translate-y-0.5">
+              <a href={`tel:${business.phoneTel}`} className="btn-ocean-ghost inline-flex items-center rounded-full px-6 py-3 text-sm font-semibold">
                 {t.callOrion}
               </a>
             </div>
           </section>
 
-          <footer id="contact" className="border-t border-white/15 pr-16 pt-8">
+          <p className="land-section band-deep reveal mx-auto max-w-3xl text-center text-sm leading-6 text-ink">
+            {t.staffLine}{' '}
+            <Link className="font-semibold text-navy underline decoration-brass underline-offset-2 hover:text-brass-ink" to="/login">
+              {t.navAdmin}
+            </Link>
+          </p>
+
+          <footer id="contact" className="land-section band-deep border-t border-white/15 pr-16">
             <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
               <div>
                 <span className="logo-plate">
@@ -188,10 +292,16 @@ export default function HostPage({ locale, onLocale, onOpenChat, theme, resolved
                     {t[link.key]}
                   </a>
                 ))}
+                <a href="#trust" className="py-0.5 text-sm font-medium text-ink transition hover:text-navy">
+                  {t.privacy}
+                </a>
               </nav>
-              <p id="privacy" className="text-xs leading-5 text-ink">
-                {t.sampleNote} {t.privacyBody}
-              </p>
+              <div>
+                <Link to="/login" className="text-sm font-semibold text-navy transition hover:text-brass-ink">
+                  {t.navAdmin}
+                </Link>
+                <p className="mt-2 text-xs leading-5 text-ink">{t.sampleNote}</p>
+              </div>
             </div>
             <p className="mt-8 text-xs text-ink">{t.copyright}</p>
           </footer>
@@ -201,7 +311,6 @@ export default function HostPage({ locale, onLocale, onOpenChat, theme, resolved
   )
 }
 
-// The last 1.5 seconds of the clip repeat its first 1.5 seconds.
 const SEA_OVERLAP_SECONDS = 1.5
 
 function SceneSky() {
@@ -225,11 +334,12 @@ function SceneSky() {
         const end = height * 0.2
         return Math.min(1, Math.max(0, (start - section.getBoundingClientRect().top) / (start - end)))
       }
-      const intoGalaxy = blend('parts')
-      const intoNight = blend('how')
-      ocean.style.opacity = String(1 - intoGalaxy)
-      galaxy.style.opacity = String(intoGalaxy * (1 - intoNight))
-      night.style.opacity = String(intoNight)
+      // Ocean stays first; blue night band next; blank galaxy last.
+      const intoBlue = blend('how')
+      const intoBlank = blend('trust')
+      ocean.style.opacity = String(1 - intoBlue)
+      night.style.opacity = String(intoBlue * (1 - intoBlank))
+      galaxy.style.opacity = String(intoBlank)
     }
     const onScroll = () => {
       if (!frame) frame = window.requestAnimationFrame(update)
@@ -267,8 +377,6 @@ function HeroSea() {
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
 
-  // Phones stall when a looping video restarts or is fetched again. The clip is downloaded once,
-  // and two players take turns, swapping while both show the same part of the clip.
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined
     const [base, top] = seaRef.current.querySelectorAll('video')
@@ -296,7 +404,6 @@ function HeroSea() {
       switching = true
       start(previous === base ? top : base)
         .then(() => {
-          // Rewind once hidden, so the first frame is already decoded for the next turn.
           rewind = setTimeout(() => {
             previous.pause()
             previous.currentTime = 0
@@ -349,9 +456,18 @@ function HeroSea() {
 
 function Fact({ children }) {
   return (
-    <li className="fact-card flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs sm:px-4 sm:py-3 sm:text-sm font-medium transition duration-200 hover:-translate-y-1">
+    <li className="fact-card land-card flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-medium sm:px-4 sm:py-3 sm:text-sm">
       <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-brass" />
       <span>{children}</span>
+    </li>
+  )
+}
+
+function TrustItem({ title, body }) {
+  return (
+    <li className="land-card fact-card rounded-xl px-4 py-4 text-start">
+      <p className="font-display text-base font-semibold text-deep">{title}</p>
+      <p className="mt-1 text-sm leading-6 text-ink">{body}</p>
     </li>
   )
 }

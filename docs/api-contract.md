@@ -70,7 +70,13 @@ Bearer token required. Settings writes are administrator only.
 | `POST /api/escalations/{id}/resolve` | `{ category, note }` |
 | `POST /api/escalations/{id}/attempts` | `{ result }` is `completed`, `no_answer`, or `wrong_number` |
 | `GET /api/metrics?from=&to=` | counts, daily totals, outcomes, intents, latency percentiles |
-| `GET /api/knowledge/search?q=` | active passages |
+| `GET /api/knowledge/search?q=` | active passages from Qdrant |
+| `GET /api/documents` | document list plus topic names; syncs on-disk KB files into the registry |
+| `POST /api/documents` | multipart `file` + `topic` (PDF or MD, ≤ 20 MB) → ingest into Qdrant |
+| `GET /api/documents/{id}/chunks` | chunk preview from Qdrant |
+| `POST /api/documents/{id}/retry` | re-ingest a failed document |
+| `POST /api/documents/{id}/rollback` | form `version` → restore that version and re-ingest |
+| `DELETE /api/documents/{id}` | remove from Qdrant, mark Deleted (`204`) |
 | `GET /api/settings` and `POST /api/settings` | unresolved limit, wait seconds, idle minutes, unused negative streak |
 
 After the retention period, message text and callback phone read `[removed]`, and summaries and case notes are empty.
@@ -79,9 +85,7 @@ After the retention period, message text and callback phone read `[removed]`, an
 
 | Method and path | Body / result |
 |---|---|
-| `POST /api/documents` | multipart `file` (PDF or MD, ≤ 20 MB) → `{ id, status: "Processing" }` |
-| `GET /api/documents` | document list |
-| `DELETE /api/documents/{id}` | `204` |
+| _(none for knowledge upload)_ | Document upload and search are built |
 
 ## Health
 

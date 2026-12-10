@@ -3,7 +3,7 @@
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from fastapi import APIRouter, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, File, Form, HTTPException, Query, Request, Response, UploadFile, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -18,7 +18,8 @@ from orion.cases import (
     return_to_ai,
     save_settings,
 )
-from orion.db import Conversation, EscalationCase, Message, StaffUser, save_message
+from orion.db import Conversation, EscalationCase, KnowledgeDocument, Message, StaffUser, save_message
+from orion import documents as knowledge_docs
 
 router = APIRouter()
 
@@ -269,7 +270,7 @@ def metrics(
             "open_sessions": open_sessions,
             "escalations": len(cases),
             "recent": [_view(db, row) for row in sorted(cases, key=lambda item: item.created_at or start, reverse=True)[:8]],
-            "daily": _daily(conversations),
+            "daily": _daily(conversations, cases, messages),
             "outcomes": _counts(messages, lambda item: item.outcome or "unknown"),
             "intents": _counts(messages, _intent),
             "latency": _latency(messages),
@@ -292,6 +293,139 @@ async def search_knowledge(request: Request, q: str = "") -> dict:
             for item in passages
         ]
     }
+
+
+@router.get("/api/documents")
+def list_documents(request: Request) -> dict:
+    _staff_user, db = _staff(request)
+    settings = request.app.state.settings
+    try:
+        knowledge_docs.sync_disk_documents(db, settings)
+        db.commit()
+        items = (
+            db.query(KnowledgeDocument)
+            .filter_by(business_id=settings.BUSINESS_ID)
+            .order_by(KnowledgeDocument.uploaded_at.desc())
+            .all()
+        )
+        return {
+            "items": [knowledge_docs.serialize_document(row) for row in items],
+            "topics": knowledge_docs.available_topics(settings),
+        }
+    finally:
+        db.close()
+
+
+@router.post("/api/documents")
+async def upload_document(
+    request: Request,
+    topic: str = Form(...),
+    file: UploadFile = File(...),
+) -> dict:
+    staff, db = _staff(request, admin=True)
+    settings = request.app.state.settings
+    retriever = request.app.state.pipeline.retriever
+    try:
+        data = await file.read()
+        row = await knowledge_docs.save_upload(
+            db,
+            settings,
+            retriever.client,
+            retriever.embedder,
+            staff,
+            topic.strip(),
+            file.filename or "document.md",
+            data,
+        )
+        db.commit()
+        db.refresh(row)
+        return knowledge_docs.serialize_document(row)
+    except FileExistsError as exc:
+        db.rollback()
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    finally:
+        db.close()
+
+
+@router.get("/api/documents/{document_id}/chunks")
+async def document_chunks(document_id: str, request: Request) -> dict:
+    _staff_user, db = _staff(request)
+    settings = request.app.state.settings
+    try:
+        row = knowledge_docs.get_document(db, settings, document_id)
+        if row is None:
+            raise HTTPException(status_code=404, detail="That document was not found.")
+        items = await knowledge_docs.chunks_for(
+            request.app.state.pipeline.retriever.client,
+            row.topic,
+            str(row.id),
+        )
+        return {"items": items}
+    finally:
+        db.close()
+
+
+@router.post("/api/documents/{document_id}/retry")
+async def retry_document(document_id: str, request: Request) -> dict:
+    _staff_user, db = _staff(request, admin=True)
+    settings = request.app.state.settings
+    retriever = request.app.state.pipeline.retriever
+    try:
+        row = knowledge_docs.get_document(db, settings, document_id)
+        if row is None or row.status == "Deleted":
+            raise HTTPException(status_code=404, detail="That document was not found.")
+        row = await knowledge_docs.retry_document(db, settings, retriever.client, retriever.embedder, row)
+        db.commit()
+        db.refresh(row)
+        return knowledge_docs.serialize_document(row)
+    except FileNotFoundError as exc:
+        db.rollback()
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    finally:
+        db.close()
+
+
+@router.post("/api/documents/{document_id}/rollback")
+async def rollback_document(document_id: str, request: Request, version: int = Form(...)) -> dict:
+    _staff_user, db = _staff(request, admin=True)
+    settings = request.app.state.settings
+    retriever = request.app.state.pipeline.retriever
+    try:
+        row = knowledge_docs.get_document(db, settings, document_id)
+        if row is None or row.status == "Deleted":
+            raise HTTPException(status_code=404, detail="That document was not found.")
+        row = await knowledge_docs.rollback_document(
+            db, settings, retriever.client, retriever.embedder, row, version
+        )
+        db.commit()
+        db.refresh(row)
+        return knowledge_docs.serialize_document(row)
+    except FileExistsError as exc:
+        db.rollback()
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except (ValueError, FileNotFoundError) as exc:
+        db.rollback()
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    finally:
+        db.close()
+
+
+@router.delete("/api/documents/{document_id}")
+async def delete_document(document_id: str, request: Request) -> Response:
+    _staff_user, db = _staff(request, admin=True)
+    settings = request.app.state.settings
+    try:
+        row = knowledge_docs.get_document(db, settings, document_id)
+        if row is None:
+            raise HTTPException(status_code=404, detail="That document was not found.")
+        await knowledge_docs.delete_document(db, settings, request.app.state.pipeline.retriever.client, row)
+        db.commit()
+        return Response(status_code=204)
+    finally:
+        db.close()
 
 
 @router.websocket("/ws/operator")
@@ -420,14 +554,46 @@ def _counts(messages: list[Message], key) -> list[dict]:
     return [{"key": name, "count": count} for name, count in sorted(totals.items(), key=lambda item: -item[1])]
 
 
-def _daily(rows: list[Conversation]) -> list[dict]:
-    totals: dict[str, int] = {}
-    for row in rows:
+def _daily(
+    conversations: list[Conversation],
+    cases: list[EscalationCase],
+    messages: list[Message],
+) -> list[dict]:
+    conversations_by_day: dict[str, int] = {}
+    for row in conversations:
         if row.started_at is None:
             continue
         day = row.started_at.date().isoformat()
-        totals[day] = totals.get(day, 0) + 1
-    return [{"day": day, "count": totals[day]} for day in sorted(totals)]
+        conversations_by_day[day] = conversations_by_day.get(day, 0) + 1
+
+    escalations_by_day: dict[str, int] = {}
+    for case in cases:
+        if case.created_at is None:
+            continue
+        day = case.created_at.date().isoformat()
+        escalations_by_day[day] = escalations_by_day.get(day, 0) + 1
+
+    verified_by_day: dict[str, int] = {}
+    for message in messages:
+        if message.role not in {"assistant", "agent"} or (message.outcome or "") not in {"verified", "fixed"}:
+            continue
+        stamp = message.created_at
+        if stamp is None:
+            continue
+        day = stamp.date().isoformat()
+        verified_by_day[day] = verified_by_day.get(day, 0) + 1
+
+    days = sorted(set(conversations_by_day) | set(escalations_by_day) | set(verified_by_day))
+    return [
+        {
+            "day": day,
+            "count": conversations_by_day.get(day, 0),
+            "conversations": conversations_by_day.get(day, 0),
+            "verified": verified_by_day.get(day, 0),
+            "escalations": escalations_by_day.get(day, 0),
+        }
+        for day in days
+    ]
 
 
 def _latency(messages: list[Message]) -> dict:

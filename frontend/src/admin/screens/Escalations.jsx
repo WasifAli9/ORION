@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
+import { CheckCircle2, Eye, Phone, UserCheck } from 'lucide-react'
 import { staffFetch } from '../api'
 import { readSession } from '../session'
-import { Drawer, EmptyState, PageHeader, StatusPill, when } from '../ui'
+import { Drawer, EmptyState, IconButton, PageHeader, StatusPill, when } from '../ui'
 import { fill, useAdminCopy } from '../portal'
 
 export default function Escalations() {
@@ -82,17 +83,14 @@ export default function Escalations() {
               </p>
               <p>{fill(t.attemptLeft, { n: item.attempts })}</p>
               <div className="admin-row">
-                <button type="button" className="admin-btn admin-btn-ghost" onClick={() => setOpenId(item.id)}>
-                  {t.openCase}
-                </button>
-                <button
-                  type="button"
-                  className="admin-btn"
+                <IconButton icon={Eye} label={t.openCase} onClick={() => setOpenId(item.id)} />
+                <IconButton
+                  icon={UserCheck}
+                  label={t.accept}
+                  tone="primary"
                   disabled={item.owner_email || !['pending', 'callback_scheduled'].includes(item.status)}
                   onClick={() => accept(item.id)}
-                >
-                  {t.accept}
-                </button>
+                />
               </div>
             </article>
           ))}
@@ -119,22 +117,19 @@ export default function Escalations() {
             <textarea className="admin-input" rows="3" value={note} onChange={(event) => setNote(event.target.value)} />
           </label>
           <div className="admin-row">
-            <button
-              type="button"
-              className="admin-btn admin-btn-ghost"
+            <IconButton
+              icon={Phone}
+              label={t.recordAttempt}
               disabled={selected.owner_email !== session.email || !selected.phone || selected.attempts >= 3}
               onClick={() => attempt(selected.id, 'no_answer')}
-            >
-              {t.recordAttempt}
-            </button>
-            <button
-              type="button"
-              className="admin-btn"
+            />
+            <IconButton
+              icon={CheckCircle2}
+              label={t.resolve}
+              tone="primary"
               disabled={selected.owner_email !== session.email || selected.status === 'resolved' || !category.trim() || !note.trim()}
               onClick={() => resolve(selected.id)}
-            >
-              {t.resolve}
-            </button>
+            />
           </div>
         </Drawer>
       ) : null}

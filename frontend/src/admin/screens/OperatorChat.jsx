@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
+import { Bot, Hand, NotebookPen, PhoneOff, Send } from 'lucide-react'
 import { operatorSocketUrl, staffFetch } from '../api'
 import { readSession } from '../session'
-import { Drawer, EmptyState } from '../ui'
+import { Drawer, EmptyState, IconButton } from '../ui'
 import { useAdminCopy } from '../portal'
 
 export default function OperatorChat() {
@@ -143,18 +144,10 @@ export default function OperatorChat() {
             ))}
           </ul>
           <div className="admin-row">
-            <button type="button" className="admin-btn" disabled={chat.phase === 'operator'} onClick={takeOver}>
-              {t.takeOver}
-            </button>
-            <button type="button" className="admin-btn admin-btn-ghost" disabled={chat.phase !== 'operator'} onClick={() => command('return_to_ai')}>
-              {t.handBack}
-            </button>
-            <button type="button" className="admin-btn admin-btn-ghost" disabled={chat.phase !== 'operator'} onClick={() => command('end')}>
-              {t.endCase}
-            </button>
-            <button type="button" className="admin-btn admin-btn-ghost" onClick={() => setShowNotes(true)}>
-              {t.note}
-            </button>
+            <IconButton icon={Hand} label={t.takeOver} tone="primary" disabled={chat.phase === 'operator'} onClick={takeOver} />
+            <IconButton icon={Bot} label={t.handBack} disabled={chat.phase !== 'operator'} onClick={() => command('return_to_ai')} />
+            <IconButton icon={PhoneOff} label={t.endCase} tone="danger" disabled={chat.phase !== 'operator'} onClick={() => command('end')} />
+            <IconButton icon={NotebookPen} label={t.note} onClick={() => setShowNotes(true)} />
           </div>
           <form className="admin-compose" onSubmit={send}>
             <label className="sr-only" htmlFor="operator-draft">
@@ -169,9 +162,13 @@ export default function OperatorChat() {
               onChange={(event) => setDraft(event.target.value)}
               disabled={chat.phase !== 'operator'}
             />
-            <button type="submit" className="admin-btn" disabled={chat.phase !== 'operator' || !draft.trim()}>
-              {t.send}
-            </button>
+            <IconButton
+              type="submit"
+              icon={Send}
+              label={t.send}
+              tone="primary"
+              disabled={chat.phase !== 'operator' || !draft.trim()}
+            />
           </form>
         </section>
       ) : null}

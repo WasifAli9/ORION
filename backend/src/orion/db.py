@@ -161,6 +161,45 @@ class CallbackAttempt(Base):
     callback: Mapped[CallbackRequest] = relationship(back_populates="attempts")
 
 
+class KnowledgeDocument(Base):
+    __tablename__ = "knowledge_documents"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    business_id: Mapped[str] = mapped_column(String(64), index=True)
+    title: Mapped[str] = mapped_column(String(255))
+    filename: Mapped[str] = mapped_column(String(255))
+    topic: Mapped[str] = mapped_column(String(64), index=True)
+    file_type: Mapped[str] = mapped_column(String(16))
+    size_bytes: Mapped[int]
+    checksum: Mapped[str] = mapped_column(String(64), index=True)
+    status: Mapped[str] = mapped_column(String(16), default="Active")
+    version: Mapped[int] = mapped_column(default=1)
+    uploader: Mapped[str] = mapped_column(String(120), default="")
+    uploaded_at: Mapped[datetime] = mapped_column(default=_now)
+    chunk_count: Mapped[int | None]
+    error: Mapped[str | None] = mapped_column(Text)
+    storage_relpath: Mapped[str] = mapped_column(String(512))
+    managed: Mapped[bool] = mapped_column(default=True)
+    versions: Mapped[list["KnowledgeDocumentVersion"]] = relationship(
+        back_populates="document", order_by="KnowledgeDocumentVersion.version"
+    )
+
+
+class KnowledgeDocumentVersion(Base):
+    __tablename__ = "knowledge_document_versions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    document_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("knowledge_documents.id"), index=True)
+    version: Mapped[int]
+    checksum: Mapped[str] = mapped_column(String(64))
+    status: Mapped[str] = mapped_column(String(16), default="Active")
+    size_bytes: Mapped[int]
+    uploaded_at: Mapped[datetime] = mapped_column(default=_now)
+    storage_relpath: Mapped[str] = mapped_column(String(512))
+    chunk_count: Mapped[int | None]
+    document: Mapped[KnowledgeDocument] = relationship(back_populates="versions")
+
+
 def close_inactive(db: Session, business_id: str, cutoff: datetime) -> int:
     """Close open conversations with no message since cutoff. Returns how many."""
     result = db.execute(

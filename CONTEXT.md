@@ -81,6 +81,15 @@ Kept for one day, emptied when the documents are stored again.
 **Anonymise**: remove the words and personal details of a chat after the retention period, and keep
 the counts, outcomes and timings. It cannot be undone.
 
+## Hosting
+
+**Lightsail**: the Amazon cloud machine that hosts the public demo (website, API, databases).
+
+**Deploy Action**: the GitHub Action on `main` that copies a new build to the Lightsail machine.
+
+**Ingest**: loading the business documents into Qdrant so search can find them. Files on disk
+are not enough; ingest must have been run on that host.
+
 ## Measuring
 
 **Latency**: how long the customer waits for a reply, measured per stage of a turn.

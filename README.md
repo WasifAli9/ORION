@@ -9,8 +9,10 @@ ordinary phone call. The web chat is being built first.
 
 > **Current phase: Development, web chat stage** (as of 10 December 2026, demo day).
 > The website chat is connected to the server, so customers' questions go to the real answer
-> engine. It was tested in a browser in English, Urdu and Roman Urdu. The chat demo is planned for 10 December 2026, and phone calls come
-> after it. See [Where the project is now](#where-the-project-is-now).
+> engine. It was tested in a browser in English, Urdu and Roman Urdu. A public demo also runs on
+> Amazon Lightsail (`http://3.110.215.59`). Phone calls come after the chat demo. See
+> [Where the project is now](#where-the-project-is-now) and
+> [Infrastructure and deployment](docs/architecture/infrastructure.md).
 
 ## The team
 
@@ -113,8 +115,9 @@ flowchart LR
 
 ## Where the project is now
 
-The project plan has six phases. We are in the fourth, working on its first milestone (30% of
-the implementation): the server, sessions, and document search.
+The project plan has six phases. We are in the fourth: the web chat, staff tools, and a live
+Lightsail demo. Details of the host and the GitHub Action are in
+[docs/architecture/infrastructure.md](docs/architecture/infrastructure.md).
 
 ```mermaid
 flowchart LR
@@ -139,11 +142,13 @@ flowchart LR
 | Daily logs, without customers' messages | Built |
 | Live connection between widget and server | Built ([F005](docs/implementation/features/F005-live-chat-websocket.md)) and tested in a browser |
 | Admin page | Real staff logins; 6 screens show real data, 5 show sample data |
-| Operator takeover | Built: an operator takes the chat and replies; not yet covered by tests |
+| Operator takeover | Built: an operator takes the chat and replies; works on the live host; not yet covered by tests |
+| Public Lightsail demo | Live at `http://3.110.215.59`; deploy Action on `main` ([guide](docs/architecture/infrastructure.md)) |
 | Speed and quality measurements | [40 fee answers all right, and faster than Orion-3](docs/testing/2026-12-09-answer-length-and-speed.md); full benchmark not built |
 | Phone calls | Starts after the chat demo |
 
-**What stands between us and the demo:** a rehearsal. Details are in
+**What stands between us and a smooth demo:** a rehearsal, HTTPS for the public host, and the
+three GitHub Action secrets if automatic deploy is not finished. Details are in
 [`docs/known-issues.md`](docs/known-issues.md) and
 [`docs/architecture/current-state.md`](docs/architecture/current-state.md).
 

@@ -134,6 +134,7 @@ business owner or a new teammate.
 | Feature, bug, spike tickets | `docs/implementation/` | `/dispatch`, `feature-implementation`, `spike-implementation` |
 | Decisions that are hard to undo | `docs/adr/` | `adr` |
 | How the system is built today | `docs/architecture/` | `architecture` |
+| Live host and deploy | `docs/architecture/infrastructure.md` | `architecture` |
 | Technical research | `docs/tech_discovery/` | `tech-discovery` |
 | What customers and staff get | `docs/product_discovery/` | `product-discovery` |
 | Speed and quality measurements | `docs/perf/` | see "Measurement" |

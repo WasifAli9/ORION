@@ -8,10 +8,10 @@ const PARTS = [
   { k: 'check', name: 'orbitCheck', body: 'orbitCheckBody', href: '#how' },
   { k: 'human', name: 'orbitHuman', body: 'orbitHumanBody', href: '#support' },
   { k: 'lang', name: 'orbitLang', body: 'orbitLangBody', href: '#top' },
-  { k: 'packages', name: 'orbitPackages', body: 'orbitPackagesBody', href: '#packages' },
-  { k: 'billing', name: 'orbitBilling', body: 'orbitBillingBody', href: '#billing' },
-  { k: 'coverage', name: 'orbitCoverage', body: 'orbitCoverageBody', href: '#coverage' },
-  { k: 'privacy', name: 'orbitPrivacy', body: 'orbitPrivacyBody', href: '#privacy' },
+  { k: 'docs', name: 'orbitDocs', body: 'orbitDocsBody', href: '#how' },
+  { k: 'abstain', name: 'orbitAbstain', body: 'orbitAbstainBody', href: '#how' },
+  { k: 'sample', name: 'orbitSample', body: 'orbitSampleBody', href: '#trust' },
+  { k: 'privacy', name: 'orbitPrivacy', body: 'orbitPrivacyBody', href: '#trust' },
 ]
 
 const INCLINATION = [0.06, -0.14, 0.11, -0.07, 0.17, -0.12, 0.08, -0.04, 0.13, -0.09]
@@ -200,7 +200,7 @@ function clearBlack(image) {
 function markSize(view, center) {
   const source = view.mark
   if (!source?.width) return null
-  const height = Math.min(view.h * 0.34, Math.max(112, view.scale * 0.46 * center.k))
+  const height = Math.min(view.h * 0.28, Math.max(96, view.scale * 0.38 * center.k))
   return { width: height * (source.width / source.height), height }
 }
 
@@ -423,7 +423,7 @@ export default function ModuleOrbit({ t, onOpenChat }) {
   const current = PARTS.find((part) => part.k === selected) || null
 
   return (
-    <section className="orbit" id="parts" aria-label={t.orbitTitle}>
+    <section className="orbit land-section band-mid reveal" id="parts" aria-label={t.orbitTitle}>
       <div className="orbit-head">
         <h2 className="font-display">{t.orbitTitle}</h2>
         <p>{t.orbitBody}</p>

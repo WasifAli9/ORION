@@ -20,6 +20,7 @@ import { copy } from '../i18n'
 import { NAV_ITEMS } from './nav'
 import { useAdminCopy, usePortal } from './portal'
 import { readSession, signOut, staffName } from './session'
+import { IconButton } from './ui'
 
 const ICONS = {
   dashboard: LayoutDashboard,
@@ -87,17 +88,7 @@ export default function AdminShell() {
             <span className="admin-muted-light">{t[`role${session?.role === 'administrator' ? 'Admin' : 'Operator'}`]}</span>
           </p>
           <span className="admin-tools">
-            <button
-              type="button"
-              className="admin-lang"
-              onClick={() => portal.setLocale(portal.locale === 'en' ? 'ur' : 'en')}
-            >
-              {publicCopy.otherLang}
-            </button>
-            <button type="button" className="admin-btn admin-btn-ghost" onClick={leave}>
-              <LogOut size={16} aria-hidden="true" />
-              {t.signOut}
-            </button>
+            <IconButton icon={LogOut} label={t.signOut} onClick={leave} />
           </span>
         </header>
         <div className="admin-stage">

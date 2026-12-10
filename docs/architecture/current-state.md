@@ -1,7 +1,9 @@
 # Current state of ORION
 
 _Last updated: 2026-12-10. F001 to F003 are merged into `develop`; F004 to F010, B003 and B004 are in
-review. Chat demo due 2026-12-10; voice comes after it (ADR-0004)._
+review. Local knowledge upload work is tracked as F011. Chat demo due 2026-12-10; voice comes after it
+(ADR-0004). Live demo also on Amazon Lightsail (`http://3.110.215.59`); deploy guide in
+[infrastructure.md](infrastructure.md)._
 
 ## In plain words
 
@@ -17,7 +19,10 @@ give it back to the AI.
 
 The admin page has real staff logins. Dashboard, Analytics, Conversation Log, Escalations, Operator Chat
 and Settings show real data. Knowledge Base, Telephony, Evaluation, Confidence Report, Scorecard Review
-and the staff accounts tab still show sample data.
+and the staff accounts tab still show sample data (Knowledge upload into Qdrant is in progress as F011).
+
+The public demo runs on one Lightsail machine in Mumbai. Pushing to `main` can update that machine
+through GitHub Actions once the repository secrets are set.
 
 ```mermaid
 flowchart LR
@@ -71,12 +76,13 @@ and 90 days after a chat ends its words are removed.
 | 1 | **Set `STAFF_TOKEN_SECRET` on the live server** | The built-in default would let anyone forge an admin login |
 | 2 | **Rehearse the demo**, including the operator takeover, and lock Qdrant before using a shared network | The demo is on 10 December |
 | 2b | Show the answer line by line (streaming) | The biggest cut in felt waiting time; the cache helps only repeated questions |
+| 2c | **Add HTTPS** (or a fixed domain) on Lightsail | Browsers mark plain HTTP as not secure |
 | 3 | Tests for the staff routes | Nothing tests staff login, cases, metrics or the operator socket |
-| 4 | **Module 11**: document upload, grading, evaluation screens | Five screens still show sample data |
+| 4 | **Module 11**: document upload (F011), grading, evaluation screens | Five screens still show sample data |
 | 5 | Modules 7 and 8: fix the wrong-product answer, show answers line by line, build the benchmark | Quality and speed |
 | 6 | Modules 5, 4, 2 and 3: sentiment, speech, phone, voice activation | Voice comes after the chat (ADR-0004) |
 
-Start now, because they take long: Urdu speech recordings (Module 4) and a SIP provider (Module 2).
+Start early for Urdu speech recordings (Module 4) and a SIP provider (Module 2).
 
 ## SRS modules
 
@@ -92,7 +98,7 @@ SRS work today. Screens with sample data count for little.
 | 5. Sentiment | 0% | | Everything |
 | 6. Semantic analysis | 30% | Choosing the topic, rewriting the question | Entities, intent tests |
 | 7. AI orchestrator | 65% | Two AI calls, number check, one retry, handover, answer cache | Local model (Ollama), clarifying questions |
-| 8. RAG and knowledge base | 50% | Loading, search, sources, number check | Document versions, upload, retrieval benchmark |
+| 8. RAG and knowledge base | 50% | Loading, search, sources, number check; live Qdrant ingest done | Document versions, upload (F011), retrieval benchmark |
 | 9. Session and memory | 95% | Active and saved chats, summaries, grading queue, anonymising old chats | Linking records to evaluation runs (FE-6), which needs the evaluation runs of Module 11 |
 | 10. Escalation engine | 65% | Rules, cases, alerts, operator takeover, callbacks | Sentiment trigger, tests for the staff routes |
 | 11. Admin dashboard | 50% | Real logins and real data on 6 screens | Upload, grading, evaluation, staff accounts, retention setting |
@@ -103,10 +109,11 @@ SRS work today. Screens with sample data count for little.
 |---|---|---|
 | Landing page, with a sea video behind it (F006) | Built; not yet tested on a real phone or in Firefox | `frontend/src/components/HostPage.jsx` |
 | Chat widget (React) | Connected to the server; sources are not shown to customers | `frontend/src/components/ChatWidget.jsx`, `frontend/src/chatSocket.js` |
-| Live chat on the server (F005) | Built, and tested in a browser with the real AI | `backend/src/orion/api.py`, `backend/src/orion/chat.py` |
-| One command to start everything | Built: `./run.sh` | `run.sh`, `scripts/dev.mjs` |
+| Live chat on the server (F005) | Built, and tested in a browser with the real AI; operator path works on the live host | `backend/src/orion/api.py`, `backend/src/orion/chat.py` |
+| One command to start everything | Built: `./run.sh` / `npm run dev` | `run.sh`, `scripts/dev.mjs` |
 | Admin page: login and 11 screens | Real logins; 6 screens use real data, 5 use sample data | `frontend/src/admin/` |
 | Staff sign-in, cases and operator socket | Built; no automatic tests yet | `backend/src/orion/staff_api.py`, `backend/src/orion/cases.py` |
+| Lightsail deploy | Live demo host; Action on `main` | [infrastructure.md](infrastructure.md) |
 | Answer cache: a repeated first question is answered at once (F010) | Built, tested with the real AI | `backend/src/orion/cache.py` |
 | Grading queue and 90-day anonymising (F009) | Built, tested; nothing grades the queued chats yet | `backend/src/orion/retention.py` |
 | One question from start to finish | Works with the real AI | `backend/src/orion/pipeline.py` |
@@ -116,7 +123,7 @@ SRS work today. Screens with sample data count for little.
 | Sources, for the admin panel | Saved with each answer and returned to the admin page | `backend/src/orion/citations.py` |
 | Number check before showing an answer | Works | `backend/src/orion/verify.py` |
 | Search by meaning (Azure), as in Orion-3 | Works on the full data | `backend/src/orion/retrieval.py` |
-| Storing documents (F002) | Done: 157 documents, 4,271 chunks, 15 chapters | `backend/scripts/data_ingestion.py` |
+| Storing documents (F002) | Done locally and on the live host (15 chapters) | `backend/scripts/data_ingestion.py` |
 | Remembering active chats and saving conversations (F003) | Built, and used by the live chat | `backend/src/orion/sessions.py`, `backend/src/orion/db.py` |
 | Faster replies: open connections, backup address, warm-up (F004) | Built; half the answers take 4.75 s or less | `backend/src/orion/llm.py` |
 | Chat summaries for staff (F008) | Built | `backend/src/orion/summary.py` |
@@ -130,6 +137,8 @@ SRS work today. Screens with sample data count for little.
 
 `cd backend && uv run pytest`: all 214 pass (2026-12-10). First real questions:
 [`../testing/2026-12-07-first-real-questions.md`](../testing/2026-12-07-first-real-questions.md).
+Treat local pytest results as the source of truth for code changes; do not invent live-host latency
+or accuracy numbers.
 
 ## Open issues
 

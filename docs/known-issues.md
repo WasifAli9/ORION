@@ -25,7 +25,9 @@ _Last updated: 2026-12-10._
 - **Lists of products can miss an item.** Asked which debit cards exist, ORION names about 9 of 10.
 - **The chat does not work through an ngrok link** unless `VITE_ORION_WS` is set. The chat box connects
   to `localhost:8000`, which is the visitor's own computer. The server needs a public address, and the
-  ngrok website must be in `ALLOWED_ORIGINS`.
+  ngrok website must be in `ALLOWED_ORIGINS`. The live Lightsail URL works when its origin is listed.
+  See [architecture/infrastructure.md](architecture/infrastructure.md).
+- **The public demo is HTTP only.** Browsers show “Not secure”. Add TLS before a customer-facing launch.
 - **The example settings name other AI models than the tested ones.** `.env.example` and the code
   defaults say `DeepSeek-V4-Flash` and `gpt-5-nano`; the Orion-3 comparison used `gpt-4.1-mini` for both
   calls. On a new computer, set both deployment names to `gpt-4.1-mini` and both `IS_REASONING` to `false`.
@@ -50,15 +52,23 @@ _Last updated: 2026-12-10._
   because that is its file name.
 - **The SRS says customers see sources (FR2.4).** The owner decided they do not (F004). Update the SRS
   before the evaluation. FR18.2 also still mentions page labels, which were removed.
-- **Qdrant has no key and is open to the local network** (owner's decision, 2026-12-07). Anyone on
-  the same network can read, change or delete the stored documents. Add a key and bind the port to
-  this computer before ORION runs on a server or a shared network, including demo day.
+- **Local Docker Qdrant has no API key.** On the Lightsail host the ports are bound to `127.0.0.1`.
+  On a laptop, keep Qdrant off shared networks or add a key before demo day on a café Wi‑Fi.
 
 ## Recently fixed
 
 - **A person could not join the website chat.** An operator can now take the chat and reply (F005).
 - **The admin page used sample logins.** Staff now sign in on the server.
 - **Old chats were kept for ever.** Chats are now anonymised 90 days after they end (FR19.5).
+- **Live chat stayed offline on Lightsail (WebSocket 403).** `ALLOWED_ORIGINS` had only localhost.
+  The public IP was added and the API restarted.
+- **Blank dark page on the public HTTP site.** `crypto.randomUUID` is unavailable off HTTPS; chat
+  ids now use `frontend/src/id.js`.
+- **Live host had documents on disk but empty Qdrant.** Ingest completed for all 15 topics on the
+  server (2026-12-09).
+- **Staff could not use Lightsail until an inline `lightsail:*` policy was attached to ORION_User.**
+- **Operator takeover and real staff login.** Cases, accept/reply/return/end, and JWT staff sessions
+  work on the live host (F005 follow-on).
 - **B004: ORION gave the fee of the wrong card.** Table titles are kept now, and the AI reads 30 passages
   per topic, as in Orion-3.
 - **F007: raw marks such as `###` in answers.**

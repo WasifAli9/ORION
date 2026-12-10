@@ -64,3 +64,17 @@ DATABASE
 
 DOCKER IMAGE (needs a lot of memory)
   ./build_image.sh
+
+
+LIGHTSAIL (public demo)
+  Full write-up: docs/architecture/infrastructure.md
+  Local PDF copy: Requirements/ORION_Lightsail_Deploy_Guide.pdf
+
+  aws lightsail get-instance --region ap-south-1 --instance-name orion --query "instance.publicIpAddress" --output text
+  ssh -i ./orion-lightsail.pem ubuntu@<ip>
+  .\scripts\provision-lightsail.ps1
+  .\scripts\deploy-lightsail.ps1 -HostName <ip>
+
+  On the server, after knowledge files change:
+  (cd /opt/orion/backend && uv run python scripts/data_ingestion.py)
+  sudo systemctl restart orion-api
