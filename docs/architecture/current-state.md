@@ -1,8 +1,7 @@
 # Current state of ORION
 
-_Last updated: 2026-12-10. F001 to F003 are merged into `develop`; F004 to F010, B003 and B004 are in
-review. Local knowledge upload work is tracked as F011; F012 and F013 are in progress on
-`feat/F011-F012-streaming-and-clarify`. Chat demo due 2026-12-10; voice comes after it (ADR-0004). Live demo also
+_Last updated: 2026-12-10. F001 to F003 are done; F004 to F014, B003 and B004 are on `develop` and in
+review (F012 to F014 merged on 2026-12-10, commit `9461434`, not yet pushed). Chat demo due 2026-12-10; voice comes after it (ADR-0004). Live demo also
 on Amazon Lightsail (`http://3.110.215.59`); deploy guide in [infrastructure.md](infrastructure.md)._
 
 ## In plain words
@@ -19,9 +18,14 @@ an account" gets one clarifying question ([F013](../implementation/features/F013
 If a customer asks for a person, ORION saves a case. An operator can sign in, take the chat, reply, and
 give it back to the AI.
 
-The admin page has real staff logins. Dashboard, Analytics, Conversation Log, Escalations, Operator Chat
-and Settings show real data. Knowledge Base, Telephony, Evaluation, Confidence Report, Scorecard Review
-and the staff accounts tab still show sample data (Knowledge upload into Qdrant is in progress as F011).
+The admin page has real staff logins. Dashboard, Analytics, Conversation Log, Escalations, Operator Chat,
+Settings and Knowledge Base show real data. On Knowledge Base the administrator uploads a PDF or Markdown
+file, which is loaded in the background; every version is kept, so a wrong upload can be rolled back, and
+a deleted document leaves the answers at once (F011, F014). Telephony, Evaluation, Confidence Report,
+Scorecard Review and the staff accounts tab still show sample data.
+
+ORION can also search by exact words as well as by meaning, but this is switched off until the owner decides
+([comparison](../perf/2026-12-10-word-search.md)).
 
 The public demo runs on one Lightsail machine in Mumbai. Pushing to `main` can update that machine
 through GitHub Actions once the repository secrets are set.
@@ -79,9 +83,10 @@ and 90 days after a chat ends its words are removed.
 |---|---|---|
 | 1 | **Set `STAFF_TOKEN_SECRET` on the live server** | The built-in default would let anyone forge an admin login |
 | 2 | **Rehearse the demo**, including the operator takeover, and lock Qdrant before using a shared network | The demo is on 10 December |
-| 2c | **Add HTTPS** (or a fixed domain) on Lightsail | Browsers mark plain HTTP as not secure |
+| 2b | **Add HTTPS** (or a fixed domain) on Lightsail | Browsers mark plain HTTP as not secure |
 | 3 | Tests for the staff routes | Nothing tests staff login, cases, metrics or the operator socket |
-| 4 | **Module 11**: document upload (F011), grading, evaluation screens | Five screens still show sample data |
+| 3b | Knowledge page: show Queued and refresh until Active or Failed | Uploads now answer at once (F014) |
+| 4 | **Module 11**: grading, evaluation screens, staff accounts | Four screens still show sample data |
 | 5 | Modules 7 and 8: local model (Ollama), prompt-injection tests, an ADR on LangChain and tools, the clarifying question for fees, the wrong-product answer, the benchmark | Presentations without paid keys, security, quality |
 | 6 | Modules 5, 4, 2 and 3: sentiment, speech, phone, voice activation | Voice comes after the chat (ADR-0004) |
 
@@ -89,7 +94,7 @@ Start early for Urdu speech recordings (Module 4) and a SIP provider (Module 2).
 
 ## SRS modules
 
-About 40% of all modules together. The percentages are estimates: how many of the module's features in the
+About 41% of all modules together. The percentages are estimates: how many of the module's features in the
 SRS work today. Screens with sample data count for little.
 
 | Module | Done | Works | Missing |
@@ -104,7 +109,7 @@ SRS work today. Screens with sample data count for little.
 | 8. RAG and knowledge base | 65% | Loading, search, sources, number check; upload, versions, rollback, delete, retry, chunk preview with background loading (F011, F014); search by words built, off by default (F014) | Search scores kept per answer, checking more than numbers, retrieval benchmark, local embedding model |
 | 9. Session and memory | 95% | Active and saved chats, summaries, grading queue, anonymising old chats | Linking records to evaluation runs (FE-6), which needs the evaluation runs of Module 11 |
 | 10. Escalation engine | 65% | Rules, cases, alerts, operator takeover, callbacks | Sentiment trigger, tests for the staff routes |
-| 11. Admin dashboard | 50% | Real logins and real data on 6 screens | Upload, grading, evaluation, staff accounts, retention setting |
+| 11. Admin dashboard | 60% | Real logins; real data on 7 screens, including document upload, versions and rollback | Grading, evaluation, confidence report, scorecards, staff accounts, retention setting |
 
 ## What is built
 
@@ -114,8 +119,9 @@ SRS work today. Screens with sample data count for little.
 | Chat widget (React) | Connected to the server; sources are not shown to customers | `frontend/src/components/ChatWidget.jsx`, `frontend/src/chatSocket.js` |
 | Live chat on the server (F005) | Built, and tested in a browser with the real AI; operator path works on the live host | `backend/src/orion/api.py`, `backend/src/orion/chat.py` |
 | One command to start everything | Built: `./run.sh` / `npm run dev` | `run.sh`, `scripts/dev.mjs` |
-| Admin page: login and 11 screens | Real logins; 6 screens use real data, 5 use sample data | `frontend/src/admin/` |
-| Staff sign-in, cases and operator socket | Built; no automatic tests yet | `backend/src/orion/staff_api.py`, `backend/src/orion/cases.py` |
+| Admin page: login and 11 screens | Real logins; 7 screens use real data, 4 use sample data | `frontend/src/admin/` |
+| Document upload, versions, rollback, delete, retry, chunk preview (F011, F014) | Built and tested with an in-memory store; loading runs in the background | `backend/src/orion/documents.py` |
+| Staff sign-in, cases and operator socket | Built; only the document routes have automatic tests | `backend/src/orion/staff_api.py`, `backend/src/orion/cases.py` |
 | Lightsail deploy | Live demo host; Action on `main` | [infrastructure.md](infrastructure.md) |
 | Answer cache: a repeated first question is answered at once (F010) | Built, tested with the real AI | `backend/src/orion/cache.py` |
 | Grading queue and 90-day anonymising (F009) | Built, tested; nothing grades the queued chats yet | `backend/src/orion/retention.py` |
@@ -126,6 +132,8 @@ SRS work today. Screens with sample data count for little.
 | Sources, for the admin panel | Saved with each answer and returned to the admin page | `backend/src/orion/citations.py` |
 | Number check before showing an answer | Works | `backend/src/orion/verify.py` |
 | Search by meaning (Azure), as in Orion-3 | Works on the full data | `backend/src/orion/retrieval.py` |
+| Search by exact words too (F014) | Built, off by default (`SEARCH_MODE=dense`) | `backend/src/orion/retrieval.py` |
+| Answer shown line by line (F012) and one clarifying question (F013) | Built, tried with the real AI; not yet in a browser | `backend/src/orion/pipeline.py`, `prompts.py` |
 | Storing documents (F002) | Done locally and on the live host (15 chapters) | `backend/scripts/data_ingestion.py` |
 | Remembering active chats and saving conversations (F003) | Built, and used by the live chat | `backend/src/orion/sessions.py`, `backend/src/orion/db.py` |
 | Faster replies: open connections, backup address, warm-up (F004) | Built; half the answers take 4.75 s or less | `backend/src/orion/llm.py` |
@@ -138,7 +146,7 @@ SRS work today. Screens with sample data count for little.
 
 `cd backend && uv run python scripts/latency_report.py` prints the speed of all saved replies.
 
-`cd backend && uv run pytest`: all 214 pass (2026-12-10). First real questions:
+`cd backend && uv run pytest`: all 230 pass (2026-12-10). First real questions:
 [`../testing/2026-12-07-first-real-questions.md`](../testing/2026-12-07-first-real-questions.md).
 Treat local pytest results as the source of truth for code changes; do not invent live-host latency
 or accuracy numbers.

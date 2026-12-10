@@ -64,7 +64,7 @@ these endpoints instead of `sampleData`.
 
 ## Technical Approach
 
-- **Registry:** `KnowledgeDocument` and `KnowledgeDocumentVersion` in PostgreSQL (Alembic `0004`).
+- **Registry:** `KnowledgeDocument` and `KnowledgeDocumentVersion` in PostgreSQL (Alembic `0005`).
 - **Stable ids:** `uuid5(NAMESPACE_URL, "{BUSINESS_ID}/{relpath}")` so disk sync and ingest share one document id.
 - **Ingest:** reuse `ingest_file` with the live pipeline retriever’s Qdrant client and embedder.
 - **Sync:** on list, register files found by `kb_files(KB_DIR)` that are not yet in the registry (`managed=false`, uploader “On disk”).
@@ -158,3 +158,7 @@ M
 
 Implemented 2026-12-10. `uv run pytest tests/test_documents.py` and `npm run build` (frontend) passed.
 Pending commit/merge to `develop` before status becomes `done`.
+
+**Follow-up (F014, 2026-12-10):** uploads failed until `MAX_UPLOAD_MB` was restored; rollback re-loaded the newest
+file and delete left the file in `KB_DIR`. Both are fixed, loading now runs in the background (`202`, Queued), and
+every change clears the answer cache. See [F014](F014-knowledge-versions-and-word-search.md).

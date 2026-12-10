@@ -147,7 +147,9 @@ flowchart LR
 | Remembering and saving conversations | Built; old chats are anonymised after 90 days, with a short summary of each finished chat for staff ([F008](docs/implementation/features/F008-chat-summaries.md)) |
 | Daily logs, without customers' messages | Built |
 | Live connection between widget and server | Built ([F005](docs/implementation/features/F005-live-chat-websocket.md)) and tested in a browser |
-| Admin page | Real staff logins; 6 screens show real data, 5 show sample data |
+| Admin page | Real staff logins; 7 screens show real data, 4 show sample data |
+| Uploading the business's documents | Built: upload, background loading, versions, rollback and delete ([F011](docs/implementation/features/F011-admin-knowledge-upload.md), [F014](docs/implementation/features/F014-knowledge-versions-and-word-search.md)) |
+| Search by exact words | Built, switched off until the owner decides ([comparison](docs/perf/2026-12-10-word-search.md)) |
 | Operator takeover | Built: an operator takes the chat and replies; works on the live host; not yet covered by tests |
 | Public Lightsail demo | Live at `http://3.110.215.59`; deploy Action on `main` ([guide](docs/architecture/infrastructure.md)) |
 | Speed and quality measurements | [40 fee answers all right, and faster than Orion-3](docs/testing/2026-12-09-answer-length-and-speed.md); full benchmark not built |
@@ -160,7 +162,7 @@ three GitHub Action secrets if automatic deploy is not finished. Details are in
 
 ### Module progress
 
-About 40% of all modules together (10 December 2026). These are estimates of how many SRS features work today.
+About 41% of all modules together (10 December 2026). These are estimates of how many SRS features work today.
 [Details per module](docs/architecture/current-state.md#srs-modules).
 
 | Module | Done |
@@ -175,13 +177,13 @@ About 40% of all modules together (10 December 2026). These are estimates of how
 | 8. Documents and search | 65% |
 | 9. Sessions and memory | 95% |
 | 10. Escalation | 65% |
-| 11. Admin dashboard | 50% |
+| 11. Admin dashboard | 60% |
 
 ### What comes next
 
 1. **Now:** rehearse the chat demo of 10 December, including the operator takeover.
 2. **Before more real use:** set the staff login secret on the live server and test the staff side.
-3. **Module 11:** document upload, grading and the evaluation screens.
+3. **Module 11:** grading and the evaluation screens; the Knowledge page should follow a load until it is done.
 4. **Modules 7 and 8:** a local model (Ollama) for presentations, prompt-injection tests, fix the
    wrong-product answer and build the benchmark.
 5. **Modules 5, 4, 2 and 3:** detecting upset customers, speech, the phone channel and voice activation. The

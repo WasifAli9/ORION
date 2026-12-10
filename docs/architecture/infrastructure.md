@@ -67,8 +67,11 @@ flowchart LR
 
 ### What the Action does not do
 
-- It does **not** re-index documents into Qdrant. After the knowledge files change, run
+- It does **not** re-index documents into Qdrant. Files uploaded on the admin Knowledge page are loaded by
+  the server itself (F011, F014). After files are copied into `backend/data/bahl_kb` by hand, run
   `uv run python scripts/data_ingestion.py` on the server once.
+- It keeps `backend/data/` on the server (rsync `protect` rule), so uploaded documents and their kept versions
+  (`backend/data/document_versions/`) survive a deploy.
 - It does **not** create the Lightsail machine. That is `scripts/provision-lightsail.ps1` on a
   developer PC after `aws configure`.
 
@@ -112,6 +115,8 @@ curl -s http://127.0.0.1:6340/collections
 
 | Setting | Why |
 |---|---|
+| `STAFF_TOKEN_SECRET` must be a long random value | Its default would let anyone forge an admin login |
+| `MAX_UPLOAD_MB` (default 20) and `SEARCH_MODE` (default `dense`) | Upload size limit; `hybrid` adds search by exact words |
 | `ALLOWED_ORIGINS` must include `http://<public-ip>` | Otherwise the chat WebSocket returns 403 and the widget stays Offline |
 | Qdrant must contain the `bahl__*` collections | Otherwise chat is online but answers have no document support |
 | Website uses same-origin API and WebSocket in production | `frontend/src/config.js` uses the page's own host when built for production |
@@ -135,7 +140,7 @@ Chat ids use `frontend/src/id.js` so the site works on plain HTTP (browsers hide
 - The public site is **HTTP only** (no TLS certificate yet). Browsers show “Not secure”.
 - The public IP is not a fixed Lightsail static IP; stopping the instance can change it. Update
   `LIGHTSAIL_HOST`, `ALLOWED_ORIGINS`, and the Action secrets if that happens.
-- Document ingest on the server is still a manual step after knowledge changes.
+- Files copied to the server by hand still need `data_ingestion.py`; uploads through the admin page do not.
 - Azure usage is billed outside AWS.
 - A longer operator guide PDF also lives at
   [`Requirements/ORION_Lightsail_Deploy_Guide.pdf`](../../Requirements/ORION_Lightsail_Deploy_Guide.pdf)

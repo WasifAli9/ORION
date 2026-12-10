@@ -61,6 +61,8 @@ now use ORION's own code. Run them from `backend/`, for example
 | `probe_followups.py` | Whether "and the replacement fee?" keeps the earlier product | 5 |
 | `probe_answers.py` | Whether a bad answer comes from the search or from the writing | `retrieve`: none, or 1 per question with `--classify`. `generate`: 1 or 2 per question |
 | `latency_report.py` | P50, P90 and P95 of every step for all saved replies | none |
+| `probe_streaming.py` | When the first checked line would reach the customer (F012) | 2 per question |
+| `compare_search.py` | Meaning-only search against meaning and words, on the same questions (F014) | 1 per search question, then 12 answers with 2 calls each |
 | `chat_cli.py` | What happens on each turn of a chat, without the website | usually 2 per question |
 | `generate_descriptions.py` | Drafts a description of each topic | 1 per topic, none with `--tree-only` |
 | `generate_questions.py` | Drafts test questions in English, Urdu or Roman Urdu | 1 per topic |

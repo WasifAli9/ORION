@@ -1,6 +1,6 @@
 ---
 feature: Show the answer line by line
-status: in-progress
+status: review
 release: "0.1"
 priority: P1
 component: backend, frontend

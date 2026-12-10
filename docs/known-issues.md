@@ -43,7 +43,8 @@ _Last updated: 2026-12-10._
   P50/P90 look better than they are. Use new questions, or run `scripts/data_ingestion.py` (which empties it) first.
 - **The staff login secret has a public default.** `STAFF_TOKEN_SECRET` is `change-me` unless set. On a
   server without its own value, anyone can forge an admin login. Set it in the live server's `.env`.
-- **No tests for the staff side.** Staff login, cases, metrics and the operator socket are not tested.
+- **Few tests for the staff side.** The document routes are tested (F011, F014); staff login, cases, metrics
+  and the operator socket are not.
 - **The staff accounts tab is a sample.** Adding or disabling a user there changes only that browser.
 - **Queued chats are not graded.** Closed chats wait in `grading_jobs` until grading is built (Module 11).
 - **`npm run dev` does not update the database.** After pulling a new migration, run
@@ -64,6 +65,13 @@ _Last updated: 2026-12-10._
   On a laptop, keep Qdrant off shared networks or add a key before demo day on a café Wi‑Fi.
 
 ## Recently fixed
+
+- **F014: every upload failed.** `MAX_UPLOAD_MB` had been removed from the settings, so `develop` failed 3 tests.
+- **F014: rollback brought back the new text.** Each version now keeps its own copy.
+- **F014: a deleted document came back** when the documents were loaded again. Delete now removes the file
+  from the knowledge folder; the record stays.
+- **F014: a big upload kept the page waiting.** Loading now runs in the background (Queued, Processing).
+- **F014: after a document changed, saved answers could still quote the old one.** Every change clears them.
 
 - **A person could not join the website chat.** An operator can now take the chat and reply (F005).
 - **The admin page used sample logins.** Staff now sign in on the server.

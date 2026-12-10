@@ -1,6 +1,6 @@
 ---
 feature: Finish knowledge upload (background loading, real versions) and add search by words
-status: in-progress
+status: review
 release: "0.2"
 priority: P1
 component: backend
