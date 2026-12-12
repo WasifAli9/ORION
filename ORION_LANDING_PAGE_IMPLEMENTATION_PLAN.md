@@ -82,7 +82,7 @@ Optional later:
 | `framer-motion` | Already present — reuse |
 | `lucide-react` | Already present — reuse |
 | New animation library | **Not allowed** without separate justification |
-| Cypress / Playwright / Vitest | **Not installed today.** Add only if you approve a testing workstream; otherwise manual + `npm run build` |
+| Selenium E2E | **Installed** — pytest + Selenium smoke suite in `backend/tests/e2e` (see `ORION_SELENIUM_RECOMMENDATION.md`). Vitest still not used. |
 | TypeScript migration | **Out of scope** |
 
 ---
@@ -175,7 +175,7 @@ Backend pytest is **not** a landing UI gate; run only if shared config was touch
 
 ### If E2E framework is approved later
 
-Single framework only (Playwright preferred for Vite SPA). Cover: load, nav hash, open chat, language, theme. Not part of the default plan.
+Single framework only (**Selenium** for E2E). Cover: load, nav hash, open chat, language, theme. Not part of the default plan.
 
 ---
 
@@ -217,7 +217,7 @@ Please review:
 Reply with explicit approval (and any constraints), for example:
 
 - Approve full plan as written  
-- Approve with changes (e.g. “keep 5 how-steps”, “remove orbit from v1”, “no new `landing/` folder”, “add Playwright”)  
+- Approve with changes (e.g. “keep 5 how-steps”, “remove orbit from v1”, “no new `landing/` folder”, “add Selenium”)  
 - Reject / revise direction  
 
 **No application source code will be modified until that approval.**

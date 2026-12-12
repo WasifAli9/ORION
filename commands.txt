@@ -60,6 +60,12 @@ TESTS, BEFORE A COMMIT
   (cd backend && uvx ruff check .)
   (cd frontend && npm run build)
 
+SELENIUM E2E (needs Chrome + frontend on :5173)
+  (cd frontend && npm run dev)              in another terminal
+  (cd backend && uv run pytest tests/e2e -m e2e)
+  ORION_E2E_HEADED=1                        optional: show the browser
+
+
 
 DATABASE
   (cd backend && uv run alembic upgrade head)                 create or update the tables

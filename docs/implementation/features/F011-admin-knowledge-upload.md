@@ -55,6 +55,7 @@ these endpoints instead of `sampleData`.
 ## Acceptance Criteria
 
 - [x] Administrator can upload PDF or Markdown (≤ 20 MB) with a topic; ingest runs on the server into Qdrant.
+  - **Superseded (manual inject/pause):** upload now leaves status `Uploaded`; staff press **Inject** to load Qdrant and **Pause** to remove points while keeping the file. See `POST /api/documents/{id}/inject` and `.../pause` in `docs/api-contract.md`.
 - [x] Same checksum as an active document is rejected (`409`).
 - [x] `GET /api/documents` lists registry rows and syncs on-disk KB files into the registry.
 - [x] Chunk preview, retry, rollback, and delete remove or restore search as described.

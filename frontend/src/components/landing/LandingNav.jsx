@@ -71,6 +71,7 @@ export default function LandingNav({ t, locale, onLocale, theme, resolved, onThe
             ref={menuButtonRef}
             type="button"
             className="icon-btn lg:hidden"
+            data-testid="mobile-menu"
             aria-expanded={menuOpen}
             aria-controls={menuId}
             aria-label={menuOpen ? t.closeMenu : t.menu}

@@ -208,7 +208,7 @@ Known issue: F006 phone/Firefox sea video testing still open in `docs/known-issu
 | Limitation | Impact on redesign |
 |---|---|
 | No TypeScript | Keep JSX; do not force a TS migration as part of landing work |
-| No Vitest/Cypress/Playwright in frontend | Cannot “reuse Cypress”; add one framework only if approved |
+| No Vitest/Selenium in frontend | Add **Selenium** for E2E only if approved (see `ORION_SELENIUM_RECOMMENDATION.md`) |
 | Giant `index.css` | Prefer scoped landing classes / tokens; avoid rewriting admin CSS |
 | Canvas orbit | Optional; high cost to restyle; isolate changes |
 | Chat is full product surface | Hero “preview” must be visual demo, not a second live client |
@@ -282,7 +282,7 @@ Gaps: FAB lacks rich tooltip beyond `aria-label`; some decorative orbit HUD is `
 | Kind | Exists? |
 |---|---|
 | Frontend unit/component tests | **No** |
-| Frontend E2E (Cypress/Playwright) | **No** |
+| Frontend E2E (Selenium) | **Yes** — `backend/tests/e2e` smoke suite |
 | Backend pytest | Yes (`backend/`) — unrelated to landing UI |
 | Manual commands | `cd frontend && npm run build`; `npm run dev` |
 

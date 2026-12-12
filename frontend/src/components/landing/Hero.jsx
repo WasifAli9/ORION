@@ -15,7 +15,7 @@ export default function Hero({ t, onOpenChat }) {
           <p className="hero-support fade-up d1">{t.heroSupport}</p>
           <p className="hero-body fade-up d2 text-ink">{t.heroBody}</p>
           <div className="hero-actions fade-up d2">
-            <button type="button" className="land-btn-primary" onClick={onOpenChat}>
+            <button type="button" className="land-btn-primary" data-testid="open-web-chat" onClick={onOpenChat}>
               {t.openWebChat}
             </button>
             <a href={`tel:${business.phoneTel}`} className="land-btn-secondary">

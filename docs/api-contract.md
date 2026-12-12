@@ -7,7 +7,7 @@ Agreed shapes between `frontend/` and `backend/`. Change this file first, then b
 | `WS /ws/chat` | Built |
 | `GET /health` | Built |
 | `WS /ws/operator`, staff login, conversations, escalations, metrics, settings, knowledge search | Built |
-| Document upload | Not built |
+| Document upload, inject, pause | Built |
 
 ## Customer chat: `WS /ws/chat?conversation_id=<uuid>`
 
@@ -76,15 +76,19 @@ Bearer token required. Settings writes are administrator only.
 | `GET /api/metrics?from=&to=` | counts, daily totals, outcomes, intents, latency percentiles |
 | `GET /api/knowledge/search?q=` | active passages from Qdrant |
 | `GET /api/documents` | document list plus topic names; syncs on-disk KB files into the registry |
-| `POST /api/documents` | multipart `file` + `topic` (PDF or MD, ≤ `MAX_UPLOAD_MB`) → `202` with status `Queued`; loaded in the background (F014) |
+| `POST /api/documents` | multipart `file` + `topic` (PDF or MD, ≤ `MAX_UPLOAD_MB`) → `202` with status `Uploaded`; file saved only — not in search yet |
+| `POST /api/documents/{id}/inject` | administrator → `202`, `Queued`: load into Qdrant (from `Uploaded`, `Paused`, or `Failed`) |
+| `POST /api/documents/{id}/pause` | administrator → `200`, `Paused`: remove from Qdrant; file stays on disk |
 | `GET /api/documents/{id}/chunks` | `{ version, items }`: chunk preview of the active version from Qdrant |
-| `POST /api/documents/{id}/retry` | `202`, `Queued`: load the active version again |
-| `POST /api/documents/{id}/rollback` | form `version` → `202`, `Queued`: that version's own copy becomes active and is loaded |
+| `POST /api/documents/{id}/retry` | alias for inject (older clients) |
+| `POST /api/documents/{id}/rollback` | form `version` → `202`, `Uploaded`: restores that file on disk; press Inject to load search |
 | `DELETE /api/documents/{id}` | remove from Qdrant and from `KB_DIR`, mark Deleted, keep the record (`204`) |
 
-Document `status`: `Queued` → `Processing` → `Active` or `Failed` (with `error`); `Deleted`. A version is
-`Queued`, `Active`, `Archived` or `Failed`; the earlier version is archived only once the new one is Active.
-Poll `GET /api/documents` to follow a load. Upload, rollback and delete clear the answer cache.
+Document `status`: `Uploaded` → Inject → `Queued` → `Processing` → `Active` or `Failed` (with `error`);
+`Paused` (out of search); `Deleted`. On-disk sync still registers as `Active`. A version is
+`Uploaded`, `Queued`, `Active`, `Paused`, `Archived` or `Failed`; the earlier version is archived only once
+the new one is Active. Poll `GET /api/documents` to follow an inject. Inject, pause, replace-upload,
+rollback (when leaving Active), and delete clear the answer cache.
 | `GET /api/settings` and `POST /api/settings` | unresolved limit, wait seconds, idle minutes, unused negative streak |
 
 After the retention period, message text and callback phone read `[removed]`, and summaries and case notes are empty.
