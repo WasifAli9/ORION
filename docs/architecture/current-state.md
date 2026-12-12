@@ -29,8 +29,9 @@ workspace (Accept → reply → Resolve).
 
 The admin page has real staff logins. Dashboard, Analytics, Conversation Log, Escalations, Operator Chat,
 Settings and Knowledge Base show real data. On Knowledge Base the administrator uploads a PDF or Markdown
-file, which is loaded in the background; every version is kept, so a wrong upload can be rolled back, and
-a deleted document leaves the answers at once (F011, F014). Telephony, Evaluation, Confidence Report,
+file, then presses Inject to load it into search; Pause removes it from Qdrant without deleting the file.
+Every version is kept, so a wrong upload can be rolled back (then Inject again), and a deleted document
+leaves the answers at once (F011, F014). Telephony, Evaluation, Confidence Report,
 Scorecard Review and the staff accounts tab still show sample data.
 
 ORION can also search by exact words as well as by meaning, but this is switched off until the owner decides
@@ -94,7 +95,7 @@ and 90 days after a chat ends its words are removed.
 | 2 | **Rehearse the demo**, including the operator takeover, and lock Qdrant before using a shared network | The demo is on 10 December |
 | 2b | **Add HTTPS** (or a fixed domain) on Lightsail | Browsers mark plain HTTP as not secure |
 | 3 | Tests for the staff routes | Nothing tests staff login, cases, metrics or the operator socket |
-| 3b | Knowledge page: show Queued and refresh until Active or Failed | Uploads now answer at once (F014) |
+| 3b | Knowledge page: Upload stays Uploaded; Inject then poll until Active or Failed; Pause takes Active offline | Manual inject/pause on Knowledge page |
 | 4 | **Module 11**: grading, evaluation screens, staff accounts | Four screens still show sample data |
 | 5 | Modules 7 and 8: local model (Ollama), prompt-injection tests, an ADR on LangChain and tools, the clarifying question for fees, the wrong-product answer, the benchmark | Presentations without paid keys, security, quality |
 | 6 | Modules 5, 4, 2 and 3: sentiment, speech, phone, voice activation | Voice comes after the chat (ADR-0004) |
@@ -115,7 +116,7 @@ SRS work today. Screens with sample data count for little.
 | 5. Sentiment | 0% | | Everything |
 | 6. Semantic analysis | 30% | Choosing the topic, rewriting the question | Entities, intent tests |
 | 7. AI orchestrator | 75% | Two AI calls, number check, one retry, handover, answer cache, answer shown line by line (F012), one clarifying question (F013) | Local model (Ollama), prompt-injection tests, LangChain/tools decision (ADR) |
-| 8. RAG and knowledge base | 65% | Loading, search, sources, number check; upload, versions, rollback, delete, retry, chunk preview with background loading (F011, F014); search by words built, off by default (F014) | Search scores kept per answer, checking more than numbers, retrieval benchmark, local embedding model |
+| 8. RAG and knowledge base | 65% | Loading, search, sources, number check; upload then Inject, Pause, versions, rollback, delete, chunk preview (F011, F014); search by words built, off by default (F014) | Search scores kept per answer, checking more than numbers, retrieval benchmark, local embedding model |
 | 9. Session and memory | 95% | Active and saved chats, summaries, grading queue, anonymising old chats | Linking records to evaluation runs (FE-6), which needs the evaluation runs of Module 11 |
 | 10. Escalation engine | 70% | Rules, cases, alerts, operator takeover, callbacks; staff badges, Action required queue, Escalations and Live chat UI | Sentiment trigger, reject/dismiss without accept, tests for the staff routes |
 | 11. Admin dashboard | 65% | Real logins; real data on 7 screens, including document upload, versions and rollback; clearer escalation and live-chat screens | Grading, evaluation, confidence report, scorecards, staff accounts, retention setting |
@@ -129,7 +130,7 @@ SRS work today. Screens with sample data count for little.
 | Live chat on the server (F005) | Built, and tested in a browser with the real AI; operator path works on the live host | `backend/src/orion/api.py`, `backend/src/orion/chat.py` |
 | One command to start everything | Built: `./run.sh` / `npm run dev` | `run.sh`, `scripts/dev.mjs` |
 | Admin page: login and 11 screens | Real logins; 7 screens use real data, 4 use sample data | `frontend/src/admin/` |
-| Document upload, versions, rollback, delete, retry, chunk preview (F011, F014) | Built and tested with an in-memory store; loading runs in the background | `backend/src/orion/documents.py` |
+| Document upload, inject, pause, versions, rollback, delete, chunk preview (F011, F014) | Built and tested with an in-memory store; Inject loads in the background; Pause drops Qdrant points | `backend/src/orion/documents.py` |
 | Staff sign-in, cases and operator socket | Built; only the document routes have automatic tests | `backend/src/orion/staff_api.py`, `backend/src/orion/cases.py` |
 | Staff escalation and live-chat UI | Built on `develop`: badges, Action required, Escalations cards, Live chat workspace | `frontend/src/admin/` (`Escalations.jsx`, `OperatorChat.jsx`, `Dashboard.jsx`, `useEscalationAlerts.js`) |
 | Lightsail deploy | Live demo host; Action on `main` | [infrastructure.md](infrastructure.md), [ORION_Lightsail_Deploy_Guide.md](ORION_Lightsail_Deploy_Guide.md) |

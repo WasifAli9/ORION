@@ -1,11 +1,25 @@
 import { useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, FileText, History, Layers, RefreshCw, RotateCcw, Search, Trash2, Upload, X } from 'lucide-react'
+import {
+  AlertTriangle,
+  FileText,
+  History,
+  Layers,
+  Pause,
+  RefreshCw,
+  RotateCcw,
+  Search,
+  Syringe,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-react'
 import { staffFetch, staffUpload } from '../api'
 import { readSession } from '../session'
 import { ConfirmDialog, Drawer, IconButton, StatusPill } from '../ui'
 import { fill, useAdminCopy } from '../portal'
 
 const MAX_BYTES = 20 * 1024 * 1024
+const INJECTABLE = new Set(['Uploaded', 'Paused', 'Failed'])
 
 function formatSize(bytes) {
   if (bytes < 1024) return `${bytes} B`
@@ -29,7 +43,9 @@ const TONE = {
   Failed: 'critical',
   Deleted: 'warning',
   Processing: 'warning',
+  Queued: 'warning',
   Uploaded: 'info',
+  Paused: 'warning',
 }
 
 export default function KnowledgeBase() {
@@ -44,11 +60,13 @@ export default function KnowledgeBase() {
   const [noticeKind, setNoticeKind] = useState('')
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState(0)
+  const [actionId, setActionId] = useState('')
   const [preview, setPreview] = useState(null)
   const [chunks, setChunks] = useState([])
   const [chunksLoading, setChunksLoading] = useState(false)
   const [history, setHistory] = useState(null)
   const [removeId, setRemoveId] = useState('')
+  const [pauseId, setPauseId] = useState('')
   const [query, setQuery] = useState('')
   const [hits, setHits] = useState([])
   const [searched, setSearched] = useState(false)
@@ -60,22 +78,31 @@ export default function KnowledgeBase() {
     const alive = docs.filter((doc) => doc.status !== 'Deleted')
     return {
       total: alive.length,
+      waiting: alive.filter((doc) => doc.status === 'Uploaded').length,
       active: alive.filter((doc) => doc.status === 'Active').length,
+      paused: alive.filter((doc) => doc.status === 'Paused').length,
       failed: alive.filter((doc) => doc.status === 'Failed').length,
     }
   }, [docs])
 
+  const pendingLoad = useMemo(
+    () => docs.some((doc) => doc.status === 'Queued' || doc.status === 'Processing'),
+    [docs],
+  )
+
   const visible = useMemo(() => {
     return docs.filter((doc) => {
       if (filter === 'active') return doc.status === 'Active'
+      if (filter === 'waiting') return doc.status === 'Uploaded'
+      if (filter === 'paused') return doc.status === 'Paused'
       if (filter === 'failed') return doc.status === 'Failed'
       if (filter === 'deleted') return doc.status === 'Deleted'
       return doc.status !== 'Deleted'
     })
   }, [docs, filter])
 
-  async function loadDocs() {
-    setLoading(true)
+  async function loadDocs({ quiet = false } = {}) {
+    if (!quiet) setLoading(true)
     try {
       const body = await staffFetch('/api/documents')
       setDocs(body.items || [])
@@ -88,13 +115,19 @@ export default function KnowledgeBase() {
       setNoticeKind(friendlyError(err.message))
       setNotice(err.message)
     } finally {
-      setLoading(false)
+      if (!quiet) setLoading(false)
     }
   }
 
   useEffect(() => {
     loadDocs()
   }, [])
+
+  useEffect(() => {
+    if (!pendingLoad) return undefined
+    const timer = window.setInterval(() => loadDocs({ quiet: true }), 2000)
+    return () => window.clearInterval(timer)
+  }, [pendingLoad])
 
   useEffect(() => {
     if (!preview) {
@@ -121,7 +154,7 @@ export default function KnowledgeBase() {
     }
   }, [preview])
 
-  async function ingest(file) {
+  async function uploadFile(file) {
     setError('')
     if (!admin) {
       setError(t.kbAdminOnly)
@@ -151,10 +184,10 @@ export default function KnowledgeBase() {
         const rest = rows.filter((item) => item.id !== doc.id)
         return [doc, ...rest]
       })
-      if (doc.status === 'Failed') setError(doc.error || t.kbIngestFailed)
       setProgress(100)
       setNotice('')
       setNoticeKind('')
+      setFilter('waiting')
     } catch (err) {
       setError(err.message)
     } finally {
@@ -166,7 +199,7 @@ export default function KnowledgeBase() {
 
   function onFiles(fileList) {
     const file = fileList?.[0]
-    if (file) ingest(file)
+    if (file) uploadFile(file)
   }
 
   async function runSearch(event) {
@@ -192,13 +225,35 @@ export default function KnowledgeBase() {
     }
   }
 
-  async function retry(docId) {
+  async function inject(docId) {
+    setActionId(docId)
     try {
-      const doc = await staffFetch(`/api/documents/${docId}/retry`, { method: 'POST' })
+      const doc = await staffFetch(`/api/documents/${docId}/inject`, { method: 'POST' })
       setDocs((rows) => rows.map((item) => (item.id === docId ? doc : item)))
+      setNotice('')
+      setNoticeKind('')
     } catch (err) {
       setNoticeKind(friendlyError(err.message))
       setNotice(err.message)
+    } finally {
+      setActionId('')
+    }
+  }
+
+  async function pauseDoc(docId) {
+    setActionId(docId)
+    try {
+      const doc = await staffFetch(`/api/documents/${docId}/pause`, { method: 'POST' })
+      setDocs((rows) => rows.map((item) => (item.id === docId ? doc : item)))
+      setPauseId('')
+      setNotice('')
+      setNoticeKind('')
+    } catch (err) {
+      setNoticeKind(friendlyError(err.message))
+      setNotice(err.message)
+      setPauseId('')
+    } finally {
+      setActionId('')
     }
   }
 
@@ -237,15 +292,23 @@ export default function KnowledgeBase() {
               <dd>{loading ? '—' : stats.total}</dd>
             </div>
             <div>
+              <dt>{t.kbWaiting}</dt>
+              <dd>{loading ? '—' : stats.waiting}</dd>
+            </div>
+            <div>
               <dt>{t.active}</dt>
               <dd>{loading ? '—' : stats.active}</dd>
+            </div>
+            <div>
+              <dt>{t.kbPausedStat}</dt>
+              <dd>{loading ? '—' : stats.paused}</dd>
             </div>
             <div>
               <dt>{t.failed}</dt>
               <dd className={stats.failed ? 'is-warn' : undefined}>{loading ? '—' : stats.failed}</dd>
             </div>
           </dl>
-          <IconButton icon={RefreshCw} label={t.kbRefresh} onClick={loadDocs} disabled={loading} />
+          <IconButton icon={RefreshCw} label={t.kbRefresh} onClick={() => loadDocs()} disabled={loading} />
         </div>
       </header>
 
@@ -256,16 +319,40 @@ export default function KnowledgeBase() {
             <strong>{offline ? t.kbOfflineTitle : t.kbErrorTitle}</strong>
             <p>{offline ? t.kbOfflineBody : notice}</p>
           </div>
-          <IconButton icon={RefreshCw} label={t.kbRefresh} tone="primary" onClick={loadDocs} />
+          <IconButton icon={RefreshCw} label={t.kbRefresh} tone="primary" onClick={() => loadDocs()} />
         </div>
       ) : null}
 
       <section className="kb-workspace" aria-label={t.documents}>
+        <ol className="kb-steps" aria-label={t.kbBodyShort}>
+          <li>
+            <span className="kb-step-num">1</span>
+            <span>{t.kbStepUpload}</span>
+          </li>
+          <li aria-hidden="true" className="kb-step-arrow">
+            →
+          </li>
+          <li>
+            <span className="kb-step-num">2</span>
+            <span>{t.kbStepInject}</span>
+          </li>
+          <li aria-hidden="true" className="kb-step-arrow">
+            →
+          </li>
+          <li>
+            <span className="kb-step-num">3</span>
+            <span>{t.kbStepLive}</span>
+          </li>
+        </ol>
+        <p className="kb-steps-hint">{t.kbStepsHint}</p>
+
         <div className="kb-toolbar">
           <div className="kb-filters" role="tablist" aria-label={t.status}>
             {[
               ['all', t.kbFilterAlive],
+              ['waiting', t.kbFilterWaiting],
               ['active', t.active],
+              ['paused', t.kbFilterPaused],
               ['failed', t.failed],
               ['deleted', t.kbFilterDeleted],
             ].map(([value, label]) => (
@@ -408,44 +495,70 @@ export default function KnowledgeBase() {
             </div>
           ) : (
             <ul className="kb-rows">
-              {visible.map((doc) => (
-                <li key={doc.id} className={`kb-row is-${doc.status.toLowerCase()}`}>
-                  <div className="kb-row-main">
-                    <span className="kb-row-icon" aria-hidden="true">
-                      <FileText size={16} />
-                    </span>
-                    <div className="kb-row-copy">
-                      <div className="kb-row-top">
-                        <strong>{doc.title}</strong>
-                        <StatusPill tone={TONE[doc.status] || 'info'}>{t[doc.status.toLowerCase()] || doc.status}</StatusPill>
+              {visible.map((doc) => {
+                const canInject = admin && INJECTABLE.has(doc.status)
+                const canPause = admin && doc.status === 'Active'
+                const busyRow = actionId === doc.id
+                return (
+                  <li key={doc.id} className={`kb-row is-${doc.status.toLowerCase()}`}>
+                    <div className="kb-row-main">
+                      <span className="kb-row-icon" aria-hidden="true">
+                        <FileText size={16} />
+                      </span>
+                      <div className="kb-row-copy">
+                        <div className="kb-row-top">
+                          <strong>{doc.title}</strong>
+                          <StatusPill tone={TONE[doc.status] || 'info'}>
+                            {t[doc.status.toLowerCase()] || doc.status}
+                          </StatusPill>
+                        </div>
+                        <p className="kb-row-meta">
+                          <span>{doc.topic}</span>
+                          <span>{doc.type}</span>
+                          <span>{formatSize(doc.size)}</span>
+                          <span>
+                            {t.version} {doc.version}
+                          </span>
+                          {doc.chunk_count != null ? <span>{fill(t.kbChunkCount, { n: doc.chunk_count })}</span> : null}
+                          <span>
+                            {doc.uploader} · {doc.uploaded}
+                          </span>
+                        </p>
+                        {doc.status === 'Failed' && doc.error ? <p className="kb-error">{doc.error}</p> : null}
                       </div>
-                      <p className="kb-row-meta">
-                        <span>{doc.topic}</span>
-                        <span>{doc.type}</span>
-                        <span>{formatSize(doc.size)}</span>
-                        <span>
-                          {t.version} {doc.version}
-                        </span>
-                        {doc.chunk_count != null ? <span>{fill(t.kbChunkCount, { n: doc.chunk_count })}</span> : null}
-                        <span>
-                          {doc.uploader} · {doc.uploaded}
-                        </span>
-                      </p>
-                      {doc.status === 'Failed' && doc.error ? <p className="kb-error">{doc.error}</p> : null}
                     </div>
-                  </div>
-                  <div className="kb-row-actions">
-                    <IconButton icon={Layers} label={t.chunks} onClick={() => setPreview(doc.id)} />
-                    <IconButton icon={History} label={t.history} onClick={() => setHistory(doc.id)} />
-                    {admin && doc.status === 'Failed' ? (
-                      <IconButton icon={RefreshCw} label={t.retry} onClick={() => retry(doc.id)} />
-                    ) : null}
-                    {admin && doc.status !== 'Deleted' ? (
-                      <IconButton icon={Trash2} label={t.delete} tone="danger" onClick={() => setRemoveId(doc.id)} />
-                    ) : null}
-                  </div>
-                </li>
-              ))}
+                    <div className="kb-row-actions">
+                      {canInject ? (
+                        <button
+                          type="button"
+                          className="kb-cta kb-cta-inject"
+                          disabled={busyRow}
+                          onClick={() => inject(doc.id)}
+                        >
+                          <Syringe size={15} aria-hidden="true" />
+                          {busyRow ? t.injecting : t.inject}
+                        </button>
+                      ) : null}
+                      {canPause ? (
+                        <button
+                          type="button"
+                          className="kb-cta kb-cta-pause"
+                          disabled={busyRow}
+                          onClick={() => setPauseId(doc.id)}
+                        >
+                          <Pause size={15} aria-hidden="true" />
+                          {t.pause}
+                        </button>
+                      ) : null}
+                      <IconButton icon={Layers} label={t.chunks} onClick={() => setPreview(doc.id)} />
+                      <IconButton icon={History} label={t.history} onClick={() => setHistory(doc.id)} />
+                      {admin && doc.status !== 'Deleted' ? (
+                        <IconButton icon={Trash2} label={t.delete} tone="danger" onClick={() => setRemoveId(doc.id)} />
+                      ) : null}
+                    </div>
+                  </li>
+                )
+              })}
             </ul>
           )}
         </div>
@@ -487,6 +600,17 @@ export default function KnowledgeBase() {
         </Drawer>
       ) : null}
 
+      {pauseId ? (
+        <ConfirmDialog
+          title={t.pauseTitle}
+          body={t.pauseBody}
+          confirmLabel={t.pause}
+          cancelLabel={t.cancel}
+          onClose={() => setPauseId('')}
+          onConfirm={() => pauseDoc(pauseId)}
+        />
+      ) : null}
+
       {removeId ? (
         <ConfirmDialog
           title={t.deleteTitle}
@@ -506,7 +630,9 @@ export default function KnowledgeBase() {
                         status: 'Deleted',
                         versions: (doc.versions || []).map((version) => ({
                           ...version,
-                          status: version.status === 'Active' ? 'Archived' : version.status,
+                          status: ['Active', 'Paused', 'Uploaded'].includes(version.status)
+                            ? 'Archived'
+                            : version.status,
                         })),
                       }
                     : doc,

@@ -1,4 +1,4 @@
-"""Staff document upload, list, delete, chunks, and knowledge search."""
+"""Staff document upload, inject, pause, list, delete, chunks, and knowledge search."""
 
 from pathlib import Path
 from types import SimpleNamespace
@@ -129,89 +129,6 @@ def kb_world(tmp_path, monkeypatch):
     engine.dispose()
 
 
-def test_list_includes_disk_files_after_sync(kb_world):
-    response = kb_world["http"].get("/api/documents", headers=kb_world["auth"]())
-    assert response.status_code == 200
-    body = response.json()
-    assert body["topics"]
-    assert any(item["title"] == "Fees" or "fees" in item["filename"].lower() for item in body["items"])
-
-
-def test_admin_can_upload_ingest_search_and_delete(kb_world):
-    http = kb_world["http"]
-    headers = kb_world["auth"]()
-    upload = http.post(
-        "/api/documents",
-        headers=headers,
-        data={"topic": "deposit"},
-        files={"file": ("late-fee.md", long_md("Late fee", "Rs-200"), "text/markdown")},
-    )
-    assert upload.status_code == 202, upload.text
-    assert upload.json()["status"] == "Queued"
-    doc = document(kb_world, upload.json()["id"])
-    assert doc["status"] == "Active"
-    assert doc["chunk_count"] >= 1
-    assert doc["type"] == "Markdown"
-
-    listed = http.get("/api/documents", headers=headers).json()["items"]
-    assert any(item["id"] == doc["id"] for item in listed)
-
-    chunks = http.get(f"/api/documents/{doc['id']}/chunks", headers=headers)
-    assert chunks.status_code == 200
-    assert chunks.json()["items"]
-
-    search = http.get("/api/knowledge/search", headers=headers, params={"q": "late fee"})
-    assert search.status_code == 200
-    assert search.json()["items"]
-
-    deleted = http.delete(f"/api/documents/{doc['id']}", headers=headers)
-    assert deleted.status_code == 204
-    after = http.get("/api/documents", headers=headers).json()["items"]
-    gone = next(item for item in after if item["id"] == doc["id"])
-    assert gone["status"] == "Deleted"
-
-
-def test_duplicate_checksum_is_rejected(kb_world):
-    http = kb_world["http"]
-    headers = kb_world["auth"]()
-    content = long_md("Dup", "checksum")
-    first = http.post(
-        "/api/documents",
-        headers=headers,
-        data={"topic": "deposit"},
-        files={"file": ("dup.md", content, "text/markdown")},
-    )
-    assert first.status_code == 202
-    assert document(kb_world, first.json()["id"])["status"] == "Active"
-    second = http.post(
-        "/api/documents",
-        headers=headers,
-        data={"topic": "deposit"},
-        files={"file": ("dup-copy.md", content, "text/markdown")},
-    )
-    assert second.status_code == 409
-
-
-def test_operator_cannot_upload(kb_world):
-    response = kb_world["http"].post(
-        "/api/documents",
-        headers=kb_world["auth"]("operator"),
-        data={"topic": "deposit"},
-        files={"file": ("x.md", long_md("X", "operator"), "text/markdown")},
-    )
-    assert response.status_code == 403
-
-
-def test_bad_type_is_rejected(kb_world):
-    response = kb_world["http"].post(
-        "/api/documents",
-        headers=kb_world["auth"](),
-        data={"topic": "deposit"},
-        files={"file": ("notes.txt", b"plain text", "text/plain")},
-    )
-    assert response.status_code == 400
-
-
 def document(world, doc_id):
     items = world["http"].get("/api/documents", headers=world["auth"]()).json()["items"]
     return next(item for item in items if item["id"] == doc_id)
@@ -225,7 +142,13 @@ def upload(world, name, content, topic="deposit"):
         files={"file": (name, content, "text/markdown")},
     )
     assert response.status_code == 202, response.text
-    return response.json()["id"]
+    return response.json()
+
+
+def inject(world, doc_id):
+    response = world["http"].post(f"/api/documents/{doc_id}/inject", headers=world["auth"]())
+    assert response.status_code == 202, response.text
+    return response.json()
 
 
 def stored_words(world, doc_id):
@@ -234,9 +157,135 @@ def stored_words(world, doc_id):
     return " ".join(item["text"] for item in response.json()["items"])
 
 
-def test_rollback_brings_back_the_old_content(kb_world):
-    doc_id = upload(kb_world, "card-fee.md", long_md("Card fee", "first-edition"))
-    assert upload(kb_world, "card-fee.md", long_md("Card fee", "second-edition")) == doc_id
+def test_list_includes_disk_files_after_sync(kb_world):
+    response = kb_world["http"].get("/api/documents", headers=kb_world["auth"]())
+    assert response.status_code == 200
+    body = response.json()
+    assert body["topics"]
+    assert any(item["title"] == "Fees" or "fees" in item["filename"].lower() for item in body["items"])
+
+
+def test_upload_stays_uploaded_until_inject(kb_world):
+    http = kb_world["http"]
+    headers = kb_world["auth"]()
+    uploaded = upload(kb_world, "late-fee.md", long_md("Late fee", "Rs-200"))
+    assert uploaded["status"] == "Uploaded"
+    doc_id = uploaded["id"]
+    assert document(kb_world, doc_id)["status"] == "Uploaded"
+    assert http.get(f"/api/documents/{doc_id}/chunks", headers=headers).json()["items"] == []
+
+    injected = inject(kb_world, doc_id)
+    assert injected["status"] in ("Queued", "Processing", "Active")
+    doc = document(kb_world, doc_id)
+    assert doc["status"] == "Active"
+    assert doc["chunk_count"] >= 1
+    assert doc["type"] == "Markdown"
+
+    listed = http.get("/api/documents", headers=headers).json()["items"]
+    assert any(item["id"] == doc["id"] for item in listed)
+
+    chunks = http.get(f"/api/documents/{doc_id}/chunks", headers=headers)
+    assert chunks.status_code == 200
+    assert chunks.json()["items"]
+
+    search = http.get("/api/knowledge/search", headers=headers, params={"q": "late fee"})
+    assert search.status_code == 200
+    assert search.json()["items"]
+
+    deleted = http.delete(f"/api/documents/{doc_id}", headers=headers)
+    assert deleted.status_code == 204
+    after = http.get("/api/documents", headers=headers).json()["items"]
+    gone = next(item for item in after if item["id"] == doc_id)
+    assert gone["status"] == "Deleted"
+
+
+def test_pause_removes_from_search_and_inject_restores(kb_world):
+    doc_id = upload(kb_world, "pause-me.md", long_md("Pause me", "pause-word"))["id"]
+    inject(kb_world, doc_id)
+    assert document(kb_world, doc_id)["status"] == "Active"
+    assert "pause-word" in stored_words(kb_world, doc_id)
+
+    paused = kb_world["http"].post(f"/api/documents/{doc_id}/pause", headers=kb_world["auth"]())
+    assert paused.status_code == 200, paused.text
+    doc = document(kb_world, doc_id)
+    assert doc["status"] == "Paused"
+    assert doc["chunk_count"] is None
+    assert stored_words(kb_world, doc_id) == ""
+    assert kb_world["redis"].data == {"orion:session:1": "chat"}
+
+    inject(kb_world, doc_id)
+    restored = document(kb_world, doc_id)
+    assert restored["status"] == "Active"
+    assert restored["chunk_count"] >= 1
+    assert "pause-word" in stored_words(kb_world, doc_id)
+
+
+def test_pause_only_when_active(kb_world):
+    doc_id = upload(kb_world, "not-yet.md", long_md("Not yet", "waiting"))["id"]
+    response = kb_world["http"].post(f"/api/documents/{doc_id}/pause", headers=kb_world["auth"]())
+    assert response.status_code == 400
+
+
+def test_duplicate_checksum_is_rejected_only_when_active(kb_world):
+    http = kb_world["http"]
+    headers = kb_world["auth"]()
+    content = long_md("Dup", "checksum")
+    first = upload(kb_world, "dup.md", content)
+    assert first["status"] == "Uploaded"
+    # Same content while not Active is still a path conflict on the same checksum for that row,
+    # but a different filename with same bytes is allowed until one is Active.
+    second = http.post(
+        "/api/documents",
+        headers=headers,
+        data={"topic": "deposit"},
+        files={"file": ("dup-copy.md", content, "text/markdown")},
+    )
+    assert second.status_code == 202
+    inject(kb_world, first["id"])
+    assert document(kb_world, first["id"])["status"] == "Active"
+    third = http.post(
+        "/api/documents",
+        headers=headers,
+        data={"topic": "deposit"},
+        files={"file": ("dup-again.md", content, "text/markdown")},
+    )
+    assert third.status_code == 409
+
+
+def test_operator_cannot_upload(kb_world):
+    response = kb_world["http"].post(
+        "/api/documents",
+        headers=kb_world["auth"]("operator"),
+        data={"topic": "deposit"},
+        files={"file": ("x.md", long_md("X", "operator"), "text/markdown")},
+    )
+    assert response.status_code == 403
+
+
+def test_operator_cannot_inject_or_pause(kb_world):
+    doc_id = upload(kb_world, "op-block.md", long_md("Op", "block"))["id"]
+    inject(kb_world, doc_id)
+    op = kb_world["auth"]("operator")
+    assert kb_world["http"].post(f"/api/documents/{doc_id}/pause", headers=op).status_code == 403
+    assert kb_world["http"].post(f"/api/documents/{doc_id}/inject", headers=op).status_code == 403
+
+
+def test_bad_type_is_rejected(kb_world):
+    response = kb_world["http"].post(
+        "/api/documents",
+        headers=kb_world["auth"](),
+        data={"topic": "deposit"},
+        files={"file": ("notes.txt", b"plain text", "text/plain")},
+    )
+    assert response.status_code == 400
+
+
+def test_rollback_leaves_uploaded_until_inject(kb_world):
+    first = upload(kb_world, "card-fee.md", long_md("Card fee", "first-edition"))
+    doc_id = first["id"]
+    inject(kb_world, doc_id)
+    assert upload(kb_world, "card-fee.md", long_md("Card fee", "second-edition"))["id"] == doc_id
+    inject(kb_world, doc_id)
     doc = document(kb_world, doc_id)
     assert doc["version"] == 2 and [v["status"] for v in doc["versions"]] == ["Active", "Archived"]
     assert "second-edition" in stored_words(kb_world, doc_id)
@@ -246,14 +295,18 @@ def test_rollback_brings_back_the_old_content(kb_world):
     )
     assert response.status_code == 202, response.text
     doc = document(kb_world, doc_id)
-    assert (doc["status"], doc["version"]) == ("Active", 1)
-    assert [v["status"] for v in doc["versions"]] == ["Archived", "Active"]
+    assert (doc["status"], doc["version"]) == ("Uploaded", 1)
+    assert stored_words(kb_world, doc_id) == ""
+
+    inject(kb_world, doc_id)
     words = stored_words(kb_world, doc_id)
     assert "first-edition" in words and "second-edition" not in words
+    assert document(kb_world, doc_id)["status"] == "Active"
 
 
 def test_a_deleted_document_leaves_the_folder_but_keeps_its_record(kb_world):
-    doc_id = upload(kb_world, "old-offer.md", long_md("Old offer", "expired"))
+    doc_id = upload(kb_world, "old-offer.md", long_md("Old offer", "expired"))["id"]
+    inject(kb_world, doc_id)
     live = kb_world["kb"] / "deposit" / "old-offer.md"
     assert live.is_file()
     assert kb_world["http"].delete(f"/api/documents/{doc_id}", headers=kb_world["auth"]()).status_code == 204
@@ -262,37 +315,49 @@ def test_a_deleted_document_leaves_the_folder_but_keeps_its_record(kb_world):
     assert "expired" not in stored_words(kb_world, doc_id)
 
 
-def test_changing_documents_empties_the_answer_cache(kb_world):
-    upload(kb_world, "rates.md", long_md("Rates", "new-rate"))
+def test_injecting_empties_the_answer_cache(kb_world):
+    doc_id = upload(kb_world, "rates.md", long_md("Rates", "new-rate"))["id"]
+    assert "orion:answer:abc" in kb_world["redis"].data
+    inject(kb_world, doc_id)
     assert kb_world["redis"].data == {"orion:session:1": "chat"}
 
 
-def test_a_failed_load_can_be_retried(kb_world, monkeypatch):
+def test_a_failed_load_can_be_injected_again(kb_world, monkeypatch):
     class Broken:
         async def embed(self, texts):
             raise RuntimeError("azure down")
 
     working = kb_world["retriever"].embedder
     kb_world["retriever"].embedder = Broken()
-    doc_id = upload(kb_world, "branches.md", long_md("Branches", "karachi"))
+    doc_id = upload(kb_world, "branches.md", long_md("Branches", "karachi"))["id"]
+    inject(kb_world, doc_id)
     failed = document(kb_world, doc_id)
     assert failed["status"] == "Failed" and "azure down" in failed["error"]
 
     kb_world["retriever"].embedder = working
-    response = kb_world["http"].post(f"/api/documents/{doc_id}/retry", headers=kb_world["auth"]())
+    response = kb_world["http"].post(f"/api/documents/{doc_id}/inject", headers=kb_world["auth"]())
     assert response.status_code == 202
     assert document(kb_world, doc_id)["status"] == "Active"
+    # retry remains an alias
+    kb_world["retriever"].embedder = Broken()
+    broken_id = upload(kb_world, "retry-alias.md", long_md("Retry", "alias"))["id"]
+    inject(kb_world, broken_id)
+    kb_world["retriever"].embedder = working
+    alias = kb_world["http"].post(f"/api/documents/{broken_id}/retry", headers=kb_world["auth"]())
+    assert alias.status_code == 202
+    assert document(kb_world, broken_id)["status"] == "Active"
 
 
 def test_loads_cut_off_by_a_restart_are_marked_failed(kb_world):
     from orion.db import KnowledgeDocument
     from orion.documents import fail_unfinished
 
-    doc_id = upload(kb_world, "stuck.md", long_md("Stuck", "stuck"))
+    doc_id = upload(kb_world, "stuck.md", long_md("Stuck", "stuck"))["id"]
+    inject(kb_world, doc_id)
     with kb_world["db"]() as db:
         db.get(KnowledgeDocument, __import__("uuid").UUID(doc_id)).status = "Processing"
         db.commit()
         assert fail_unfinished(db, kb_world["settings"]) == 1
         db.commit()
     doc = document(kb_world, doc_id)
-    assert doc["status"] == "Failed" and "Retry" in doc["error"]
+    assert doc["status"] == "Failed" and "Inject" in doc["error"]

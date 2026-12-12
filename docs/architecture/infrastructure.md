@@ -67,8 +67,8 @@ flowchart LR
 
 ### What the Action does not do
 
-- It does **not** re-index documents into Qdrant. Files uploaded on the admin Knowledge page are loaded by
-  the server itself (F011, F014). After files are copied into `backend/data/bahl_kb` by hand, run
+- It does **not** re-index documents into Qdrant. Files uploaded on the admin Knowledge page stay on disk
+  until staff press Inject (F011, F014). After files are copied into `backend/data/bahl_kb` by hand, run
   `uv run python scripts/data_ingestion.py` on the server once.
 - It keeps `backend/data/` on the server (rsync `protect` rule), so uploaded documents and their kept versions
   (`backend/data/document_versions/`) survive a deploy.

@@ -105,3 +105,31 @@ export function IconChevronDown({ className = 'h-4 w-4' }) {
     </svg>
   )
 }
+
+export function IconExpand({ className = 'h-4 w-4' }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M9 4.5H5.5V8M15 4.5h3.5V8M9 19.5H5.5V16M15 19.5h3.5V16"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+export function IconCollapse({ className = 'h-4 w-4' }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M5.5 8H9V4.5M15 4.5V8h3.5M5.5 16H9v3.5M15 19.5V16h3.5"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}

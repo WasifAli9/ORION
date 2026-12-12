@@ -332,18 +332,24 @@ def _load_later(tasks: BackgroundTasks, request: Request, row) -> None:
 @router.post("/api/documents", status_code=202)
 async def upload_document(
     request: Request,
-    tasks: BackgroundTasks,
     topic: str = Form(...),
     file: UploadFile = File(...),
 ) -> dict:
     staff, db = _staff(request, admin=True)
     settings = request.app.state.settings
+    pipeline = request.app.state.pipeline
     try:
         data = await file.read()
-        row = knowledge_docs.save_upload(db, settings, staff, topic.strip(), file.filename or "document.md", data)
+        row, drop_search = knowledge_docs.save_upload(
+            db, settings, staff, topic.strip(), file.filename or "document.md", data
+        )
+        if drop_search:
+            await knowledge_docs.remove_from_qdrant(
+                pipeline.retriever.client, row.topic, str(row.id), settings.BUSINESS_ID
+            )
+            await knowledge_docs.forget_answers(getattr(pipeline, "redis", None))
         db.commit()
         db.refresh(row)
-        _load_later(tasks, request, row)
         return knowledge_docs.serialize_document(row)
     except FileExistsError as exc:
         db.rollback()
@@ -373,15 +379,15 @@ async def document_chunks(document_id: str, request: Request) -> dict:
         db.close()
 
 
-@router.post("/api/documents/{document_id}/retry", status_code=202)
-async def retry_document(document_id: str, request: Request, tasks: BackgroundTasks) -> dict:
+@router.post("/api/documents/{document_id}/inject", status_code=202)
+async def inject_document(document_id: str, request: Request, tasks: BackgroundTasks) -> dict:
     _staff_user, db = _staff(request, admin=True)
     settings = request.app.state.settings
     try:
         row = knowledge_docs.get_document(db, settings, document_id)
         if row is None or row.status == "Deleted":
             raise HTTPException(status_code=404, detail="That document was not found.")
-        row = knowledge_docs.queue_retry(db, settings, row)
+        row = knowledge_docs.queue_inject(db, settings, row)
         db.commit()
         db.refresh(row)
         _load_later(tasks, request, row)
@@ -389,24 +395,58 @@ async def retry_document(document_id: str, request: Request, tasks: BackgroundTa
     except FileNotFoundError as exc:
         db.rollback()
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    finally:
+        db.close()
+
+
+@router.post("/api/documents/{document_id}/retry", status_code=202)
+async def retry_document(document_id: str, request: Request, tasks: BackgroundTasks) -> dict:
+    """Alias for inject — older clients used Retry after a failed load."""
+    return await inject_document(document_id, request, tasks)
+
+
+@router.post("/api/documents/{document_id}/pause")
+async def pause_document(document_id: str, request: Request) -> dict:
+    _staff_user, db = _staff(request, admin=True)
+    settings = request.app.state.settings
+    pipeline = request.app.state.pipeline
+    try:
+        row = knowledge_docs.get_document(db, settings, document_id)
+        if row is None or row.status == "Deleted":
+            raise HTTPException(status_code=404, detail="That document was not found.")
+        row = await knowledge_docs.pause_document(
+            db, settings, pipeline.retriever.client, getattr(pipeline, "redis", None), row
+        )
+        db.commit()
+        db.refresh(row)
+        return knowledge_docs.serialize_document(row)
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     finally:
         db.close()
 
 
 @router.post("/api/documents/{document_id}/rollback", status_code=202)
-async def rollback_document(
-    document_id: str, request: Request, tasks: BackgroundTasks, version: int = Form(...)
-) -> dict:
+async def rollback_document(document_id: str, request: Request, version: int = Form(...)) -> dict:
     _staff_user, db = _staff(request, admin=True)
     settings = request.app.state.settings
+    pipeline = request.app.state.pipeline
     try:
         row = knowledge_docs.get_document(db, settings, document_id)
         if row is None or row.status == "Deleted":
             raise HTTPException(status_code=404, detail="That document was not found.")
-        row = knowledge_docs.queue_rollback(db, settings, row, version)
+        row, drop_search = knowledge_docs.queue_rollback(db, settings, row, version)
+        if drop_search:
+            await knowledge_docs.remove_from_qdrant(
+                pipeline.retriever.client, row.topic, str(row.id), settings.BUSINESS_ID
+            )
+            await knowledge_docs.forget_answers(getattr(pipeline, "redis", None))
         db.commit()
         db.refresh(row)
-        _load_later(tasks, request, row)
         return knowledge_docs.serialize_document(row)
     except FileExistsError as exc:
         db.rollback()

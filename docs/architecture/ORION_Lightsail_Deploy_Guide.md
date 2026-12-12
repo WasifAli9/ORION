@@ -129,7 +129,7 @@ Repository secrets that must exist on GitHub:
 - `LIGHTSAIL_SSH_KEY` — full text of `orion-lightsail.pem`
 - `ORION_ENV` — full text of `backend/.env` (includes Azure/Foundry keys; never commit this file)
 
-The Action builds the site, rsyncs the tree to `/opt/orion`, writes `.env`, and runs `scripts/lightsail-remote.sh`. It does **not** re-run `data_ingestion.py`. Re-ingest only when documents change. Admin Knowledge uploads are loaded by the server itself.
+The Action builds the site, rsyncs the tree to `/opt/orion`, writes `.env`, and runs `scripts/lightsail-remote.sh`. It does **not** re-run `data_ingestion.py`. Re-ingest only when documents change. Admin Knowledge uploads stay on disk until staff press Inject.
 
 ## 6. Problems we already hit and the fixes
 

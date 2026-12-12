@@ -5,7 +5,7 @@ import { ChatText } from '../chatText'
 import { MESSAGE_MAX, RECONNECT_LIMIT, SESSION_TTL_MS } from '../config'
 import { copy } from '../i18n'
 import { clearSession, loadSession, saveSession } from '../session'
-import { IconChevronDown, IconClose, IconInfo, IconMic, IconSend } from './Icons'
+import { IconChevronDown, IconClose, IconCollapse, IconExpand, IconInfo, IconMic, IconSend } from './Icons'
 
 function uid() {
   return newId()
@@ -55,6 +55,8 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
   const [callbackConsent, setCallbackConsent] = useState(false)
   const [disclosureOpen, setDisclosureOpen] = useState(false)
   const [showJump, setShowJump] = useState(false)
+  const [expanded, setExpanded] = useState(false)
+  const panelRef = useRef(null)
   const threadRef = useRef(null)
   const bottomRef = useRef(null)
   const inputRef = useRef(null)
@@ -97,7 +99,10 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
   }, [messages, pending, open, sheet])
 
   useEffect(() => {
-    if (!open) return undefined
+    if (!open) {
+      setExpanded(false)
+      return undefined
+    }
     const previous = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     inputRef.current?.focus()
@@ -107,14 +112,50 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
   }, [open])
 
   useEffect(() => {
+    if (!open) return undefined
+    const root = document.documentElement
+    const vv = window.visualViewport
+
+    function syncViewport() {
+      const height = vv?.height ?? window.innerHeight
+      const offset = vv?.offsetTop ?? 0
+      root.style.setProperty('--chat-vv-height', `${Math.round(height)}px`)
+      root.style.setProperty('--chat-vv-offset', `${Math.round(offset)}px`)
+      const node = threadRef.current
+      if (node && stickToBottom.current) {
+        node.scrollTop = node.scrollHeight
+      }
+    }
+
+    syncViewport()
+    vv?.addEventListener('resize', syncViewport)
+    vv?.addEventListener('scroll', syncViewport)
+    window.addEventListener('orientationchange', syncViewport)
+    return () => {
+      vv?.removeEventListener('resize', syncViewport)
+      vv?.removeEventListener('scroll', syncViewport)
+      window.removeEventListener('orientationchange', syncViewport)
+      root.style.removeProperty('--chat-vv-height')
+      root.style.removeProperty('--chat-vv-offset')
+    }
+  }, [open])
+
+  useEffect(() => {
     function onKey(event) {
       if (event.key !== 'Escape' || !open) return
-      if (sheet) setSheet(null)
-      else onOpenChange(false)
+      if (sheet) {
+        setSheet(null)
+        return
+      }
+      if (expanded) {
+        setExpanded(false)
+        return
+      }
+      onOpenChange(false)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [open, sheet, onOpenChange])
+  }, [open, sheet, expanded, onOpenChange])
 
   useEffect(() => () => recognitionRef.current?.abort(), [])
 
@@ -349,9 +390,11 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
 
   return (
     <section
+      ref={panelRef}
       dir={t.dir}
       lang={locale}
-      className="chat-panel panel-in"
+      className={`chat-panel panel-in${expanded ? ' is-expanded' : ''}`}
+      data-testid="chat-panel"
       aria-label={t.widgetTitle}
     >
       <header className="chat-head">
@@ -377,6 +420,16 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
               </button>
             ))}
           </div>
+          <button
+            type="button"
+            className="icon-btn chat-icon-btn chat-expand-btn"
+            onClick={() => setExpanded((value) => !value)}
+            aria-label={expanded ? t.collapseChat : t.expandChat}
+            aria-pressed={expanded}
+            title={expanded ? t.collapseChat : t.expandChat}
+          >
+            {expanded ? <IconCollapse /> : <IconExpand />}
+          </button>
           <button type="button" className="icon-btn chat-icon-btn" onClick={() => onOpenChange(false)} aria-label={t.close}>
             <IconClose />
           </button>
@@ -554,6 +607,14 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
               value={draft}
               placeholder={t.placeholder}
               className="chat-draft"
+              enterKeyHint="send"
+              onFocus={() => {
+                window.requestAnimationFrame(() => {
+                  const node = threadRef.current
+                  if (node && stickToBottom.current) node.scrollTop = node.scrollHeight
+                  inputRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+                })
+              }}
               onChange={(event) => {
                 setDraft(event.target.value.slice(0, MESSAGE_MAX))
                 event.target.style.height = 'auto'

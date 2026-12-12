@@ -222,7 +222,7 @@ def _keep_active(settings: Settings, row: KnowledgeDocument) -> None:
 
 
 def save_upload(db: Session, settings: Settings, staff: StaffUser, topic: str, filename: str, data: bytes):
-    """Store the file and queue it for loading. The caller runs load_document afterwards."""
+    """Store the file on disk. Staff must press Inject before it enters search."""
     if topic not in available_topics(settings):
         raise ValueError("Choose a topic that exists in the knowledge base.")
     if len(data) > settings.MAX_UPLOAD_MB * 1024 * 1024:
@@ -236,6 +236,7 @@ def save_upload(db: Session, settings: Settings, staff: StaffUser, topic: str, f
     rel = f"{topic}/{name}"
     doc_id = document_id_for(settings, rel)
     row = db.get(KnowledgeDocument, doc_id)
+    was_searchable = row is not None and row.status == "Active"
     if row is not None and row.status != "Deleted" and row.checksum == checksum:
         raise FileExistsError("That file matches the checksum of an active version.")
     if row is None:
@@ -260,13 +261,13 @@ def save_upload(db: Session, settings: Settings, staff: StaffUser, topic: str, f
 
     row.title, row.filename, row.file_type, row.size_bytes, row.checksum = title, name, kind, len(data), checksum
     row.version, row.uploader, row.uploaded_at, row.managed = number, staff.name, _now(), True
-    row.status, row.error, row.chunk_count = "Queued", None, None
+    row.status, row.error, row.chunk_count = "Uploaded", None, None
     db.add(
         KnowledgeDocumentVersion(
             document_id=doc_id,
             version=number,
             checksum=checksum,
-            status="Queued",
+            status="Uploaded",
             size_bytes=len(data),
             uploaded_at=row.uploaded_at,
             storage_relpath=copy.relative_to(Path(settings.KB_DIR).parent).as_posix(),
@@ -274,7 +275,7 @@ def save_upload(db: Session, settings: Settings, staff: StaffUser, topic: str, f
         )
     )
     db.flush()
-    return row
+    return row, was_searchable
 
 
 async def load_document(db_factory, settings: Settings, client, embedder, redis, doc_id: uuid.UUID) -> None:
@@ -303,19 +304,25 @@ async def load_document(db_factory, settings: Settings, client, embedder, redis,
         for version in row.versions:
             if version is current:
                 version.status, version.chunk_count = "Active", info["chunk_count"]
-            elif version.status in ("Active", "Queued", "Processing"):
+            elif version.status in ("Active", "Queued", "Processing", "Uploaded", "Paused"):
                 version.status = "Archived"
         db.commit()
-    await _forget_answers(redis)
+    await forget_answers(redis)
 
 
-async def _forget_answers(redis) -> None:
+async def forget_answers(redis) -> None:
     # Saved answers may quote the old document (F010).
     if redis is not None:
         await clear_answers(redis)
 
 
-def queue_retry(db: Session, settings: Settings, row: KnowledgeDocument) -> KnowledgeDocument:
+INJECTABLE = frozenset({"Uploaded", "Paused", "Failed"})
+
+
+def queue_inject(db: Session, settings: Settings, row: KnowledgeDocument) -> KnowledgeDocument:
+    """Mark a stored file ready for background load into the search store."""
+    if row.status not in INJECTABLE:
+        raise ValueError("Only uploaded, paused, or failed documents can be injected.")
     live, copy = _live(settings, row), version_file(settings, row.id, row.version, Path(row.filename).suffix)
     if copy.is_file():
         live.parent.mkdir(parents=True, exist_ok=True)
@@ -323,11 +330,22 @@ def queue_retry(db: Session, settings: Settings, row: KnowledgeDocument) -> Know
     if not live.is_file():
         raise FileNotFoundError("The stored file is missing.")
     row.status, row.error = "Queued", None
+    current = next((v for v in row.versions if v.version == row.version), None)
+    if current is not None:
+        current.status = "Queued"
     db.flush()
     return row
 
 
-def queue_rollback(db: Session, settings: Settings, row: KnowledgeDocument, number: int) -> KnowledgeDocument:
+def queue_retry(db: Session, settings: Settings, row: KnowledgeDocument) -> KnowledgeDocument:
+    """Alias for queue_inject (older clients called this Retry)."""
+    return queue_inject(db, settings, row)
+
+
+def queue_rollback(
+    db: Session, settings: Settings, row: KnowledgeDocument, number: int
+) -> tuple[KnowledgeDocument, bool]:
+    """Restore an archived file on disk. Staff must Inject again to put it in search."""
     target = next((v for v in row.versions if v.version == number), None)
     if target is None:
         raise ValueError("That version was not found.")
@@ -336,12 +354,27 @@ def queue_rollback(db: Session, settings: Settings, row: KnowledgeDocument, numb
         raise FileNotFoundError("The stored file for that version is missing.")
     if active_checksum_conflict(db, settings, target.checksum, skip_id=row.id):
         raise FileExistsError("That file matches the checksum of an active version.")
+    was_searchable = row.status == "Active"
     _keep_active(settings, row)
     shutil.copyfile(copy, _live(settings, row))
     row.version, row.checksum, row.size_bytes = number, target.checksum, target.size_bytes
-    row.status, row.error, row.uploaded_at = "Queued", None, _now()
-    target.status = "Queued"
+    row.status, row.error, row.chunk_count, row.uploaded_at = "Uploaded", None, None, _now()
+    target.status = "Uploaded"
     db.flush()
+    return row, was_searchable
+
+
+async def pause_document(db: Session, settings: Settings, client, redis, row: KnowledgeDocument) -> KnowledgeDocument:
+    """Remove from search while keeping the file. Staff can Inject again later."""
+    if row.status != "Active":
+        raise ValueError("Only an active document can be paused.")
+    await remove_from_qdrant(client, row.topic, str(row.id), settings.BUSINESS_ID)
+    row.status, row.error, row.chunk_count = "Paused", None, None
+    current = next((v for v in row.versions if v.version == row.version), None)
+    if current is not None and current.status == "Active":
+        current.status = "Paused"
+    db.flush()
+    await forget_answers(redis)
     return row
 
 
@@ -352,10 +385,10 @@ async def delete_document(db: Session, settings: Settings, client, redis, row: K
     _live(settings, row).unlink(missing_ok=True)
     row.status = "Deleted"
     for version in row.versions:
-        if version.status == "Active":
+        if version.status in ("Active", "Paused", "Uploaded", "Queued", "Processing"):
             version.status = "Archived"
     db.flush()
-    await _forget_answers(redis)
+    await forget_answers(redis)
 
 
 def fail_unfinished(db: Session, settings: Settings) -> int:
@@ -369,5 +402,5 @@ def fail_unfinished(db: Session, settings: Settings) -> int:
         .all()
     )
     for row in rows:
-        row.status, row.error = "Failed", "Stopped by a server restart. Press Retry."
+        row.status, row.error = "Failed", "Stopped by a server restart. Press Inject."
     return len(rows)
