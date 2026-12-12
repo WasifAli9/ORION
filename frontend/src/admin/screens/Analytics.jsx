@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, LabelList, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { staffFetch } from '../api'
+import FilterBar from '../FilterBar'
 import { ChartFrame, ChartTooltip, PageHeader } from '../ui'
 import { fill, useAdminCopy, useChartTheme } from '../portal'
 
@@ -91,23 +92,44 @@ export default function Analytics() {
   return (
     <div className="admin-grid">
       <PageHeader title={t.analyticsTitle} body={t.analyticsBody}>
-        <div className="admin-row">
-          <label>
-            {t.from}
-            <input className="admin-input" type="date" value={from} onChange={(event) => setFrom(event.target.value)} />
-          </label>
-          <label>
-            {t.to}
-            <input className="admin-input" type="date" value={to} onChange={(event) => setTo(event.target.value)} />
-          </label>
-          <label>
-            {t.channel}
-            <select className="admin-input" value={channel} onChange={(event) => setChannel(event.target.value)}>
-              <option value="web">{t.web}</option>
-              <option value="phone">{t.phone}</option>
-            </select>
-          </label>
-        </div>
+        <FilterBar
+          fields={[
+            {
+              key: 'from',
+              label: t.from,
+              type: 'date',
+              value: from,
+              onChange: setFrom,
+              ignoreActive: true,
+            },
+            {
+              key: 'to',
+              label: t.to,
+              type: 'date',
+              value: to,
+              onChange: setTo,
+              ignoreActive: true,
+            },
+            {
+              key: 'channel',
+              label: t.channel,
+              type: 'select',
+              value: channel,
+              onChange: setChannel,
+              idleValue: 'web',
+              options: [
+                { value: 'web', label: t.web },
+                { value: 'phone', label: t.phone },
+              ],
+            },
+          ]}
+          onClear={() => {
+            const range = recentRange()
+            setFrom(range.from)
+            setTo(range.to)
+            setChannel('web')
+          }}
+        />
         {invalid ? <p role="alert">{t.rangeInvalid}</p> : null}
         {notice ? <p role="status">{notice}</p> : null}
       </PageHeader>

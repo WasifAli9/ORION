@@ -1,0 +1,95 @@
+195: Mockup M3: Telephony and Live Calls................................................................................30
+201: Mockup M6: Conversation Log Viewer................................................................................34
+206: 2.6.10 Mockup M9: Operator Live Chat Console.............................................................................38
+251: Figure 2.4: Mockup M3 for Telephony and Live Calls.................................................................31
+254: Figure 2.7: Mockup M6 for Conversation Log Viewer.................................................................35
+257: Figure 2.10: Mockup M9 for Operator Live Chat Console...........................................................39
+276: Table 2.9: Functional requirements derived from Mockup M3: Telephony and Live Calls.........31
+279: Table 2.12: Functional requirements derived from Mockup M6: Conversation Log Viewer.......35
+283: Table 2.15: Functional requirements derived from Mockup M9: Operator Live Chat Console...39
+536: Callback queue, live call monitor
+976: conversation log.
+1120: Active session memory with
+1142: Admin Dashboard, live call
+1334: Monitor live calls and end a call
+1376: approved cloud notebook with at least 16 GB of GPU memory, separate from the live call path.
+1392: CON-5: Active session state shall be stored in Redis with a configurable inactivity TTL whose
+1415: so that the team can select or change a licensed provider without changing conversation logic. A
+1448: Start Web Chat Session
+1468: Live Calls
+1474: ends live calls.
+1689: M3
+1690: Telephony and Live Calls
+1694: numbers, call limit and live call
+1704: Overview metrics, active sessions
+1706: M6
+1707: Conversation Log Viewer
+1723: M9
+1724: Operator Live Chat Console
+1928: FR1.3: The system shall display the configured business
+1932: FR1.4: The system shall display a notice that customers talk
+1939: FR1.5: The system shall display static content that explains
+1963: FR2.2: The system shall display messages in chronological
+1973: FR2.4: The system shall display the document title and
+2003: FR2.8: The system shall display a clarifying question, or an
+2023: FR2.12: The system shall display the detected intent and
+2028: 2.6.4 Mockup M3: Telephony and Live Calls
+2031: concurrent call limit, with a “Check connection” button. A live calls table shows the calls in
+2037: Figure 2.4: Mockup M3 for Telephony and Live Calls
+2038: Table 2.9: Functional requirements derived from Mockup M3: Telephony and Live Calls
+2067: limit of the provider plan and shall display the number of
+2070: Live calls table
+2077: FR3.6: The system shall display the caller and agent turns of
+2148: The Admin Dashboard shows four metric cards (Total Conversations, Active Sessions, Escalation
+2150: table of active sessions with channel, intent, sentiment and duration.
+2160: FR5.1: The system shall display total conversations, active
+2165: FR5.2: The system shall display the distribution of positive,
+2173: Active sessions table
+2174: FR5.4: The system shall list active sessions with channel,
+2187: 2.6.7 Mockup M6: Conversation Log Viewer
+2188: The conversation log viewer is a searchable table of past conversations with conversation ID,
+2193: Figure 2.7: Mockup M6 for Conversation Log Viewer
+2194: Table 2.12: Functional requirements derived from Mockup M6: Conversation Log Viewer
+2204: FR6.2: The system shall display matching conversations in
+2209: FR6.3: The system shall display the full transcript of a
+2213: FR6.4: The system shall display, for each agent answer, the
+2274: FR7.6: The system shall display the version history of a
+2315: FR8.2: The system shall display the structured summary
+2350: 2.6.10 Mockup M9: Operator Live Chat Console
+2357: Figure 2.10: Mockup M9 for Operator Live Chat Console
+2358: Table 2.15: Functional requirements derived from Mockup M9: Operator Live Chat Console
+2403: FR10.1: The system shall display a line chart of daily
+2408: FR10.2: The system shall display the sentiment distribution
+2428: FR10.6: The system shall display P50, P90 and P95 of the
+2569: FR13.1: The system shall display each criterion with its AI
+2585: FR13.4: The system shall display the weighted score
+2616: FR14.1: The system shall display, for each confidence band,
+2626: FR14.3: The system shall display counts and rates of
+3677: FR19.1: The system shall store active session context in
+3894: USE-6: The customer interfaces shall display English and Urdu text correctly, including right-to-
+4008: rule through the LiveKit server API from the provider settings in Mockup M3, so that a provider
+4046: licensed Whisper checkpoint; training shall run outside the live call path and the selected fine-tuned
+4139: Escalation alerts, active sessions and
+4807: M3
+4816: M3
+4826: M3
+4835: M3
+4844: M3
+4853: M3
+4862: M3
+4882: M3
+4891: M3
+4978: List active sessions with channel,
+5010: M6
+5020: M6
+5030: M6
+5040: M6
+5050: M6
+5060: M6
+5070: M6
+5248: M9
+5258: M9
+5268: M9
+5278: M9
+5287: M9
+6026: Store active session context in Redis

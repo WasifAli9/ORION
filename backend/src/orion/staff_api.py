@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from orion.auth import check_password, hash_password, issue_token, read_token
 from orion.cases import (
+    OPEN,
     accept_case,
     case_payload,
     current_settings,
@@ -20,6 +21,7 @@ from orion.cases import (
 )
 from orion.db import Conversation, EscalationCase, KnowledgeDocument, Message, StaffUser, save_message
 from orion import documents as knowledge_docs
+from orion.pii import mask_pii
 
 router = APIRouter()
 
@@ -43,6 +45,26 @@ class ResolveBody(BaseModel):
 
 class AttemptBody(BaseModel):
     result: str
+
+
+class StaffCreateBody(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    email: str = Field(min_length=3, max_length=255)
+    role: str
+    password: str = Field(min_length=1, max_length=128)
+
+
+class StaffUpdateBody(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    role: str | None = None
+    active: bool | None = None
+
+
+class StaffPasswordBody(BaseModel):
+    password: str = Field(min_length=1, max_length=128)
+
+
+STAFF_ROLES = {"operator", "administrator"}
 
 
 def seed_staff(db: Session, settings) -> None:
@@ -95,6 +117,136 @@ def login(body: LoginBody, request: Request) -> dict:
             raise HTTPException(status_code=401, detail="Those details were not recognised.")
         token = issue_token(staff, request.app.state.settings.STAFF_TOKEN_SECRET)
         return {"token": token, "role": staff.role, "email": staff.email, "name": staff.name}
+    finally:
+        db.close()
+
+
+def _staff_view(row: StaffUser) -> dict:
+    return {
+        "id": row.id,
+        "name": row.name,
+        "email": row.email,
+        "role": row.role,
+        "active": bool(row.active),
+    }
+
+
+def _active_admin_count(db: Session) -> int:
+    return (
+        db.query(StaffUser)
+        .filter(StaffUser.role == "administrator", StaffUser.active.is_(True))
+        .count()
+    )
+
+
+def _require_password(password: str) -> str:
+    value = password.strip()
+    if len(value) < 8:
+        raise HTTPException(status_code=400, detail="Use at least 8 characters for the password.")
+    return value
+
+
+def _require_role(role: str) -> str:
+    value = (role or "").strip().lower()
+    if value not in STAFF_ROLES:
+        raise HTTPException(status_code=400, detail="Choose operator or administrator.")
+    return value
+
+
+@router.get("/api/staff")
+def list_staff(request: Request) -> dict:
+    _admin, db = _staff(request, admin=True)
+    try:
+        rows = db.query(StaffUser).order_by(StaffUser.role.asc(), StaffUser.name.asc()).all()
+        return {"items": [_staff_view(row) for row in rows]}
+    finally:
+        db.close()
+
+
+@router.post("/api/staff", status_code=201)
+def create_staff(body: StaffCreateBody, request: Request) -> dict:
+    _admin, db = _staff(request, admin=True)
+    try:
+        email = body.email.strip().lower()
+        name = body.name.strip()
+        role = _require_role(body.role)
+        password = _require_password(body.password)
+        if not name or "@" not in email:
+            raise HTTPException(status_code=400, detail="Enter a name and a valid email.")
+        if db.query(StaffUser).filter_by(email=email).one_or_none() is not None:
+            raise HTTPException(status_code=409, detail="That email already has an account.")
+        row = StaffUser(
+            email=email,
+            password_hash=hash_password(password, email),
+            role=role,
+            name=name,
+            active=True,
+        )
+        db.add(row)
+        db.commit()
+        db.refresh(row)
+        return _staff_view(row)
+    finally:
+        db.close()
+
+
+@router.patch("/api/staff/{staff_id}")
+def update_staff(staff_id: int, body: StaffUpdateBody, request: Request) -> dict:
+    actor, db = _staff(request, admin=True)
+    try:
+        row = db.get(StaffUser, staff_id)
+        if row is None:
+            raise HTTPException(status_code=404, detail="That staff account was not found.")
+
+        if body.name is not None:
+            name = body.name.strip()
+            if not name:
+                raise HTTPException(status_code=400, detail="Enter a name.")
+            row.name = name
+
+        if body.role is not None:
+            role = _require_role(body.role)
+            if row.id == actor.id and role != "administrator":
+                raise HTTPException(status_code=409, detail="You cannot remove your own administrator role.")
+            if (
+                row.role == "administrator"
+                and row.active
+                and role != "administrator"
+                and _active_admin_count(db) <= 1
+            ):
+                raise HTTPException(status_code=409, detail="Keep at least one active administrator.")
+            row.role = role
+
+        if body.active is not None:
+            if row.id == actor.id and body.active is False:
+                raise HTTPException(status_code=409, detail="You cannot disable your own account.")
+            if (
+                row.role == "administrator"
+                and row.active
+                and body.active is False
+                and _active_admin_count(db) <= 1
+            ):
+                raise HTTPException(status_code=409, detail="Keep at least one active administrator.")
+            row.active = body.active
+
+        db.commit()
+        db.refresh(row)
+        return _staff_view(row)
+    finally:
+        db.close()
+
+
+@router.post("/api/staff/{staff_id}/reset-password")
+def reset_staff_password(staff_id: int, body: StaffPasswordBody, request: Request) -> dict:
+    _admin, db = _staff(request, admin=True)
+    try:
+        row = db.get(StaffUser, staff_id)
+        if row is None:
+            raise HTTPException(status_code=404, detail="That staff account was not found.")
+        password = _require_password(body.password)
+        row.password_hash = hash_password(password, row.email)
+        db.commit()
+        return {"ok": True, "id": row.id}
     finally:
         db.close()
 
@@ -235,6 +387,67 @@ def attempt(case_id: int, body: AttemptBody, request: Request) -> dict:
             raise HTTPException(status_code=409, detail="This callback already has three attempts.")
         db.commit()
         return _view(db, db.get(EscalationCase, case_id))
+    finally:
+        db.close()
+
+
+@router.get("/api/sessions/active")
+def list_active_sessions(request: Request) -> dict:
+    staff, db = _staff(request)
+    try:
+        business = request.app.state.settings.BUSINESS_ID
+        idle = current_settings(db).idle_minutes
+        db.commit()
+        cutoff = datetime.now(UTC) - timedelta(minutes=idle)
+        rows = (
+            db.query(Conversation)
+            .filter(
+                Conversation.business_id == business,
+                Conversation.status == "open",
+                Conversation.last_active_at >= cutoff,
+            )
+            .order_by(Conversation.last_active_at.desc())
+            .limit(200)
+            .all()
+        )
+        hub = getattr(request.app.state, "hub", None)
+        ids = [row.id for row in rows]
+        messages = (
+            db.query(Message).filter(Message.conversation_id.in_(ids)).order_by(Message.id.desc()).all() if ids else []
+        )
+        cases = (
+            db.query(EscalationCase)
+            .filter(EscalationCase.conversation_id.in_(ids), EscalationCase.status.in_(OPEN))
+            .order_by(EscalationCase.id.desc())
+            .all()
+            if ids
+            else []
+        )
+        latest_by_convo: dict = {}
+        agent_by_convo: dict = {}
+        for message in messages:
+            cid = message.conversation_id
+            if cid not in latest_by_convo:
+                latest_by_convo[cid] = message
+            if cid not in agent_by_convo and message.role == "agent":
+                agent_by_convo[cid] = message
+        case_by_convo: dict = {}
+        for case in cases:
+            if case.conversation_id not in case_by_convo:
+                case_by_convo[case.conversation_id] = case
+        return {
+            "items": [
+                _active_session(
+                    row,
+                    staff,
+                    hub,
+                    latest=latest_by_convo.get(row.id),
+                    latest_agent=agent_by_convo.get(row.id),
+                    case=case_by_convo.get(row.id),
+                )
+                for row in rows
+            ],
+        }
     finally:
         db.close()
 
@@ -569,6 +782,50 @@ def _conversation(row: Conversation) -> dict:
         "summary": row.summary or "",
         "started_at": row.started_at.isoformat() if row.started_at else "",
         "last_active_at": row.last_active_at.isoformat() if row.last_active_at else "",
+    }
+
+
+def _session_phase(case: EscalationCase | None) -> str:
+    if case is None or case.phase == "ai":
+        return "ai"
+    if case.phase == "operator":
+        return "operator"
+    return "queued"
+
+
+def _active_session(
+    row: Conversation,
+    staff: StaffUser,
+    hub,
+    *,
+    latest: Message | None,
+    latest_agent: Message | None,
+    case: EscalationCase | None,
+) -> dict:
+    now = datetime.now(UTC)
+    started = row.started_at or now
+    if started.tzinfo is None:
+        started = started.replace(tzinfo=UTC)
+    duration = max(0, int((now - started).total_seconds()))
+    preview = (latest.text if latest else "")[:240]
+    owns_case = case is not None and case.owner_id == staff.id
+    if staff.role != "administrator" and not owns_case:
+        preview = mask_pii(preview)
+    cid = str(row.id)
+    processing = bool(hub and hub.is_processing(cid))
+    return {
+        "id": cid,
+        "channel": row.channel,
+        "status": row.status,
+        "started_at": row.started_at.isoformat() if row.started_at else "",
+        "last_active_at": row.last_active_at.isoformat() if row.last_active_at else "",
+        "duration_seconds": duration,
+        "intent": _intent(latest_agent) if latest_agent else "",
+        "sentiment": None,
+        "agent_state": "processing" if processing else "idle",
+        "phase": _session_phase(case),
+        "case_id": case.id if case else None,
+        "preview": preview,
     }
 
 

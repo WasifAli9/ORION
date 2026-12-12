@@ -50,7 +50,7 @@ export default function useEscalationAlerts() {
       } catch {
         return
       }
-      if (message.type === 'new_case' || message.type === 'case_update') {
+      if (message.type === 'new_case' || message.type === 'case_update' || message.type === 'session_closed') {
         refresh()
       }
     }

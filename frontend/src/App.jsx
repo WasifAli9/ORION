@@ -16,9 +16,11 @@ const Dashboard = lazy(() => import('./admin/screens/Dashboard'))
 const Escalations = lazy(() => import('./admin/screens/Escalations'))
 const Evaluation = lazy(() => import('./admin/screens/Evaluation'))
 const KnowledgeBase = lazy(() => import('./admin/screens/KnowledgeBase'))
+const LiveSessions = lazy(() => import('./admin/screens/LiveSessions'))
 const OperatorChat = lazy(() => import('./admin/screens/OperatorChat'))
 const ScorecardReview = lazy(() => import('./admin/screens/ScorecardReview'))
 const Settings = lazy(() => import('./admin/screens/Settings'))
+const Team = lazy(() => import('./admin/screens/Team'))
 const Telephony = lazy(() => import('./admin/screens/Telephony'))
 
 function PublicSite() {
@@ -104,12 +106,14 @@ export default function App() {
             <Route path="/login" element={<StaffLogin />} />
             <Route path="/admin" element={<RequireStaff />}>
               <Route index element={<Dashboard />} />
+              <Route path="sessions" element={<LiveSessions />} />
               <Route path="telephony" element={<Telephony />} />
               <Route path="logs" element={<ConversationLog />} />
               <Route path="escalations" element={<Escalations />} />
               <Route path="live" element={<OperatorChat />} />
               <Route path="knowledge" element={<KnowledgeBase />} />
               <Route path="analytics" element={<Analytics />} />
+              <Route path="team" element={<Team />} />
               <Route path="settings" element={<Settings />} />
               <Route path="evaluation" element={<Evaluation />} />
               <Route path="scorecards" element={<ScorecardReview />} />

@@ -11,6 +11,7 @@ import {
   UserCheck,
 } from 'lucide-react'
 import { staffFetch } from '../api'
+import FilterBar from '../FilterBar'
 import { caseStage, isClosed, needsAccept, stageTone, withStaff } from '../escalationState'
 import { readSession } from '../session'
 import { Drawer, EmptyState, IconButton, PageHeader, StatusPill, when } from '../ui'
@@ -21,6 +22,9 @@ export default function Escalations() {
   const session = readSession()
   const [cases, setCases] = useState([])
   const [filter, setFilter] = useState('needs')
+  const [query, setQuery] = useState('')
+  const [sortBy, setSortBy] = useState('id')
+  const [sortDir, setSortDir] = useState('desc')
   const [openId, setOpenId] = useState(null)
   const [notice, setNotice] = useState('')
   const [note, setNote] = useState('')
@@ -44,11 +48,28 @@ export default function Escalations() {
   }, [cases, session?.email])
 
   const visible = useMemo(() => {
-    if (filter === 'needs') return cases.filter(needsAccept)
-    if (filter === 'mine') return cases.filter((item) => withStaff(item) && item.owner_email === session?.email)
-    if (filter === 'open') return cases.filter((item) => !isClosed(item))
-    return cases
-  }, [cases, filter, session?.email])
+    let next =
+      filter === 'needs'
+        ? cases.filter(needsAccept)
+        : filter === 'mine'
+          ? cases.filter((item) => withStaff(item) && item.owner_email === session?.email)
+          : filter === 'open'
+            ? cases.filter((item) => !isClosed(item))
+            : cases
+    const needle = query.trim().toLowerCase()
+    if (needle) {
+      next = next.filter((item) => {
+        const hay = `${item.id} ${item.summary || ''} ${item.owner_email || ''} ${item.status || ''}`.toLowerCase()
+        return hay.includes(needle)
+      })
+    }
+    const factor = sortDir === 'asc' ? 1 : -1
+    return [...next].sort((a, b) => {
+      const left = String(a[sortBy] ?? '')
+      const right = String(b[sortBy] ?? '')
+      return left.localeCompare(right, undefined, { numeric: true }) * factor
+    })
+  }, [cases, filter, session?.email, query, sortBy, sortDir])
 
   async function accept(id) {
     try {
@@ -135,19 +156,44 @@ export default function Escalations() {
         </ol>
       </section>
 
-      <div className="ops-tabs esc-filters" role="tablist" aria-label={t.escTitle}>
-        <button type="button" role="tab" aria-selected={filter === 'needs'} className={filter === 'needs' ? 'is-on' : ''} onClick={() => setFilter('needs')}>
-          {t.escTabNeeds} ({counts.needs})
-        </button>
-        <button type="button" role="tab" aria-selected={filter === 'mine'} className={filter === 'mine' ? 'is-on' : ''} onClick={() => setFilter('mine')}>
-          {t.escTabMine} ({counts.mine})
-        </button>
-        <button type="button" role="tab" aria-selected={filter === 'open'} className={filter === 'open' ? 'is-on' : ''} onClick={() => setFilter('open')}>
-          {t.escTabOpen} ({counts.open})
-        </button>
-        <button type="button" role="tab" aria-selected={filter === 'all'} className={filter === 'all' ? 'is-on' : ''} onClick={() => setFilter('all')}>
-          {t.escTabAll} ({counts.all})
-        </button>
+      <div className="esc-filters admin-card">
+        <FilterBar
+          search={{ value: query, onChange: setQuery }}
+          searchPlaceholder={t.filterSearchPlaceholder}
+          fields={[
+            {
+              key: 'view',
+              label: t.view,
+              type: 'select',
+              value: filter,
+              onChange: setFilter,
+              idleValue: 'needs',
+              options: [
+                { value: 'needs', label: `${t.escTabNeeds} (${counts.needs})` },
+                { value: 'mine', label: `${t.escTabMine} (${counts.mine})` },
+                { value: 'open', label: `${t.escTabOpen} (${counts.open})` },
+                { value: 'all', label: `${t.escTabAll} (${counts.all})` },
+              ],
+            },
+          ]}
+          sort={{
+            value: sortBy,
+            onChange: setSortBy,
+            direction: sortDir,
+            onDirection: setSortDir,
+            options: [
+              { value: 'id', label: 'ID' },
+              { value: 'priority', label: t.priority },
+              { value: 'status', label: t.status },
+            ],
+          }}
+          onClear={() => {
+            setFilter('needs')
+            setQuery('')
+            setSortBy('id')
+            setSortDir('desc')
+          }}
+        />
       </div>
 
       {visible.length === 0 ? (

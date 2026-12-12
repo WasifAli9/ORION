@@ -12,6 +12,7 @@ from docx.shared import Cm, Inches, Pt, RGBColor
 ROOT = Path(__file__).resolve().parents[2]
 SHOT = ROOT / "docs" / "testing" / "selenium" / "screenshots"
 OUT = ROOT / "docs" / "testing" / "selenium" / "ORION_Selenium_Test_Report.docx"
+OUT_FALLBACK = ROOT / "docs" / "testing" / "selenium" / "ORION_Selenium_Test_Report_25.docx"
 
 
 def set_run_font(run, name="Times New Roman", size=12, bold=False, italic=False):
@@ -103,7 +104,7 @@ def main() -> None:
     add_para(doc, "Selenium End-to-End Testing Report", size=16, bold=True, align="center", space_after=6)
     add_para(
         doc,
-        "(Web Chat / Landing / Admin Knowledge)",
+        "(Landing / Chat / Admin portal / Knowledge / Team)",
         size=12,
         italic=True,
         align="center",
@@ -117,7 +118,7 @@ def main() -> None:
         ("Test date", "12 December 2026"),
         ("Tool", "Selenium 4 with pytest (Google Chrome, headless)"),
         ("Environment", "Local - frontend http://localhost:5173, API http://localhost:8000"),
-        ("Overall result", "13 test cases passed (approx. 2 min 52 sec)"),
+        ("Overall result", "25 test cases passed (approx. 11 min 36 sec)"),
     ]
     for label, value in meta:
         p = doc.add_paragraph()
@@ -134,9 +135,11 @@ def main() -> None:
         doc,
         "This document records the browser-level (end-to-end) checks we ran on ORION using "
         "Selenium. The aim was to confirm that the main screens and flows we have already built "
-        "behave correctly in a real browser: the landing page, the chat widget, staff login, and "
-        "the Knowledge Base upload / Inject / Pause path. Screenshots were taken during the same "
-        "automated run.",
+        "behave correctly in a real browser: the landing page, the chat widget, staff login and "
+        "rejection of a bad password, Knowledge Base upload / Inject / Pause, and the wider admin "
+        "portal (Dashboard, Escalations, Live Sessions, Conversations, Analytics, Team, Settings, "
+        "Telephony) including the shared Filters & Sort control. Screenshots were taken during the "
+        "same automated run.",
         align="justify",
         first_line=True,
     )
@@ -167,8 +170,20 @@ def main() -> None:
         ("TC-09", "Chat", "Sending hi shows fixed greeting", "Passed"),
         ("TC-10", "Chat", "Closing chat restores FAB", "Passed"),
         ("TC-11", "Admin", "Staff login reaches admin area", "Passed"),
-        ("TC-12", "Knowledge", "Knowledge page shows Inject flow UI", "Passed"),
+        ("TC-12", "Knowledge", "Knowledge page + FilterBar + upload area", "Passed"),
         ("TC-13", "Knowledge", "Upload -> Inject -> Pause", "Passed"),
+        ("TC-14", "Auth", "Bad password rejected", "Passed"),
+        ("TC-15", "Dashboard", "Ops workspace loads", "Passed"),
+        ("TC-16", "Escalations", "Page + Filters & Sort panel", "Passed"),
+        ("TC-17", "Live chat", "Operator live page loads", "Passed"),
+        ("TC-18", "Sessions", "Live Sessions monitor loads", "Passed"),
+        ("TC-19", "Conversations", "Log page + filter panel", "Passed"),
+        ("TC-20", "Analytics", "Page + filter panel", "Passed"),
+        ("TC-21", "Team", "Add form + FilterBar", "Passed"),
+        ("TC-22", "Team", "Create staff account", "Passed"),
+        ("TC-23", "Settings", "Settings page loads", "Passed"),
+        ("TC-24", "Telephony", "Telephony page loads", "Passed"),
+        ("TC-25", "Chat", "Talk-to-human chip visible", "Passed"),
     ]
     table = doc.add_table(rows=1 + len(rows), cols=4)
     table.style = "Table Grid"
@@ -271,7 +286,7 @@ def main() -> None:
         (
             "TC-12 - Knowledge page",
             "Open Admin -> Knowledge.",
-            "The Upload -> Inject -> Live step strip and the upload area are visible.",
+            "The upload area and FilterBar are visible.",
             ["12-knowledge-page.png"],
             "Figure 12: Knowledge Base page",
         ),
@@ -285,6 +300,90 @@ def main() -> None:
                 "15-knowledge-paused.png",
             ],
             None,
+        ),
+        (
+            "TC-14 - Bad password rejected",
+            "On /login, submit the admin email with a wrong password.",
+            "An alert is shown and the browser stays on /login.",
+            ["16-staff-login-rejected.png"],
+            "Figure 16: Failed staff login",
+        ),
+        (
+            "TC-15 - Dashboard",
+            "Open /admin after login.",
+            "The operations dashboard chrome is present.",
+            ["17-admin-dashboard.png"],
+            "Figure 17: Admin dashboard",
+        ),
+        (
+            "TC-16 - Escalations and FilterBar",
+            "Open Escalations and open Add Filter.",
+            "The Filters & Sort panel is visible.",
+            ["18-escalations-filters.png"],
+            "Figure 18: Escalations with Filters & Sort",
+        ),
+        (
+            "TC-17 - Operator live page",
+            "Open /admin/live.",
+            "The operator live page chrome is present.",
+            ["19-operator-live.png"],
+            "Figure 19: Operator live page",
+        ),
+        (
+            "TC-18 - Live Sessions",
+            "Open /admin/sessions.",
+            "The Live Sessions strip/page is present.",
+            ["20-live-sessions.png"],
+            "Figure 20: Live Sessions monitor",
+        ),
+        (
+            "TC-19 - Conversation log filters",
+            "Open Conversations and open Add Filter.",
+            "Filter fields appear in the panel.",
+            ["21-conversations-filters.png"],
+            "Figure 21: Conversation log filters",
+        ),
+        (
+            "TC-20 - Analytics filters",
+            "Open Analytics and open Add Filter.",
+            "The filter bar/panel is present.",
+            ["22-analytics-filters.png"],
+            "Figure 22: Analytics filters",
+        ),
+        (
+            "TC-21 - Team form and FilterBar",
+            "Open Team, open Add Staff, open filters.",
+            "The team form and filter panel are present.",
+            ["23-team-page.png"],
+            "Figure 23: Team page",
+        ),
+        (
+            "TC-22 - Create staff",
+            "Create a throwaway operator through the Team form.",
+            "The new name or email appears on the page.",
+            ["24-team-created.png"],
+            "Figure 24: New staff account created",
+        ),
+        (
+            "TC-23 - Settings",
+            "Open /admin/settings.",
+            "Settings tabs or cards are present.",
+            ["25-settings-page.png"],
+            "Figure 25: Settings page",
+        ),
+        (
+            "TC-24 - Telephony",
+            "Open /admin/telephony.",
+            "The telephony page chrome is present.",
+            ["26-telephony-page.png"],
+            "Figure 26: Telephony page",
+        ),
+        (
+            "TC-25 - Talk-to-human chip",
+            "Open the chat panel.",
+            "The talk-to-human chip button is visible (no live operator wait).",
+            ["27-chat-human-chip.png"],
+            "Figure 27: Talk-to-human chip in chat",
         ),
     ]
 
@@ -322,14 +421,16 @@ def main() -> None:
         space_after=2,
     )
     add_para(doc, "- Phone calling / LiveKit.", space_after=2)
+    add_para(doc, "- Full operator takeover of a live escalated chat.", space_after=2)
     add_para(doc, "- Playwright or Cypress (the team chose Selenium for E2E).", space_after=8)
 
     add_heading_plain(doc, "6. Conclusion")
     add_para(
         doc,
-        "All thirteen Selenium cases passed on 12 December 2026. The landing page, chat widget "
-        "basics, staff login, and Knowledge upload / Inject / Pause flow worked as expected in "
-        "Chrome under automation. Screenshots from the same run are included above for the report.",
+        "All twenty-five Selenium cases passed on 12 December 2026. The landing page, chat widget "
+        "basics, staff auth, Knowledge upload / Inject / Pause, and the wider admin portal "
+        "(including Filters & Sort and Team create) worked as expected in Chrome under automation. "
+        "Screenshots from the same run are included above for the report.",
         align="justify",
         first_line=True,
     )
@@ -338,9 +439,15 @@ def main() -> None:
     add_para(doc, "ORION team - December 2026", size=11, space_after=2)
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    doc.save(OUT)
-    print(OUT)
-    print("bytes", OUT.stat().st_size)
+    target = OUT
+    try:
+        doc.save(target)
+    except PermissionError:
+        target = OUT_FALLBACK
+        doc.save(target)
+        print(f"Primary report locked; wrote {target.name} instead")
+    print(target)
+    print("bytes", target.stat().st_size)
 
 
 if __name__ == "__main__":

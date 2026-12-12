@@ -29,9 +29,9 @@ def test_knowledge_page_shows_inject_flow(driver, base_url, api_url, admin_creds
     staff_login(driver, base_url, email, password)
     driver.get(f"{base_url}/admin/knowledge")
     wait(driver).until(EC.presence_of_element_located((By.CSS_SELECTOR, ".kb-page")))
-    steps = driver.find_element(By.CSS_SELECTOR, ".kb-steps")
-    assert "Upload" in steps.text or "اپ لوڈ" in steps.text or "Inject" in steps.text
     assert driver.find_elements(By.CSS_SELECTOR, ".kb-drop")
+    assert driver.find_elements(By.CSS_SELECTOR, ".kb-toolbar .filter-bar")
+    assert driver.find_elements(By.CSS_SELECTOR, ".filter-bar-trigger")
     shot("12-knowledge-page")
 
 

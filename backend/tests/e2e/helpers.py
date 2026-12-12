@@ -29,3 +29,10 @@ def staff_login(driver, base_url: str, email: str, password: str) -> None:
         alert = driver.find_elements(By.CSS_SELECTOR, '[role="alert"]')
         detail = alert[0].text if alert else driver.current_url
         raise TimeoutError(f"Staff login did not reach /admin ({detail})") from exc
+
+
+def open_filter_panel(driver) -> None:
+    trigger = wait(driver).until(EC.element_to_be_clickable((By.CSS_SELECTOR, ".filter-bar-trigger")))
+    if trigger.get_attribute("aria-expanded") != "true":
+        trigger.click()
+    wait(driver).until(EC.visibility_of_element_located((By.CSS_SELECTOR, ".filter-panel:not([hidden])")))

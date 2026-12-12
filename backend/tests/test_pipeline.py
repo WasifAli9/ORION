@@ -58,6 +58,7 @@ def test_detect_language():
     assert detect_language("What is the fee?") == "en"
 
 
+@pytest.mark.atc("ATC-09", "FR16.4")
 def test_verified_answer_with_sources_uses_two_llm_calls():
     llm = FakeLLM(
         '{"chapter_name": {"billing": "late fee"}}', ["A late fee of Rs 150 applies after the 15th.\nSOURCES: 1"]
@@ -69,6 +70,7 @@ def test_verified_answer_with_sources_uses_two_llm_calls():
     assert {"ClassificationTime", "RetrievalTime", "GenerationTime", "VerificationTime", "TotalTime"} <= set(r.timings)
 
 
+@pytest.mark.atc("ATC-17", "FR16.7, BR-06")
 def test_wrong_number_is_retried_then_fixed():
     llm = FakeLLM(
         '{"chapter_name": {"billing": "late fee"}}',
@@ -91,6 +93,7 @@ def test_a_number_from_a_passage_the_ai_did_not_name_is_accepted():
     assert r.outcome == "verified" and llm.calls == ["classification", "generation"]
 
 
+@pytest.mark.atc("ATC-18", "FR16.7, BR-07")
 def test_wrong_number_twice_escalates():
     llm = FakeLLM('{"chapter_name": {"billing": "late fee"}}', ["Rs 200.\nSOURCES: 1", "Rs 300.\nSOURCES: 1"])
     r = run(llm, "late fee kitni hai?")
@@ -104,6 +107,7 @@ def test_explicit_request_escalates_without_llm():
     assert r.outcome == "escalate" and r.escalation_trigger == "explicit_request" and llm.calls == []
 
 
+@pytest.mark.atc("ATC-10", "FR16.1")
 def test_meta_topics_short_circuit():
     r = run(FakeLLM('{"chapter_name": {"out_of_scope": "write a poem"}}', []), "write a poem")
     assert r.outcome == "fixed" and "only able to help" in r.answer
@@ -111,6 +115,7 @@ def test_meta_topics_short_circuit():
     assert r.outcome == "escalate"
 
 
+@pytest.mark.atc("ATC-11", "FR16.1, REL-3")
 def test_classifier_failure_still_answers():
     class Broken(FakeLLM):
         async def chat(self, messages, deployment, json_mode=False, temperature=0.3):
@@ -155,6 +160,7 @@ def test_a_greeting_with_a_question_goes_to_the_ai():
     assert run(llm, "hi, what is the late fee?").outcome == "verified"
 
 
+@pytest.mark.atc("ATC-22", "SEC-6, ADR-0005")
 def test_pii_is_masked_before_llm():
     llm = FakeLLM('{"chapter_name": {"billing": "x"}}', ["Noted.\nSOURCES: none"])
     r = run(llm, "my cnic is 42101-1234567-1, what is the late fee?")
@@ -178,6 +184,7 @@ def test_pii_in_history_is_masked_before_llm():
     assert not any("482913" in text for text in seen)
 
 
+@pytest.mark.atc("ATC-13", "FR2.8")
 def test_bank_no_answer_reply_is_kept_and_counts_as_cannot_confirm():
     reply = "Sorry, I do not have that right now. Shall I connect you with our contact centre at (021) 111 014 014?"
     llm = FakeLLM('{"chapter_name": {"billing": "x"}}', [f"{reply}\nSOURCES: unavailable"])
@@ -340,6 +347,7 @@ def test_checked_lines_are_shown_before_the_answer_is_finished():
     assert r.outcome == "verified" and r.answer == shown[-1]
 
 
+@pytest.mark.atc("ATC-19", "FR16.7, BR-07")
 def test_a_line_with_a_wrong_number_is_never_shown():
     r, shown = run_streaming(
         "Here is the fee.\nThe late fee is Rs 200.\nPay after the 15th.\nSOURCES: 1",
@@ -349,6 +357,7 @@ def test_a_line_with_a_wrong_number_is_never_shown():
     assert r.outcome == "retried_verified" and "150" in r.answer
 
 
+@pytest.mark.atc("ATC-12", "FR2.8")
 def test_a_clarifying_question_is_marked_and_has_no_sources():
     question = "Do you mean the Conventional or the Islamic account?"
     r = run(FakeLLM('{"chapter_name": {"billing": "fee"}}', [f"{question}\nSOURCES: clarify"]))

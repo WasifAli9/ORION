@@ -49,7 +49,7 @@ _Last updated: 2026-12-10 (evening)._
   server without its own value, anyone can forge an admin login. Set it in the live server's `.env`.
 - **Few tests for the staff side.** The document routes are tested (F011, F014); staff login, cases, metrics
   and the operator socket are not.
-- **The staff accounts tab is a sample.** Adding or disabling a user there changes only that browser.
+- **Settings → Staff accounts** now points to the real **Team** page (`/admin/team`). Create, role change, disable, and password reset are stored in PostgreSQL.
 - **Queued chats are not graded.** Closed chats wait in `grading_jobs` until grading is built (Module 11).
 - **`npm run dev` does not update the database.** After pulling a new migration, run
   `cd backend && uv run alembic upgrade head`. `./run.sh` does this itself.

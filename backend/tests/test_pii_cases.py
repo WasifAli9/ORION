@@ -85,6 +85,7 @@ MUST_KEEP = [
 ]
 
 
+@pytest.mark.atc("ATC-23", "FR19.3, SEC-10")
 @pytest.mark.parametrize("text", MUST_MASK)
 def test_private_data_is_masked(text):
     masked = mask_pii(text)
@@ -92,6 +93,7 @@ def test_private_data_is_masked(text):
     assert mask_pii(masked) == masked
 
 
+@pytest.mark.atc("ATC-24", "FR19.3")
 @pytest.mark.parametrize("text", MUST_KEEP)
 def test_ordinary_text_is_kept(text):
     assert mask_pii(text) == text

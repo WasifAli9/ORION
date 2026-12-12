@@ -32,7 +32,7 @@ Settings and Knowledge Base show real data. On Knowledge Base the administrator 
 file, then presses Inject to load it into search; Pause removes it from Qdrant without deleting the file.
 Every version is kept, so a wrong upload can be rolled back (then Inject again), and a deleted document
 leaves the answers at once (F011, F014). Telephony, Evaluation, Confidence Report,
-Scorecard Review and the staff accounts tab still show sample data.
+Scorecard Review still shows sample data. Staff accounts are real on the Team page (`/admin/team`).
 
 ORION can also search by exact words as well as by meaning, but this is switched off until the owner decides
 ([comparison](../perf/2026-12-10-word-search.md)).

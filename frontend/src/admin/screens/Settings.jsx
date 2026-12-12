@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { KeyRound, RotateCcw, UserCheck, UserX } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { RotateCcw, Users } from 'lucide-react'
 import { staffFetch } from '../api'
-import { directory, markPasswordReset, readSession, saveStaffAccount, setStaffActive, staffName } from '../session'
-import { ConfirmDialog, IconButton, PageHeader, StatusPill } from '../ui'
+import { IconButton, PageHeader } from '../ui'
 import { fill, useAdminCopy, usePortal } from '../portal'
 
 const TABS = ['prompt', 'rules', 'policy', 'widget', 'voice', 'retention', 'staff', 'history']
@@ -13,7 +13,6 @@ const DEFAULT_PROMPT =
 export default function Settings() {
   const t = useAdminCopy()
   const { locale } = usePortal()
-  const session = readSession()
   const [tab, setTab] = useState('prompt')
   const [notice, setNotice] = useState('')
   const [history, setHistory] = useState([])
@@ -39,9 +38,6 @@ export default function Settings() {
     silence: 8,
   })
   const [retention, setRetention] = useState({ days: 90, recording: true, inactivity: 30 })
-  const [staff, setStaff] = useState(() => directory())
-  const [draft, setDraft] = useState({ name: '', email: '', role: 'operator', password: '' })
-  const [deactivateEmail, setDeactivateEmail] = useState('')
 
   function remember(label) {
     setHistory((rows) => [{ id: `${Date.now()}`, label, at: new Date().toLocaleString(locale) }, ...rows])
@@ -61,10 +57,6 @@ export default function Settings() {
       )
       .catch(() => {})
   }, [])
-
-  function refreshStaff() {
-    setStaff(directory())
-  }
 
   const labels = {
     prompt: t.tabPrompt,
@@ -256,116 +248,19 @@ export default function Settings() {
         </form>
       ) : null}
       {tab === 'staff' ? (
-        <section className="admin-card">
-          <form
-            className="admin-filters"
-            onSubmit={(event) => {
-              event.preventDefault()
-              const email = draft.email.trim().toLowerCase()
-              if (directory().some((account) => account.email === email)) {
-                setNotice(t.emailInvalid)
-                return
-              }
-              const result = saveStaffAccount(draft)
-              if (!result.ok) {
-                setNotice(result.reason === 'short' ? t.shortPassword : t.emailInvalid)
-                return
-              }
-              setDraft({ name: '', email: '', role: 'operator', password: '' })
-              refreshStaff()
-              remember(t.createStaff)
-            }}
-          >
-            <h2 className="admin-card-title">{t.createStaff}</h2>
-            <label>
-              {t.name}
-              <input className="admin-input" value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} required />
-            </label>
-            <label>
-              {t.email}
-              <input className="admin-input" type="email" value={draft.email} onChange={(event) => setDraft({ ...draft, email: event.target.value })} required />
-            </label>
-            <label>
-              {t.role}
-              <select className="admin-input" value={draft.role} onChange={(event) => setDraft({ ...draft, role: event.target.value })}>
-                <option value="operator">{t.roleOperator}</option>
-                <option value="administrator">{t.roleAdmin}</option>
-              </select>
-            </label>
-            <label>
-              {t.accountPassword}
-              <input className="admin-input" type="password" value={draft.password} onChange={(event) => setDraft({ ...draft, password: event.target.value })} required />
-            </label>
-            <button type="submit" className="admin-btn">{t.createStaff}</button>
-          </form>
-          <div className="admin-table-wrap">
-            <table className="admin-table">
-              <thead>
-                <tr>
-                  <th>{t.name}</th>
-                  <th>{t.email}</th>
-                  <th>{t.role}</th>
-                  <th>{t.status}</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {staff.map((account) => (
-                  <tr key={account.email}>
-                    <td>{staffName(account, locale)}</td>
-                    <td>{account.email}</td>
-                    <td>
-                      <select
-                        className="admin-input"
-                        value={account.role}
-                        aria-label={t.role}
-                        onChange={(event) => {
-                          saveStaffAccount({ ...account, name: staffName(account, 'en'), role: event.target.value, password: 'unchanged' })
-                          refreshStaff()
-                          if (event.target.value && session?.email === account.email) window.location.assign('/admin')
-                        }}
-                      >
-                        <option value="operator">{t.roleOperator}</option>
-                        <option value="administrator">{t.roleAdmin}</option>
-                      </select>
-                    </td>
-                    <td>
-                      <StatusPill tone={account.active ? 'success' : 'warning'}>{account.active ? t.activeLabel : t.inactiveLabel}</StatusPill>
-                    </td>
-                    <td className="admin-row">
-                      <IconButton
-                        icon={KeyRound}
-                        label={t.resetPassword}
-                        onClick={() => {
-                          markPasswordReset(account.email)
-                          setNotice(t.resetDone)
-                          remember(t.resetPassword)
-                        }}
-                      />
-                      {account.active ? (
-                        <IconButton
-                          icon={UserX}
-                          label={t.deactivate}
-                          tone="danger"
-                          onClick={() => setDeactivateEmail(account.email)}
-                        />
-                      ) : (
-                        <IconButton
-                          icon={UserCheck}
-                          label={t.reactivate}
-                          tone="primary"
-                          onClick={() => {
-                            setStaffActive(account.email, true)
-                            refreshStaff()
-                          }}
-                        />
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        <section className="admin-card team-settings-card">
+          <div className="team-settings-copy">
+            <span className="team-settings-mark" aria-hidden="true">
+              <Users size={22} />
+            </span>
+            <div>
+              <h2 className="admin-card-title">{t.tabStaff}</h2>
+              <p className="admin-muted">{t.teamStaffTabBody}</p>
+            </div>
           </div>
+          <Link className="admin-btn" to="/admin/team">
+            {t.teamOpenPage}
+          </Link>
         </section>
       ) : null}
       {tab === 'history' ? (
@@ -391,29 +286,6 @@ export default function Settings() {
             ))}
           </ul>
         </section>
-      ) : null}
-      {deactivateEmail ? (
-        <ConfirmDialog
-          title={t.deactivateTitle}
-          body={t.deactivateBody}
-          confirmLabel={t.deactivate}
-          cancelLabel={t.cancel}
-          danger
-          onClose={() => setDeactivateEmail('')}
-          onConfirm={() => {
-            const result = setStaffActive(deactivateEmail, false)
-            setDeactivateEmail('')
-            if (!result.ok) {
-              setNotice(t.lastAdmin)
-              return
-            }
-            if (!readSession()) {
-              window.location.assign('/login')
-              return
-            }
-            refreshStaff()
-          }}
-        />
       ) : null}
     </div>
   )
