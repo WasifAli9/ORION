@@ -51,3 +51,14 @@ def test_chat_close_returns_fab(driver, base_url, shot):
     close_btns[-1].click()
     wait(driver).until(EC.visibility_of_element_located((By.CSS_SELECTOR, "button.logo-launch")))
     shot("10-chat-closed-fab")
+
+
+@pytest.mark.e2e
+def test_chat_human_chip_visible(driver, base_url, shot):
+    """Talk-to-human control is present; do not wait for a live operator."""
+    driver.get(f"{base_url}/")
+    wait(driver).until(EC.element_to_be_clickable((By.CSS_SELECTOR, '[data-testid="open-web-chat"]'))).click()
+    wait(driver).until(EC.visibility_of_element_located((By.CSS_SELECTOR, '[data-testid="chat-panel"]')))
+    chip = wait(driver).until(EC.presence_of_element_located((By.CSS_SELECTOR, "button.chat-chip")))
+    assert chip.is_displayed()
+    shot("27-chat-human-chip")
