@@ -72,6 +72,7 @@ def test_second_run_adds_and_embeds_nothing(kb, embedder):
     asyncio.run(go())
 
 
+@pytest.mark.atc("ATC-38", "FR18.2")
 def test_changed_and_deleted_files_replace_their_old_chunks(kb, embedder):
     async def go():
         client = AsyncQdrantClient(":memory:")

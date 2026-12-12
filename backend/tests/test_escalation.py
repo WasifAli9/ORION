@@ -1,6 +1,9 @@
+import pytest
+
 from orion.escalation import escalation_trigger
 
 
+@pytest.mark.atc("ATC-25", "FR17.1, BR-05")
 def test_explicit_requests_escalate():
     for text in (
         "I want to talk to a person",
