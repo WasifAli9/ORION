@@ -1,0 +1,209 @@
+{
+  "meta": {
+    "name": "ORION UI Kit (as shipped)",
+    "version": "1.1.0",
+    "audited": "2026-12-12",
+    "sources": [
+      "frontend/src/index.css",
+      "frontend/tailwind.config.js",
+      "frontend/src/components/HostPage.jsx",
+      "frontend/src/admin/**",
+      "frontend/src/admin/FilterBar.jsx"
+    ],
+    "note": "Tokens reflect the live frontend. Two surfaces coexist: Landing (navy/brass/alabaster) and Admin (brass primary + cool glass + Inspect360 FilterBar teal). Inspect360 SRS kit is recorded under aspirational."
+  },
+  "surfaces": {
+    "landing": {
+      "root": ".page-shell",
+      "theme": "navy structure + brass accent + glass cards",
+      "primaryCta": "navy fill (#101B2B), soft-white text",
+      "accent": "brass (#C8AD72 / #B49A66)"
+    },
+    "admin": {
+      "root": ".admin-root",
+      "theme": "cool mist glass background + brass primary buttons + brass focus rings",
+      "primaryCta": "brass fill (#B49A66), navy text (#17263D)",
+      "filterBar": "Inspect360-style teal focus (#04C6BD) in FilterBar only"
+    },
+    "chat": {
+      "root": ".chat-panel",
+      "theme": "shares global navy/brass/glass tokens"
+    }
+  },
+  "color": {
+    "globalRgb": {
+      "navy": { "css": "--c-navy", "rgb": "23 38 61", "hex": "#17263D", "uses": 96 },
+      "deep": { "css": "--c-deep", "rgb": "17 28 45", "hex": "#111C2D" },
+      "slate": { "css": "--c-slate", "rgb": "48 68 91", "hex": "#30445B" },
+      "brass": { "css": "--c-brass", "rgb": "180 154 102", "hex": "#B49A66", "uses": 23 },
+      "brassInk": { "css": "--c-brass-ink", "rgb": "110 84 40", "hex": "#6E5428", "uses": 49 },
+      "alabaster": { "css": "--c-alabaster", "rgb": "232 228 218", "hex": "#E8E4DA" },
+      "paper": { "css": "--c-paper", "rgb": "248 247 242", "hex": "#F8F7F2", "uses": 76 },
+      "muted": { "css": "--c-muted", "light": "#647184", "dark": "#C5CBD4" }
+    },
+    "landing": {
+      "navy": { "css": "--land-navy", "hex": "#101B2B", "uses": 21 },
+      "midnight": { "css": "--land-midnight", "hex": "#080E18" },
+      "slate": { "css": "--land-slate", "hex": "#26364B" },
+      "brass": { "css": "--land-brass", "hex": "#C8AD72", "uses": 36 },
+      "brassInk": { "css": "--land-brass-ink", "hex": "#6E5428" },
+      "alabaster": { "css": "--land-alabaster", "hex": "#F4F0E7", "uses": 19 },
+      "softWhite": { "css": "--land-soft-white", "hex": "#F8FAFC" },
+      "text": { "css": "--land-text", "light": "#17263D", "dark": "#F8FAFC" },
+      "muted": { "css": "--land-muted", "light": "#647184", "dark": "#A7B2C2" },
+      "ambientBrass": { "css": "--land-ambient-brass", "value": "rgba(200, 173, 114, 0.2)" },
+      "ambientCool": { "css": "--land-ambient-cool", "value": "rgba(51, 120, 179, 0.22)" },
+      "btnPrimaryBg": { "css": "--land-btn-primary-bg", "light": "#101B2B", "dark": "#F4F0E7" },
+      "btnPrimaryFg": { "css": "--land-btn-primary-fg", "light": "#F8FAFC", "dark": "#101B2B" }
+    },
+    "admin": {
+      "ink": { "hex": "#17263D", "dark": "#F8F7F2" },
+      "muted": { "hex": "#647184", "dark": "#C5CBD4" },
+      "brass": { "hex": "#B49A66", "role": "primary button + focus ring" },
+      "brassHover": { "hex": "#C6B07A" },
+      "brassDark": { "hex": "#ECD6A4", "css": "--admin-brass" },
+      "pageBg": {
+        "light": "cool blue mist gradients ending #E8F3FB → #CFE0F0",
+        "dark": "near-black navy gradients #05070C → #0C1522"
+      },
+      "danger": { "hex": "#B93A3A", "table": "#9D3030" },
+      "srsNavy": { "hex": "#013765", "uses": 26, "note": "appears in CSS; not the main admin CTA" }
+    },
+    "filterBar": {
+      "teal": { "hex": "#04C6BD", "uses": 18, "role": "FilterBar focus / selected" },
+      "tealBright": { "hex": "#2DE0C5", "uses": 8 },
+      "border": { "hex": "#E2E8F0" },
+      "muted": { "hex": "#64748B" },
+      "ink": { "hex": "#0F172A" },
+      "fill": { "hex": "#F8FAFC" },
+      "countBadge": { "hex": "#04C6BD" }
+    },
+    "status": {
+      "success": { "hex": "#2E8B75", "tailwind": "success", "class": "badge-success" },
+      "warning": { "hex": "#F2B84B", "tailwind": "warning", "class": "badge-warning" },
+      "critical": { "hex": "#D94F4F", "tailwind": "critical", "class": "badge-critical" },
+      "info": { "hex": "#3378B3", "tailwind": "info", "class": "badge-info" }
+    },
+    "glass": {
+      "fill": { "css": "--lg-fill", "light": "rgba(236, 245, 252, 0.34)", "dark": "rgba(17, 28, 45, 0.52)" },
+      "fillStrong": { "css": "--lg-fill-strong" },
+      "border": { "css": "--lg-border" },
+      "borderSoft": { "css": "--lg-border-soft" },
+      "shine": { "css": "--lg-shine" },
+      "shadow": { "css": "--lg-shadow", "light": "0 14px 40px rgba(1, 55, 101, 0.1)" },
+      "blur": { "css": "--lg-blur", "value": "blur(28px) saturate(1.75)" }
+    }
+  },
+  "typography": {
+    "fontFamily": {
+      "sans": ["Inter", "Noto Naskh Arabic", "system-ui", "sans-serif"],
+      "display": ["Poppins", "Inter", "Noto Nastaliq Urdu", "Noto Naskh Arabic", "sans-serif"],
+      "urdu": ["Noto Nastaliq Urdu", "Noto Naskh Arabic", "Inter", "sans-serif"],
+      "cssUrdu": "--font-urdu"
+    },
+    "observed": {
+      "landingHero": "clamp display via Poppins / Urdu Nastaliq",
+      "adminH1": "~1.7rem Poppins 600",
+      "adminBody": "Inter inherit ~14–15px",
+      "adminLabel": "13px weight 650",
+      "filterPanelTitle": "15px weight 700"
+    }
+  },
+  "radius": {
+    "tailwind": {
+      "control": "11px",
+      "card": "12px",
+      "land": "var(--land-radius-card, 18px)"
+    },
+    "landing": {
+      "card": { "css": "--land-radius-card", "value": "18px" },
+      "control": { "css": "--land-radius-control", "value": "12px" },
+      "pill": { "css": "--land-radius-pill", "value": "999px" }
+    },
+    "admin": {
+      "button": "11px",
+      "input": "11px",
+      "filterControl": "8–10px",
+      "filterPanel": "12px",
+      "pillBadge": "999px"
+    }
+  },
+  "shadow": {
+    "panel": { "tailwind": "panel", "value": "0 24px 60px rgba(17, 28, 45, 0.16)" },
+    "soft": { "tailwind": "soft", "value": "0 10px 28px rgba(23, 38, 61, 0.08)" },
+    "land": { "css": "--land-card-shadow", "value": "0 18px 44px rgba(16, 27, 43, 0.1)" },
+    "filterPopover": "0 18px 40px rgba(15, 23, 42, 0.12), 0 2px 8px rgba(15, 23, 42, 0.06)",
+    "filterFocus": "0 0 0 3px rgba(4, 198, 189, 0.15)"
+  },
+  "motion": {
+    "landingEase": { "css": "--land-ease", "value": "cubic-bezier(0.22, 1, 0.36, 1)" },
+    "landingDuration": { "css": "--land-duration", "value": "220ms" },
+    "adminButton": "160ms ease",
+    "reveal": "IntersectionObserver .reveal → .in",
+    "reducedMotion": "honoured for landing reveals and admin root animations"
+  },
+  "control": {
+    "adminButtonHeight": "~40px via padding",
+    "filterControlHeight": "40px",
+    "iconButton": "admin-icon-btn ~36px",
+    "focus": {
+      "landing": "navy / brass depending on region",
+      "admin": "#B49A66",
+      "filterBar": "#04C6BD"
+    }
+  },
+  "components": {
+    "landing": [
+      "LandingNav (.nav-pill)",
+      "Hero + HeroChatPreview",
+      "HowItWorks",
+      "CapabilitiesGrid",
+      "DemoConversation",
+      "ModuleOrbit",
+      "TrustSection",
+      "SupportCta",
+      "SiteFooter",
+      "ChatWidget"
+    ],
+    "adminShared": [
+      "AdminShell",
+      "PageHeader",
+      "EmptyState",
+      "IconButton",
+      "StatusPill (.badge-*)",
+      "Drawer",
+      "ConfirmDialog",
+      "FilterBar",
+      "MetricTile / ChartFrame"
+    ],
+    "adminButtons": {
+      "primary": { "class": "admin-btn", "bg": "#B49A66", "fg": "#17263D" },
+      "ghost": { "class": "admin-btn.is-ghost / admin-btn-ghost", "glass": true },
+      "danger": { "class": "admin-btn-danger", "bg": "#B93A3A" },
+      "icon": { "class": "admin-icon-btn", "primaryTone": "is-primary" }
+    }
+  },
+  "aspirationalInspect360": {
+    "note": "SRS / inspect360-ui-kit target — NOT the dominant shipped admin CTA",
+    "navy": "#013765",
+    "deepNavy": "#021F36",
+    "teal": "#04C6BD",
+    "gradient": "#2DE0C5 → #04C6BD → #00A89A",
+    "mist": "#F2F7F8",
+    "radii": "8 / 11 / 12",
+    "partiallyAdoptedIn": ["FilterBar.jsx", "scattered #013765 / #04C6BD in CSS"]
+  },
+  "auditScores": {
+    "colorConsistency": 4,
+    "typographyHierarchy": 7,
+    "spacingRhythm": 5,
+    "componentConsistency": 5,
+    "responsiveBehavior": 7,
+    "darkMode": 7,
+    "animation": 6,
+    "accessibility": 6,
+    "informationDensity": 6,
+    "polish": 6,
+    "average": 5.9
+  }
+}

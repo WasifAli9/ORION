@@ -57,7 +57,7 @@ last; the `answer` or `escalated` event that follows replaces them all. Cached a
 
 The token comes from `POST /api/staff/login`. A missing or bad token closes the socket.
 
-Server → operator: `{ "type": "new_case", "case": { "id", "conversation_id", "trigger" } }`, `{ "type": "customer_message", "conversation_id", "text" }`
+Server → operator: `{ "type": "new_case", "case": { "id", "conversation_id", "trigger" } }`, `{ "type": "customer_message", "conversation_id", "text" }` (escalated handoff), `{ "type": "session_message", "conversation_id", "role", "text" }` (live AI or handoff turns), `{ "type": "session_upsert", "conversation_id" }`, `{ "type": "session_closed", "conversation_id" }`
 Operator → server: `{ "type": "reply", "case_id", "text" }`, `{ "type": "return_to_ai", "case_id" }`, `{ "type": "end", "case_id" }`
 
 ## Staff REST
@@ -67,8 +67,13 @@ Bearer token required. Settings writes are administrator only.
 | Method and path | Result |
 |---|---|
 | `POST /api/staff/login` | `{ token, role, email, name }` |
+| `GET /api/staff` | administrator: `{ items }` of staff accounts (id, name, email, role, active) |
+| `POST /api/staff` | administrator: create `{ name, email, role, password }` → `201` |
+| `PATCH /api/staff/{id}` | administrator: update name, role, and/or active; cannot disable or demote the last active admin or yourself |
+| `POST /api/staff/{id}/reset-password` | administrator: `{ password }` (min 8 characters) |
 | `GET /api/conversations?from=&to=` | `{ items }` |
 | `GET /api/conversations/{id}` | conversation, messages with sources, and the case if any |
+| `GET /api/sessions/active` | open web chats within the idle TTL: channel, intent, duration, agent state, phase, preview |
 | `GET /api/escalations?status=` | `{ items }` |
 | `POST /api/escalations/{id}/accept` | first pending accept wins; the signed-in staff user (admin or operator) becomes owner — there is no separate operator portal |
 | `POST /api/escalations/{id}/resolve` | `{ category, note }` |

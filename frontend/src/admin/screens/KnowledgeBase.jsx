@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react'
 import { staffFetch, staffUpload } from '../api'
+import FilterBar from '../FilterBar'
 import { readSession } from '../session'
 import { ConfirmDialog, Drawer, IconButton, StatusPill } from '../ui'
 import { fill, useAdminCopy } from '../portal'
@@ -72,6 +73,8 @@ export default function KnowledgeBase() {
   const [searched, setSearched] = useState(false)
   const [searching, setSearching] = useState(false)
   const [filter, setFilter] = useState('all')
+  const [sortBy, setSortBy] = useState('title')
+  const [sortDir, setSortDir] = useState('asc')
   const [dragOver, setDragOver] = useState(false)
 
   const stats = useMemo(() => {
@@ -91,7 +94,7 @@ export default function KnowledgeBase() {
   )
 
   const visible = useMemo(() => {
-    return docs.filter((doc) => {
+    const next = docs.filter((doc) => {
       if (filter === 'active') return doc.status === 'Active'
       if (filter === 'waiting') return doc.status === 'Uploaded'
       if (filter === 'paused') return doc.status === 'Paused'
@@ -99,7 +102,13 @@ export default function KnowledgeBase() {
       if (filter === 'deleted') return doc.status === 'Deleted'
       return doc.status !== 'Deleted'
     })
-  }, [docs, filter])
+    const factor = sortDir === 'asc' ? 1 : -1
+    return [...next].sort((a, b) => {
+      const left = String(a[sortBy] || '')
+      const right = String(b[sortBy] || '')
+      return left.localeCompare(right) * factor
+    })
+  }, [docs, filter, sortBy, sortDir])
 
   async function loadDocs({ quiet = false } = {}) {
     if (!quiet) setLoading(true)
@@ -324,69 +333,60 @@ export default function KnowledgeBase() {
       ) : null}
 
       <section className="kb-workspace" aria-label={t.documents}>
-        <ol className="kb-steps" aria-label={t.kbBodyShort}>
-          <li>
-            <span className="kb-step-num">1</span>
-            <span>{t.kbStepUpload}</span>
-          </li>
-          <li aria-hidden="true" className="kb-step-arrow">
-            →
-          </li>
-          <li>
-            <span className="kb-step-num">2</span>
-            <span>{t.kbStepInject}</span>
-          </li>
-          <li aria-hidden="true" className="kb-step-arrow">
-            →
-          </li>
-          <li>
-            <span className="kb-step-num">3</span>
-            <span>{t.kbStepLive}</span>
-          </li>
-        </ol>
-        <p className="kb-steps-hint">{t.kbStepsHint}</p>
-
         <div className="kb-toolbar">
-          <div className="kb-filters" role="tablist" aria-label={t.status}>
-            {[
-              ['all', t.kbFilterAlive],
-              ['waiting', t.kbFilterWaiting],
-              ['active', t.active],
-              ['paused', t.kbFilterPaused],
-              ['failed', t.failed],
-              ['deleted', t.kbFilterDeleted],
-            ].map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                role="tab"
-                aria-selected={filter === value}
-                className={`kb-chip ${filter === value ? 'is-on' : ''}`}
-                onClick={() => setFilter(value)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          <form className="kb-search" onSubmit={runSearch}>
-            <label className="kb-search-field">
-              <span className="sr-only">{t.kbSearchTitle}</span>
-              <Search size={16} aria-hidden="true" />
-              <input
-                className="admin-input"
-                value={query}
-                placeholder={t.kbSearchHint}
-                onChange={(event) => setQuery(event.target.value)}
+          <FilterBar
+            search={{
+              value: query,
+              onChange: setQuery,
+              onSubmit: runSearch,
+            }}
+            searchPlaceholder={t.kbSearchHint}
+            fields={[
+              {
+                key: 'status',
+                label: t.status,
+                type: 'select',
+                value: filter,
+                onChange: setFilter,
+                options: [
+                  { value: 'all', label: t.kbFilterAlive },
+                  { value: 'waiting', label: t.kbFilterWaiting },
+                  { value: 'active', label: t.active },
+                  { value: 'paused', label: t.kbFilterPaused },
+                  { value: 'failed', label: t.failed },
+                  { value: 'deleted', label: t.kbFilterDeleted },
+                ],
+              },
+            ]}
+            sort={{
+              value: sortBy,
+              onChange: setSortBy,
+              direction: sortDir,
+              onDirection: setSortDir,
+              options: [
+                { value: 'title', label: t.documents },
+                { value: 'status', label: t.status },
+                { value: 'topic', label: t.kbTopic },
+              ],
+            }}
+            onClear={() => {
+              setFilter('all')
+              setQuery('')
+              setSortBy('title')
+              setSortDir('asc')
+              setSearched(false)
+              setHits([])
+            }}
+            actions={
+              <IconButton
+                icon={Search}
+                label={searching ? t.kbSearching : t.kbSearchRun}
+                tone="primary"
+                disabled={searching}
+                onClick={runSearch}
               />
-            </label>
-            <IconButton
-              type="submit"
-              icon={Search}
-              label={searching ? t.kbSearching : t.kbSearchRun}
-              tone="primary"
-              disabled={searching}
-            />
-          </form>
+            }
+          />
         </div>
 
         {searched ? (

@@ -661,3 +661,73 @@ def test_the_answer_so_far_is_sent_before_the_answer(world):
     events = asyncio.run(go())
     assert [e["type"] for e in events[1:]] == ["ack", "typing", "partial", "answer"]
     assert events[3]["text"] == "The fee is"
+
+
+class OperatorInbox:
+    def __init__(self):
+        self.sent = []
+
+    async def send_json(self, payload):
+        self.sent.append(payload)
+
+
+def test_ai_turn_pushes_session_events_to_operators(world):
+    from orion.live import LiveHub
+
+    hub = LiveHub()
+    inbox = OperatorInbox()
+    hub.operators.add(inbox)
+
+    async def go():
+        socket, task = open_chat(world, hub=hub)
+        await wait_for(socket, 1)
+        conversation_id = socket.sent[0]["conversation_id"]
+        socket.push({"type": "message", "client_id": "c-1", "text": "What is the late fee?"})
+        await wait_for(socket, 4)
+        for _ in range(50):
+            kinds = [item["type"] for item in inbox.sent]
+            if kinds.count("session_message") >= 2 and "session_upsert" in kinds:
+                break
+            await asyncio.sleep(0.02)
+        task.cancel()
+        return conversation_id, list(inbox.sent)
+
+    conversation_id, events = asyncio.run(go())
+    kinds = [item["type"] for item in events]
+    assert "session_upsert" in kinds
+    messages = [item for item in events if item["type"] == "session_message"]
+    assert messages[0]["conversation_id"] == conversation_id
+    assert messages[0]["role"] == "customer"
+    assert messages[0]["text"] == "What is the late fee?"
+    assert messages[1]["role"] == "agent"
+    assert messages[1]["text"] == "The fee is Rs 150."
+    assert messages[1]["intent"] == "billing"
+    assert messages[1]["outcome"] == "verified"
+    assert any(item["type"] == "session_upsert" and item["conversation_id"] == conversation_id for item in events)
+
+
+def test_end_chat_pushes_session_closed_to_operators(world):
+    from orion.live import LiveHub
+
+    hub = LiveHub()
+    inbox = OperatorInbox()
+    hub.operators.add(inbox)
+
+    async def go():
+        socket, task = open_chat(world, hub=hub)
+        await wait_for(socket, 1)
+        conversation_id = socket.sent[0]["conversation_id"]
+        socket.push({"type": "message", "client_id": "c-1", "text": "What is the late fee?"})
+        await wait_for(socket, 4)
+        socket.push({"type": "end"})
+        await wait_for(socket, 5)
+        for _ in range(50):
+            if any(item["type"] == "session_closed" for item in inbox.sent):
+                break
+            await asyncio.sleep(0.02)
+        task.cancel()
+        return conversation_id, list(inbox.sent)
+
+    conversation_id, events = asyncio.run(go())
+    closed = [item for item in events if item["type"] == "session_closed"]
+    assert closed and closed[-1]["conversation_id"] == conversation_id

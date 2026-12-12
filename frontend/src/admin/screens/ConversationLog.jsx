@@ -4,14 +4,13 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
-  Eraser,
-  Globe,
   MessageSquare,
-  Phone,
-  Search,
+  MessagesSquare,
+  PhoneCall,
   ShieldCheck,
 } from 'lucide-react'
 import { staffFetch } from '../api'
+import FilterBar from '../FilterBar'
 import { readSession } from '../session'
 import { Drawer, EmptyState, IconButton, StatusPill, when } from '../ui'
 import { fill, useAdminCopy } from '../portal'
@@ -62,6 +61,8 @@ export default function ConversationLog() {
   const [keyword, setKeyword] = useState('')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
+  const [sortBy, setSortBy] = useState('started_at')
+  const [sortDir, setSortDir] = useState('desc')
   const [page, setPage] = useState(1)
   const [openId, setOpenId] = useState('')
   const [notice, setNotice] = useState('')
@@ -106,13 +107,19 @@ export default function ConversationLog() {
 
   const filtered = useMemo(() => {
     const needle = keyword.trim().toLowerCase()
-    return rows.filter((row) => {
+    const next = rows.filter((row) => {
       if (channel !== 'all' && row.channel !== channel) return false
       if (outcome !== 'all' && row.outcome !== outcome) return false
       if (!needle) return true
       return row.id.toLowerCase().includes(needle) || (row.summary || '').toLowerCase().includes(needle)
     })
-  }, [rows, channel, outcome, keyword])
+    const factor = sortDir === 'asc' ? 1 : -1
+    return [...next].sort((a, b) => {
+      const left = String(a[sortBy] || '')
+      const right = String(b[sortBy] || '')
+      return left.localeCompare(right) * factor
+    })
+  }, [rows, channel, outcome, keyword, sortBy, sortDir])
 
   const stats = useMemo(() => {
     let web = 0
@@ -143,6 +150,8 @@ export default function ConversationLog() {
     setKeyword('')
     setFrom('')
     setTo('')
+    setSortBy('started_at')
+    setSortDir('desc')
     setPage(1)
   }
 
@@ -176,7 +185,7 @@ export default function ConversationLog() {
         </article>
         <article className="conv-kpi">
           <span className="conv-kpi-icon" aria-hidden="true">
-            <Globe size={18} />
+            <MessagesSquare size={18} strokeWidth={1.85} />
           </span>
           <div>
             <p className="conv-kpi-label">{t.web}</p>
@@ -186,7 +195,7 @@ export default function ConversationLog() {
         </article>
         <article className="conv-kpi">
           <span className="conv-kpi-icon" aria-hidden="true">
-            <Phone size={18} />
+            <PhoneCall size={18} strokeWidth={1.85} />
           </span>
           <div>
             <p className="conv-kpi-label">{t.phone}</p>
@@ -206,92 +215,88 @@ export default function ConversationLog() {
         </article>
       </section>
 
-      <section className="admin-card conv-filters" aria-labelledby="conv-filters-title">
-        <div className="conv-section-head">
-          <h2 id="conv-filters-title" className="admin-card-title">
-            {t.logsFiltersTitle}
-          </h2>
-          <p className="admin-muted">{t.logsFiltersBody}</p>
-        </div>
-        <div className="conv-filter-grid">
-          <label>
-            {t.dateFrom}
-            <input
-              className="admin-input"
-              type="date"
-              value={from}
-              onChange={(event) => {
-                setFrom(event.target.value)
+      <section className="admin-card conv-filters" aria-label={t.logsFiltersTitle}>
+        <FilterBar
+          search={{
+            value: keyword,
+            onChange: (value) => {
+              setKeyword(value)
+              setPage(1)
+            },
+          }}
+          searchPlaceholder={t.logsSearchHint}
+          fields={[
+            {
+              key: 'from',
+              label: t.dateFrom,
+              type: 'date',
+              value: from,
+              onChange: (value) => {
+                setFrom(value)
                 setPage(1)
-              }}
-            />
-          </label>
-          <label>
-            {t.dateTo}
-            <input
-              className="admin-input"
-              type="date"
-              value={to}
-              onChange={(event) => {
-                setTo(event.target.value)
+              },
+            },
+            {
+              key: 'to',
+              label: t.dateTo,
+              type: 'date',
+              value: to,
+              onChange: (value) => {
+                setTo(value)
                 setPage(1)
-              }}
-            />
-          </label>
-          <label>
-            {t.channel}
-            <select
-              className="admin-input"
-              value={channel}
-              onChange={(event) => {
-                setChannel(event.target.value)
+              },
+            },
+            {
+              key: 'channel',
+              label: t.channel,
+              type: 'select',
+              value: channel,
+              onChange: (value) => {
+                setChannel(value)
                 setPage(1)
-              }}
-            >
-              <option value="all">{t.all}</option>
-              <option value="web">{t.web}</option>
-              <option value="phone">{t.phone}</option>
-            </select>
-          </label>
-          <label>
-            {t.outcome}
-            <select
-              className="admin-input"
-              value={outcome}
-              onChange={(event) => {
-                setOutcome(event.target.value)
+              },
+              options: [
+                { value: 'all', label: t.all },
+                { value: 'web', label: t.web },
+                { value: 'phone', label: t.phone },
+              ],
+            },
+            {
+              key: 'outcome',
+              label: t.outcome,
+              type: 'select',
+              value: outcome,
+              onChange: (value) => {
+                setOutcome(value)
                 setPage(1)
-              }}
-            >
-              <option value="all">{t.all}</option>
-              <option value="customer_ended">{t.customer_ended}</option>
-              <option value="operator_ended">{t.operator_ended}</option>
-              <option value="inactive">{t.inactive}</option>
-            </select>
-          </label>
-          <label className="conv-search">
-            {t.search}
-            <span className="conv-search-field">
-              <Search size={16} aria-hidden="true" />
-              <input
-                className="admin-input"
-                value={keyword}
-                placeholder={t.logsSearchHint}
-                onChange={(event) => {
-                  setKeyword(event.target.value)
-                  setPage(1)
-                }}
-              />
-            </span>
-          </label>
-        </div>
-        <div className="conv-filter-actions">
-          <IconButton icon={Eraser} label={t.logsClearFilters} onClick={clearFilters} />
-          {admin ? (
-            <IconButton icon={Download} label={t.exportCsv} tone="primary" onClick={exportRows} disabled={!filtered.length} />
-          ) : null}
-        </div>
-        {admin ? <p className="admin-muted conv-export-note">{t.exportNote}</p> : null}
+              },
+              options: [
+                { value: 'all', label: t.all },
+                { value: 'customer_ended', label: t.customer_ended },
+                { value: 'operator_ended', label: t.operator_ended },
+                { value: 'inactive', label: t.inactive },
+              ],
+            },
+          ]}
+          sort={{
+            value: sortBy,
+            onChange: setSortBy,
+            direction: sortDir,
+            onDirection: setSortDir,
+            options: [
+              { value: 'started_at', label: t.dateFrom },
+              { value: 'channel', label: t.channel },
+              { value: 'outcome', label: t.outcome },
+              { value: 'status', label: t.status },
+            ],
+          }}
+          onClear={clearFilters}
+          actions={
+            admin ? (
+              <IconButton icon={Download} label={t.exportCsv} tone="primary" onClick={exportRows} disabled={!filtered.length} />
+            ) : null
+          }
+        />
       </section>
 
       <section className="admin-card conv-list" aria-labelledby="conv-list-title">
@@ -315,12 +320,13 @@ export default function ConversationLog() {
         ) : (
           <ul className="conv-card-list">
             {visible.map((row) => {
-              const ChannelIcon = row.channel === 'phone' ? Phone : Globe
+              const ChannelIcon = row.channel === 'phone' ? PhoneCall : MessagesSquare
+              const openChat = row.status === 'open' || row.status === 'active'
               return (
                 <li key={row.id}>
-                  <button type="button" className="conv-card" onClick={() => setOpenId(row.id)}>
-                    <span className={`conv-card-mark is-${row.channel}`} aria-hidden="true">
-                      <ChannelIcon size={18} />
+                  <button type="button" className={`conv-card${openChat ? ' is-open' : ''}`} onClick={() => setOpenId(row.id)}>
+                    <span className={`conv-card-mark is-${row.channel}${openChat ? ' is-live' : ''}`} aria-hidden="true">
+                      <ChannelIcon size={18} strokeWidth={1.85} />
                     </span>
                     <div className="conv-card-copy">
                       <div className="conv-card-top">

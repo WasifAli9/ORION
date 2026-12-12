@@ -80,7 +80,14 @@ export default function OperatorChat() {
         load().catch(() => {})
         return
       }
-      if (message.type === 'ok' || message.type === 'new_case' || message.type === 'case_update') load().catch(() => {})
+      if (
+        message.type === 'ok' ||
+        message.type === 'new_case' ||
+        message.type === 'case_update' ||
+        message.type === 'session_closed'
+      ) {
+        load().catch(() => {})
+      }
       if (message.type === 'error') setNotice(message.message)
     }
     return () => socket.close()

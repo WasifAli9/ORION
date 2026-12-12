@@ -30,9 +30,10 @@ const TREND_COLORS = {
   escalations: '#EF4444',
 }
 import { staffFetch } from '../api'
+import FilterBar from '../FilterBar'
 import { caseStage, needsAccept, stageTone, withStaff } from '../escalationState'
 import { Drawer, IconButton, StatusPill, when } from '../ui'
-import { fill, percent, useAdminCopy, useChartTheme, usePortal } from '../portal'
+import { fill, formatDuration, percent, useAdminCopy, useChartTheme, usePortal } from '../portal'
 
 function shortDay(day) {
   if (!day) return ''
@@ -156,6 +157,7 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(false)
   const [acceptingId, setAcceptingId] = useState(null)
   const [tick, setTick] = useState(0)
+  const [activeSessions, setActiveSessions] = useState([])
   const hour = new Date().getHours()
   const greet = hour < 12 ? t.greetMorning : hour < 17 ? t.greetAfternoon : t.greetEvening
   const invalidRange = period === 'custom' && to < from
@@ -182,6 +184,25 @@ export default function Dashboard() {
       cancelled = true
     }
   }, [period, from, to, invalidRange, tick])
+
+  useEffect(() => {
+    let cancelled = false
+    function loadSessions() {
+      staffFetch('/api/sessions/active')
+        .then((body) => {
+          if (!cancelled) setActiveSessions(body.items || [])
+        })
+        .catch(() => {
+          if (!cancelled) setActiveSessions([])
+        })
+    }
+    loadSessions()
+    const timer = window.setInterval(loadSessions, 5000)
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+    }
+  }, [tick])
 
   const conversations = metrics?.conversations || 0
   const escalations = metrics?.escalations || 0
@@ -242,31 +263,62 @@ export default function Dashboard() {
           </p>
         </div>
         <div className="ops-head-tools">
-          <label className="ops-filter">
-            <span className="sr-only">{t.period}</span>
-            <select className="admin-input" value={period} onChange={(event) => setPeriod(event.target.value)}>
-              <option value="today">{t.today}</option>
-              <option value="week">{t.week}</option>
-              <option value="month">{t.month}</option>
-              <option value="custom">{t.custom}</option>
-            </select>
-          </label>
-          {period === 'custom' ? (
-            <>
-              <input className="admin-input" type="date" value={from} onChange={(event) => setFrom(event.target.value)} aria-label={t.from} />
-              <input className="admin-input" type="date" value={to} onChange={(event) => setTo(event.target.value)} aria-label={t.to} />
-            </>
-          ) : null}
-          <IconButton
-            icon={RefreshCw}
-            label={t.refresh}
-            className={loading ? 'ops-refresh is-spinning' : 'ops-refresh'}
-            onClick={() => setTick((value) => value + 1)}
-            disabled={loading || invalidRange}
+          <FilterBar
+            className="ops-filter-bar"
+            fields={[
+              {
+                key: 'period',
+                label: t.period,
+                type: 'select',
+                value: period,
+                onChange: setPeriod,
+                idleValue: 'today',
+                options: [
+                  { value: 'today', label: t.today },
+                  { value: 'week', label: t.week },
+                  { value: 'month', label: t.month },
+                  { value: 'custom', label: t.custom },
+                ],
+              },
+              ...(period === 'custom'
+                ? [
+                    {
+                      key: 'from',
+                      label: t.from,
+                      type: 'date',
+                      value: from,
+                      onChange: setFrom,
+                    },
+                    {
+                      key: 'to',
+                      label: t.to,
+                      type: 'date',
+                      value: to,
+                      onChange: setTo,
+                    },
+                  ]
+                : []),
+            ]}
+            onClear={() => {
+              setPeriod('today')
+              setFrom('')
+              setTo('')
+            }}
+            actions={
+              <>
+                <IconButton
+                  icon={RefreshCw}
+                  label={t.refresh}
+                  className={loading ? 'ops-refresh is-spinning' : 'ops-refresh'}
+                  onClick={() => setTick((value) => value + 1)}
+                  disabled={loading || invalidRange}
+                />
+                <Link className="admin-icon-btn is-primary" to="/admin/analytics" title={t.openAnalytics} aria-label={t.openAnalytics}>
+                  <BarChart3 size={16} strokeWidth={1.85} aria-hidden="true" />
+                </Link>
+              </>
+            }
           />
-          <Link className="admin-icon-btn is-primary" to="/admin/analytics" title={t.openAnalytics} aria-label={t.openAnalytics}>
-            <BarChart3 size={16} strokeWidth={1.85} aria-hidden="true" />
-          </Link>
         </div>
       </header>
 
@@ -503,7 +555,7 @@ export default function Dashboard() {
               <ul className="ops-snap">
                 <li>
                   <span>{t.activeSessions}</span>
-                  <strong>{openSessions}</strong>
+                  <strong>{activeSessions.length || openSessions}</strong>
                 </li>
                 <li>
                   <span>{t.verified}</span>
@@ -520,6 +572,56 @@ export default function Dashboard() {
               </ul>
             </section>
           </div>
+
+          <section className="admin-card ops-sessions" aria-label={t.activeSessions}>
+            <div className="ops-sessions-head">
+              <div>
+                <h2 className="admin-card-title">{t.activeSessions}</h2>
+                <p className="admin-muted">{t.dashSessionsHint}</p>
+              </div>
+              <Link className="admin-btn is-ghost" to="/admin/sessions">
+                {t.openSessionsPage}
+              </Link>
+            </div>
+            {activeSessions.length === 0 ? (
+              <p className="admin-muted">{t.dashSessionsEmpty}</p>
+            ) : (
+              <div className="admin-table-wrap">
+                <table className="admin-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">{t.channel}</th>
+                      <th scope="col">{t.intent}</th>
+                      <th scope="col">{t.sentiment}</th>
+                      <th scope="col">{t.duration}</th>
+                      <th scope="col">{t.status}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {activeSessions.slice(0, 8).map((row) => (
+                      <tr key={row.id}>
+                        <td>
+                          <Link to={`/admin/sessions?id=${encodeURIComponent(row.id)}`}>
+                            {t[row.channel] || row.channel}
+                          </Link>
+                        </td>
+                        <td>{row.intent || t.none}</td>
+                        <td>{t.sessionsSentimentNone}</td>
+                        <td>{formatDuration(row.duration_seconds)}</td>
+                        <td>
+                          <StatusPill tone={row.agent_state === 'processing' ? 'warning' : row.phase === 'queued' ? 'critical' : 'success'}>
+                            {row.agent_state === 'processing'
+                              ? t.processing
+                              : t[`sessionsPhase${row.phase[0].toUpperCase()}${row.phase.slice(1)}`] || row.phase}
+                          </StatusPill>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
         </>
       )}
 

@@ -173,12 +173,20 @@ def _continue_ai(db_factory, session_id) -> None:
         db.commit()
 
 
+async def _notify_operators(hub, payload: dict) -> None:
+    if hub is None:
+        return
+    await hub.push_operators(payload)
+
+
 async def _handle(websocket, incoming, session_id, pipeline, sessions, db_factory, settings, hub=None) -> None:
     kind = incoming.get("type") if isinstance(incoming, dict) else None
     if kind == "end":
         await sessions.end(session_id)
         await asyncio.to_thread(_finish, db_factory, session_id, "customer_ended")
         await websocket.send_json({"type": "closed"})
+        await _notify_operators(hub, {"type": "session_closed", "conversation_id": session_id})
+        _locks.pop(session_id, None)
         return
     if kind == "human_request":
         await _escalate(
@@ -235,6 +243,9 @@ async def _handle(websocket, incoming, session_id, pipeline, sessions, db_factor
         if phase == "operator" and hub is not None:
             await sessions.remember_line(session_id, "user", text)
             await hub.push_operators({"type": "customer_message", "conversation_id": session_id, "text": text})
+            await hub.push_operators(
+                {"type": "session_message", "conversation_id": session_id, "role": "customer", "text": text}
+            )
             await websocket.send_json({"type": "received"})
             return
         await websocket.send_json({"type": "escalated", "trigger": "explicit_request"})
@@ -249,9 +260,16 @@ async def _handle(websocket, incoming, session_id, pipeline, sessions, db_factor
         with suppress(Exception):
             await websocket.send_json({"type": "partial", "text": so_far})
 
-    result = await pipeline.run(
-        text, session_id, session.history, last, session.unresolved_count, unresolved_limit, on_text=show
-    )
+    if hub is not None:
+        hub.set_processing(session_id, True)
+        await _notify_operators(hub, {"type": "session_upsert", "conversation_id": session_id})
+    try:
+        result = await pipeline.run(
+            text, session_id, session.history, last, session.unresolved_count, unresolved_limit, on_text=show
+        )
+    finally:
+        if hub is not None:
+            hub.set_processing(session_id, False)
 
     if result.outcome == "escalate":
         await _escalate(
@@ -283,6 +301,23 @@ async def _handle(websocket, incoming, session_id, pipeline, sessions, db_factor
             "intent": intent,
         }
     )
+    await _notify_operators(
+        hub,
+        {"type": "session_message", "conversation_id": session_id, "role": "customer", "text": text},
+    )
+    await _notify_operators(
+        hub,
+        {
+            "type": "session_message",
+            "conversation_id": session_id,
+            "role": "agent",
+            "text": result.answer,
+            "outcome": result.outcome,
+            "intent": intent,
+            "id": str(message_id),
+        },
+    )
+    await _notify_operators(hub, {"type": "session_upsert", "conversation_id": session_id})
 
 
 def _trace(result, settings: Settings) -> dict:
@@ -314,5 +349,18 @@ async def _escalate(websocket, session_id, text, trigger, sessions, db_factory, 
     await websocket.send_json({"type": "escalated", "trigger": trigger})
     if hub is not None:
         await hub.push_operators(
+            {"type": "session_message", "conversation_id": session_id, "role": "customer", "text": text}
+        )
+        await hub.push_operators(
+            {
+                "type": "session_message",
+                "conversation_id": session_id,
+                "role": "agent",
+                "text": "Waiting for a person.",
+                "outcome": "escalate",
+            }
+        )
+        await hub.push_operators(
             {"type": "new_case", "case": {"id": case_id, "conversation_id": session_id, "trigger": trigger}}
         )
+        await hub.push_operators({"type": "session_upsert", "conversation_id": session_id})

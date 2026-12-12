@@ -31,7 +31,8 @@ export default {
       },
       fontFamily: {
         sans: ['Inter', 'Noto Naskh Arabic', 'system-ui', 'sans-serif'],
-        display: ['Poppins', 'Inter', 'Noto Naskh Arabic', 'sans-serif'],
+        display: ['Poppins', 'Inter', 'Noto Nastaliq Urdu', 'Noto Naskh Arabic', 'sans-serif'],
+        urdu: ['Noto Nastaliq Urdu', 'Noto Naskh Arabic', 'Inter', 'sans-serif'],
       },
       borderRadius: {
         control: '11px',

@@ -90,7 +90,14 @@ def save_message(db: Session, conversation: Conversation, role: str, text: str, 
 
 
 def close_conversation(conversation: Conversation, outcome: str) -> None:
+    from sqlalchemy.orm import object_session
+
+    from orion.cases import cancel_open_cases_for_conversation
+
     conversation.status, conversation.outcome, conversation.ended_at = "closed", outcome, _now()
+    session = object_session(conversation)
+    if session is not None:
+        cancel_open_cases_for_conversation(session, conversation.id, "chat_ended")
 
 
 class StaffUser(Base):
@@ -202,14 +209,26 @@ class KnowledgeDocumentVersion(Base):
 
 def close_inactive(db: Session, business_id: str, cutoff: datetime) -> int:
     """Close open conversations with no message since cutoff. Returns how many."""
-    result = db.execute(
-        update(Conversation)
-        .where(
+    from orion.cases import cancel_open_cases_for_conversation
+
+    stale = (
+        db.query(Conversation.id)
+        .filter(
             Conversation.business_id == business_id,
             Conversation.status == "open",
             Conversation.last_active_at < cutoff,
         )
+        .all()
+    )
+    ids = [row.id for row in stale]
+    if not ids:
+        return 0
+    result = db.execute(
+        update(Conversation)
+        .where(Conversation.id.in_(ids))
         .values(status="closed", outcome="inactive", ended_at=_now())
         .execution_options(synchronize_session="fetch")
     )
+    for cid in ids:
+        cancel_open_cases_for_conversation(db, cid, "chat_ended")
     return result.rowcount

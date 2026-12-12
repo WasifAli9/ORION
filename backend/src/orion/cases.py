@@ -228,6 +228,27 @@ def mark_continued(db: Session, conversation_id: str) -> None:
     db.flush()
 
 
+def cancel_open_cases_for_conversation(
+    db: Session, conversation_id: uuid.UUID | str, reason: str = "chat_ended"
+) -> int:
+    """Close staff handoff cases when the customer chat itself has ended."""
+    cid = conversation_id if isinstance(conversation_id, uuid.UUID) else uuid.UUID(str(conversation_id))
+    rows = (
+        db.query(EscalationCase)
+        .filter(EscalationCase.conversation_id == cid, EscalationCase.status.in_(OPEN))
+        .all()
+    )
+    now = _now()
+    for case in rows:
+        case.status = "cancelled"
+        case.phase = "ai"
+        case.resolution_category = reason
+        case.resolved_at = now
+    if rows:
+        db.flush()
+    return len(rows)
+
+
 def due_timeouts(db: Session) -> list[str]:
     now = _now()
     rows = (

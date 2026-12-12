@@ -5,6 +5,7 @@ class LiveHub:
     def __init__(self):
         self.customers: dict[str, object] = {}
         self.operators: set = set()
+        self.processing: set[str] = set()
 
     def attach_customer(self, conversation_id: str, socket) -> None:
         self.customers[conversation_id] = socket
@@ -12,6 +13,16 @@ class LiveHub:
     def detach_customer(self, conversation_id: str, socket) -> None:
         if self.customers.get(conversation_id) is socket:
             self.customers.pop(conversation_id, None)
+        self.processing.discard(conversation_id)
+
+    def set_processing(self, conversation_id: str, active: bool) -> None:
+        if active:
+            self.processing.add(conversation_id)
+        else:
+            self.processing.discard(conversation_id)
+
+    def is_processing(self, conversation_id: str) -> bool:
+        return conversation_id in self.processing
 
     async def push_customer(self, conversation_id: str, payload: dict) -> None:
         socket = self.customers.get(conversation_id)
