@@ -11,7 +11,7 @@ ordinary phone call. The web chat is being built first.
 > The website chat is connected to the server, so customers' questions go to the real answer
 > engine. It was tested in a browser in English, Urdu and Roman Urdu, and by 25 automatic browser
 > tests. Staff can watch every open chat live, take one over, and manage staff accounts. A public demo also runs on
-> Amazon Lightsail (`http://3.110.215.59`). Phone calls come after the chat demo. See
+> Amazon Lightsail (`https://3-110-215-59.sslip.io`, also `http://3.110.215.59`). Phone calls come after the chat demo. See
 > [Where the project is now](#where-the-project-is-now) and
 > [Infrastructure and deployment](docs/architecture/infrastructure.md) ·
 > [Lightsail deploy guide](docs/architecture/ORION_Lightsail_Deploy_Guide.md).
@@ -158,23 +158,23 @@ flowchart LR
 | Search by exact words | Built, switched off until the owner decides ([comparison](docs/perf/2026-12-10-word-search.md)) |
 | Operator takeover | Built: an operator takes the chat and replies; works on the live host; one browser test, no API tests yet |
 | Automatic tests | 287 pass, 122 linked to SDS test case IDs; 25 Selenium browser tests pass ([report](docs/testing/selenium/ORION_SELENIUM_TEST_REPORT.md)) |
-| Public Lightsail demo | Live at `http://3.110.215.59`; deploy Action on `main` ([guide](docs/architecture/infrastructure.md)) |
+| Public Lightsail demo | Live at `https://3-110-215-59.sslip.io` (HTTPS through Caddy) and `http://3.110.215.59` for the mobile app; deploy Action on `main` ([guide](docs/architecture/infrastructure.md)) |
 | Speed and quality measurements | [40 fee answers all right, and faster than Orion-3](docs/testing/2026-12-09-answer-length-and-speed.md); search and number-check benchmarks built; a benchmark of whole answers is not |
 | Phone calls | Starts after the chat demo |
 
-**What stands between us and real use:** HTTPS for the public host, the staff login secret on the
-live server, new Azure keys, and committing the tests that exist only on one computer. Details are in
+**What stands between us and real use:** the staff login secret on the live server, new Azure keys,
+and the HTTPS address in the deploy secret (`ORION_ENV`). Details are in
 [`docs/known-issues.md`](docs/known-issues.md) and
 [`docs/architecture/current-state.md`](docs/architecture/current-state.md).
 
 ### Module progress
 
-About 44% of all modules together (13 December 2026; 41% on 10 December). These are estimates of how many SRS features work today.
+About 45% of all modules together (13 December 2026; 41% on 10 December). These are estimates of how many SRS features work today.
 [Details per module](docs/architecture/current-state.md#srs-modules).
 
 | Module | Done | Change since 10 Dec |
 |---|---|---|
-| 1. Web chat widget | 65% | |
+| 1. Web chat widget | 70% | +5: HTTPS on the live host, browser tests committed |
 | 2. Phone channel | 0% | |
 | 3. Voice activation | 0% | |
 | 4. Speech (STT and TTS) | 0% | |
@@ -188,7 +188,7 @@ About 44% of all modules together (13 December 2026; 41% on 10 December). These 
 
 ### What comes next
 
-1. **Now:** commit the new tests and benchmarks; set the staff login secret on the live server; rotate the Azure keys; add HTTPS.
+1. **Now:** set the staff login secret on the live server; rotate the Azure keys; add the HTTPS address to `ALLOWED_ORIGINS` in the `ORION_ENV` secret.
 2. **Tests:** accepting and resolving cases, metrics and the operator socket.
 3. **Owner decisions:** switch on search by words (better on every benchmark measure); update the SRS on sources (FR2.4).
 4. **Module 11:** grading and the evaluation, scorecard and confidence screens.

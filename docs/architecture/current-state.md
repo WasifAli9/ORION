@@ -3,10 +3,11 @@
 _Last updated: 2026-12-13. F001 to F003 are done; F004 to F014, B003 and B004 are on `develop` and in
 review; nothing has been merged to `main` since. Since then `develop` gained Live Sessions, the Team page,
 the shared filter bar and Selenium browser tests (`0ad1073`, `d500c69`, `9c5e5f3`), then the mobile app
-(`86d0d24`, `29ed416`, keyboard fix `9ef6fa9`). `main` is two commits behind `develop` (the keyboard fix).
-Staff API tests, ATC test IDs, two benchmarks and Playwright tests exist but are not committed. The chat demo was on
+(`86d0d24`, `29ed416`, keyboard fix `9ef6fa9`). `main` is behind `develop`.
+Staff API tests, business rule tests, two benchmarks and browser tests are now committed. The live host
+serves HTTPS through Caddy (13 December 2026). The chat demo was on
 2026-12-10; voice comes after it (ADR-0004). Live demo also
-on Amazon Lightsail (`http://3.110.215.59`); deploy guides in [infrastructure.md](infrastructure.md) and
+on Amazon Lightsail (`https://3-110-215-59.sslip.io`, plain HTTP on `http://3.110.215.59`); deploy guides in [infrastructure.md](infrastructure.md) and
 [ORION_Lightsail_Deploy_Guide.md](ORION_Lightsail_Deploy_Guide.md)._
 
 ## In plain words
@@ -117,9 +118,9 @@ and 90 days after a chat ends its words are removed.
 
 | Order | Work | Why |
 |---|---|---|
-| 1 | **Commit the uncommitted tests and benchmarks** (staff API, business rules, ATC IDs, `e2e/`, benchmark scripts) | They exist on one computer only |
-| 2 | **Set `STAFF_TOKEN_SECRET` on the live server**, rotate the Azure keys | The built-in default would let anyone forge an admin login |
-| 3 | **Add HTTPS** (or a fixed domain) on Lightsail | Browsers mark plain HTTP as not secure |
+| 1 | **Set `STAFF_TOKEN_SECRET` on the live server**, rotate the Azure keys | The built-in default would let anyone forge an admin login |
+| 2 | **Add the HTTPS address to `ALLOWED_ORIGINS` in the `ORION_ENV` secret**, merge the Caddy change to `main` | Otherwise the next deploy brings back Nginx and HTTPS chat goes Offline |
+| 3 | A real domain for HTTPS (`ORION_DOMAIN`) | `sslip.io` works but is not a business address |
 | 4 | Tests for accepting and resolving cases, metrics and the operator socket | The last staff routes without tests |
 | 5 | **Decide on search by words** (`SEARCH_MODE=hybrid`) | Better on every benchmark measure for 0.06 s |
 | 6 | Make the number check compare a number with its own product, not any passage | It lets 16 in 100 changed fees through |
@@ -132,12 +133,12 @@ Start early for Urdu speech recordings (Module 4) and a SIP provider (Module 2).
 
 ## SRS modules
 
-About 44% of all modules together (13 December 2026; 41% on 10 December). The percentages are estimates:
+About 45% of all modules together (13 December 2026; 41% on 10 December). The percentages are estimates:
 how many of the module's features in the SRS work today. Screens with sample data count for little.
 
 | Module | Done | Works | Missing |
 |---|---|---|---|
-| 1. Web chat widget | 65% | Live chat, reconnecting, saved after a refresh, operator messages, AI disclosure, browser tests; the same chat in the mobile app | One-line embed script, brand settings |
+| 1. Web chat widget | 70% | Live chat over HTTPS on the live host, reconnecting, saved after a refresh, operator messages, AI disclosure, browser tests; the same chat in the mobile app | One-line embed script, brand settings |
 | 2. Phone channel | 0% | Only a screen with sample data | Everything |
 | 3. Voice activation | 0% | | Everything |
 | 4. Speech (STT and TTS) | 0% | | Everything, including the Urdu recordings |
