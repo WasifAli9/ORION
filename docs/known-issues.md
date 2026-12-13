@@ -39,7 +39,10 @@ _Last updated: 2026-12-13._
   to `localhost:8000`, which is the visitor's own computer. The server needs a public address, and the
   ngrok website must be in `ALLOWED_ORIGINS`. The live Lightsail URL works when its origin is listed.
   See [architecture/infrastructure.md](architecture/infrastructure.md).
-- **The public demo is HTTP only.** Browsers show “Not secure”. Add TLS before a customer-facing launch.
+- **The HTTPS address is not in the deploy secret yet.** The server's `.env` lists `https://3-110-215-59.sslip.io`
+  in `ALLOWED_ORIGINS`, but the `ORION_ENV` GitHub secret does not. The next deploy from GitHub would
+  remove it and the chat on the HTTPS address would show Offline. Add it to the secret.
+- **HTTPS uses a `sslip.io` name, not a real domain.** Set the `ORION_DOMAIN` secret once a domain points at the server.
 - **The example settings name other AI models than the tested ones.** `.env.example` and the code
   defaults say `DeepSeek-V4-Flash` and `gpt-5-nano`; the Orion-3 comparison used `gpt-4.1-mini` for both
   calls. On a new computer, set both deployment names to `gpt-4.1-mini` and both `IS_REASONING` to `false`.
@@ -86,6 +89,9 @@ _Last updated: 2026-12-13._
   On a laptop, keep Qdrant off shared networks or add a key before demo day on a café Wi‑Fi.
 
 ## Recently fixed
+
+- **The public demo was HTTP only.** Caddy now serves HTTPS with a free Let's Encrypt certificate at
+  `https://3-110-215-59.sslip.io` (13 December 2026). Plain HTTP on the IP stays open for the mobile app.
 
 - **The phone keyboard covered the message box on Android** (mobile app). Login, customer chat and Live chat
   now move the screen up on Android as well as iOS (`9ef6fa9`).

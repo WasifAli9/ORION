@@ -102,6 +102,9 @@ the counts, outcomes and timings. It cannot be undone.
 
 **Deploy Action**: the GitHub Action on `main` that copies a new build to the Lightsail machine.
 
+**Caddy**: the web server on the Lightsail machine. It serves the website, passes chat and admin
+calls to the API, and gets and renews the HTTPS certificate by itself.
+
 **Ingest**: loading the business documents into Qdrant so search can find them. Files on disk
 are not enough; ingest must have been run on that host.
 

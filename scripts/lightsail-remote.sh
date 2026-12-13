@@ -19,8 +19,11 @@ if ! command -v docker >/dev/null 2>&1; then
   curl -fsSL https://get.docker.com | sudo sh
 fi
 
-sudo apt-get update
-sudo apt-get install -y nginx
+# Caddy (in Docker) replaced Nginx; it needs ports 80 and 443.
+sudo systemctl disable --now nginx 2>/dev/null || true
+
+# HTTPS name. Without a real domain, sslip.io turns the IP into one (1.2.3.4 -> 1-2-3-4.sslip.io).
+export ORION_DOMAIN="${ORION_DOMAIN:-${LIGHTSAIL_HOST//./-}.sslip.io}"
 
 if ! command -v uv >/dev/null 2>&1 && [ ! -x "$HOME/.local/bin/uv" ]; then
   curl -LsSf https://astral.sh/uv/install.sh | sh
@@ -28,11 +31,12 @@ fi
 export PATH="$HOME/.local/bin:$PATH"
 
 cd "$APP/backend"
-sudo docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env up -d
+DC=(sudo ORION_DOMAIN="$ORION_DOMAIN" docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env)
+"${DC[@]}" up -d
 
 ready=0
 for _ in $(seq 1 30); do
-  if sudo docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env exec -T postgres pg_isready >/dev/null 2>&1; then
+  if "${DC[@]}" exec -T postgres pg_isready >/dev/null 2>&1; then
     ready=1
     break
   fi
@@ -66,39 +70,4 @@ sudo systemctl daemon-reload
 sudo systemctl enable orion-api
 sudo systemctl restart orion-api
 
-sudo tee /etc/nginx/sites-available/orion >/dev/null <<'EOF'
-server {
-  listen 80 default_server;
-  server_name _;
-  root /opt/orion/frontend/dist;
-  client_max_body_size 20m;
-
-  location /api/ {
-    proxy_pass http://127.0.0.1:8000;
-    proxy_set_header Host $host;
-  }
-
-  location /health {
-    proxy_pass http://127.0.0.1:8000;
-  }
-
-  location /ws/ {
-    proxy_pass http://127.0.0.1:8000;
-    proxy_http_version 1.1;
-    proxy_set_header Upgrade $http_upgrade;
-    proxy_set_header Connection "upgrade";
-    proxy_set_header Host $host;
-    proxy_read_timeout 3600s;
-  }
-
-  location / {
-    try_files $uri $uri/ /index.html;
-  }
-}
-EOF
-
-sudo ln -sfn /etc/nginx/sites-available/orion /etc/nginx/sites-enabled/orion
-sudo rm -f /etc/nginx/sites-enabled/default
-sudo nginx -t
-sudo systemctl reload nginx
-echo "ORION is serving on port 80."
+echo "ORION is serving on http://${LIGHTSAIL_HOST} and https://${ORION_DOMAIN}."

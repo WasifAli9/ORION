@@ -1,0 +1,24 @@
+# Public web server: HTTPS on ORION_DOMAIN (free Let's Encrypt certificate, renewed by Caddy),
+# plain HTTP on the bare IP so the mobile app and old links keep working.
+(orion) {
+	request_body {
+		max_size 20MB
+	}
+	@api path /api/* /health /ws/*
+	handle @api {
+		reverse_proxy 127.0.0.1:8000
+	}
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+{$ORION_DOMAIN} {
+	import orion
+}
+
+http:// {
+	import orion
+}

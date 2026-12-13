@@ -30,15 +30,15 @@ scp -i $Pem -o StrictHostKeyChecking=accept-new $archive "ubuntu@${HostName}:/tm
 $envFile = Join-Path $Root 'backend\.env'
 $envText = Get-Content -Raw $envFile
 if ($envText -match '(?m)^ALLOWED_ORIGINS=') {
-  $envText = [regex]::Replace($envText, '(?m)^ALLOWED_ORIGINS=.*$', "ALLOWED_ORIGINS=http://${HostName},http://localhost:5173")
+  $envText = [regex]::Replace($envText, '(?m)^ALLOWED_ORIGINS=.*$', "ALLOWED_ORIGINS=http://${HostName},https://$($HostName -replace '\.','-').sslip.io,http://localhost:5173")
 } else {
-  $envText = $envText.TrimEnd() + "`nALLOWED_ORIGINS=http://${HostName},http://localhost:5173`n"
+  $envText = $envText.TrimEnd() + "`nALLOWED_ORIGINS=http://${HostName},https://$($HostName -replace '\.','-').sslip.io,http://localhost:5173`n"
 }
 $tempEnv = Join-Path $env:TEMP 'orion.env'
 Set-Content -Path $tempEnv -Value $envText -NoNewline
 scp -i $Pem -o StrictHostKeyChecking=accept-new $tempEnv "ubuntu@${HostName}:/tmp/orion.env"
 Remove-Item $tempEnv
-ssh @ssh "rm -rf /opt/orion/frontend/dist && tar -xzf /tmp/orion-deploy.tgz -C /opt/orion && mv /tmp/orion.env /opt/orion/backend/.env && rm -f /tmp/orion-deploy.tgz && chmod 600 /opt/orion/backend/.env && sed -i 's/\r$//' /opt/orion/scripts/lightsail-remote.sh && bash /opt/orion/scripts/lightsail-remote.sh"
+ssh @ssh "rm -rf /opt/orion/frontend/dist && tar -xzf /tmp/orion-deploy.tgz -C /opt/orion && mv /tmp/orion.env /opt/orion/backend/.env && rm -f /tmp/orion-deploy.tgz && chmod 600 /opt/orion/backend/.env && sed -i 's/\r$//' /opt/orion/scripts/lightsail-remote.sh && LIGHTSAIL_HOST=${HostName} bash /opt/orion/scripts/lightsail-remote.sh"
 if ($LASTEXITCODE -ne 0) { throw 'The server setup did not finish.' }
 Remove-Item $archive
 Write-Host "Deployed to http://${HostName}"
