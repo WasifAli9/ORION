@@ -7,9 +7,10 @@ ORION is a Final Year Project at COMSATS University Islamabad (BS Software Engin
 2023–2027). Customers will reach it in two ways: a chat box on the business website, and an
 ordinary phone call. The web chat is being built first.
 
-> **Current phase: Development, web chat stage** (as of 10 December 2026, demo day).
+> **Current phase: Development, web chat stage** (as of 13 December 2026, after the chat demo).
 > The website chat is connected to the server, so customers' questions go to the real answer
-> engine. It was tested in a browser in English, Urdu and Roman Urdu. A public demo also runs on
+> engine. It was tested in a browser in English, Urdu and Roman Urdu, and by 25 automatic browser
+> tests. Staff can watch every open chat live, take one over, and manage staff accounts. A public demo also runs on
 > Amazon Lightsail (`http://3.110.215.59`). Phone calls come after the chat demo. See
 > [Where the project is now](#where-the-project-is-now) and
 > [Infrastructure and deployment](docs/architecture/infrastructure.md) ·
@@ -140,54 +141,59 @@ flowchart LR
 | Answer cache | A repeated first question is answered at once ([F010](docs/implementation/features/F010-answer-cache.md)) |
 | Answer shown line by line | Built; each line is checked first. Saves 0.27 s (P50), up to 3 s on long answers ([F012](docs/implementation/features/F012-stream-the-answer.md), [report](docs/perf/2026-12-10-streaming-and-clarifying.md)) |
 | Clarifying question | Built; asked on broad questions such as "I want to open an account", not yet on every ambiguous fee ([F013](docs/implementation/features/F013-clarifying-question.md)) |
+| Search quality | Right document first for 84 in 100 FAQ questions (88 with search by words), always within 30 passages ([benchmark](docs/perf/2026-12-11-retrieval-and-number-check-benchmarks.md)) |
+| Number check quality | Catches 84 in 100 changed fees and percentages; stops 1 in 100 correct sentences (same benchmark) |
 | Hiding private data | Built and tested |
-| Rules for handing over to a person | Built and tested |
+| Rules for handing over to a person | Built and tested, including a decision table for each rule (BR-05) |
 | Landing page and chat widget | Built ([F006](docs/implementation/features/F006-frontend-polish-sea-background.md)) |
 | Storing the bank documents for search | Done: all 15 chapters, 157 documents |
 | Bank AL Habib instructions for the AI | In use, word for word except the name ORION ([F001](docs/implementation/features/F001-use-bahl-prompts-unchanged.md)) |
 | Remembering and saving conversations | Built; old chats are anonymised after 90 days, with a short summary of each finished chat for staff ([F008](docs/implementation/features/F008-chat-summaries.md)) |
 | Daily logs, without customers' messages | Built |
 | Live connection between widget and server | Built ([F005](docs/implementation/features/F005-live-chat-websocket.md)) and tested in a browser |
-| Admin page | Real staff logins; 7 screens show real data, 4 show sample data |
-| Uploading the business's documents | Built: upload, background loading, versions, rollback and delete ([F011](docs/implementation/features/F011-admin-knowledge-upload.md), [F014](docs/implementation/features/F014-knowledge-versions-and-word-search.md)) |
+| Admin page | Real staff logins; 9 of 13 screens show real data, 4 show sample data (telephony, evaluation, scorecards, confidence) |
+| Live Sessions | Built: every open chat as it happens, with topic, duration and who is answering |
+| Staff accounts (Team page) | Built: create, change role, disable, reset password |
+| Uploading the business's documents | Built: upload, Inject, Pause, background loading, versions, rollback and delete; the page follows a load ([F011](docs/implementation/features/F011-admin-knowledge-upload.md), [F014](docs/implementation/features/F014-knowledge-versions-and-word-search.md)) |
 | Search by exact words | Built, switched off until the owner decides ([comparison](docs/perf/2026-12-10-word-search.md)) |
-| Operator takeover | Built: an operator takes the chat and replies; works on the live host; not yet covered by tests |
+| Operator takeover | Built: an operator takes the chat and replies; works on the live host; one browser test, no API tests yet |
+| Automatic tests | 287 pass, 122 linked to SDS test case IDs; 25 Selenium browser tests pass ([report](docs/testing/selenium/ORION_SELENIUM_TEST_REPORT.md)) |
 | Public Lightsail demo | Live at `http://3.110.215.59`; deploy Action on `main` ([guide](docs/architecture/infrastructure.md)) |
-| Speed and quality measurements | [40 fee answers all right, and faster than Orion-3](docs/testing/2026-12-09-answer-length-and-speed.md); full benchmark not built |
+| Speed and quality measurements | [40 fee answers all right, and faster than Orion-3](docs/testing/2026-12-09-answer-length-and-speed.md); search and number-check benchmarks built; a benchmark of whole answers is not |
 | Phone calls | Starts after the chat demo |
 
-**What stands between us and a smooth demo:** a rehearsal, HTTPS for the public host, and the
-three GitHub Action secrets if automatic deploy is not finished. Details are in
+**What stands between us and real use:** HTTPS for the public host, the staff login secret on the
+live server, new Azure keys, and committing the tests that exist only on one computer. Details are in
 [`docs/known-issues.md`](docs/known-issues.md) and
 [`docs/architecture/current-state.md`](docs/architecture/current-state.md).
 
 ### Module progress
 
-About 41% of all modules together (10 December 2026). These are estimates of how many SRS features work today.
+About 44% of all modules together (13 December 2026; 41% on 10 December). These are estimates of how many SRS features work today.
 [Details per module](docs/architecture/current-state.md#srs-modules).
 
-| Module | Done |
-|---|---|
-| 1. Web chat widget | 65% |
-| 2. Phone channel | 0% |
-| 3. Voice activation | 0% |
-| 4. Speech (STT and TTS) | 0% |
-| 5. Sentiment | 0% |
-| 6. Semantic analysis | 30% |
-| 7. AI orchestrator | 75% |
-| 8. Documents and search | 65% |
-| 9. Sessions and memory | 95% |
-| 10. Escalation | 65% |
-| 11. Admin dashboard | 60% |
+| Module | Done | Change since 10 Dec |
+|---|---|---|
+| 1. Web chat widget | 65% | |
+| 2. Phone channel | 0% | |
+| 3. Voice activation | 0% | |
+| 4. Speech (STT and TTS) | 0% | |
+| 5. Sentiment | 0% | |
+| 6. Semantic analysis | 30% | |
+| 7. AI orchestrator | 75% | number check measured |
+| 8. Documents and search | 70% | +5: retrieval benchmark, Knowledge page follows a load |
+| 9. Sessions and memory | 95% | |
+| 10. Escalation | 75% | +10: Live Sessions, cases closed with the chat, rule tests |
+| 11. Admin dashboard | 75% | +15: Team page, Live Sessions, filter bar, staff API tests |
 
 ### What comes next
 
-1. **Now:** rehearse the chat demo of 10 December, including the operator takeover.
-2. **Before more real use:** set the staff login secret on the live server and test the staff side.
-3. **Module 11:** grading and the evaluation screens; the Knowledge page should follow a load until it is done.
-4. **Modules 7 and 8:** a local model (Ollama) for presentations, prompt-injection tests, fix the
-   wrong-product answer and build the benchmark.
-5. **Modules 5, 4, 2 and 3:** detecting upset customers, speech, the phone channel and voice activation. The
+1. **Now:** commit the new tests and benchmarks; set the staff login secret on the live server; rotate the Azure keys; add HTTPS.
+2. **Tests:** accepting and resolving cases, metrics and the operator socket.
+3. **Owner decisions:** switch on search by words (better on every benchmark measure); update the SRS on sources (FR2.4).
+4. **Module 11:** grading and the evaluation, scorecard and confidence screens.
+5. **Modules 7 and 8:** check each number against its own product, a local model for presentations ([options compared](docs/tech_discovery/local-language-model.md): Orion-3's vLLM setup on a GPU machine; a GPU machine must be found first), prompt-injection tests, fix the wrong-product answer.
+6. **Modules 5, 4, 2 and 3:** detecting upset customers, speech, the phone channel and voice activation. The
    phone will use the same answer engine, with a speech model trained on Pakistani speech.
 
 Start now, because they take weeks: Urdu speech recordings and choosing a phone (SIP) provider.

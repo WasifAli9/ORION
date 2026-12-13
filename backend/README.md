@@ -58,6 +58,8 @@ now use ORION's own code. Run them from `backend/`, for example
 | `retrieve_only.py` | Which passages a question finds | 1 small embedding call |
 | `probe_handover.py` | Whether the right messages go to a human | up to 3, none with `--rules-only` |
 | `smoke_test_foundry.py` | Whether the AI keys and models work. **Run this first when keys arrive.** | 2 or 3 |
+| `retrieval_benchmark.py` | Hit@K, MRR and Precision@5 of search, meaning only against meaning and words ([report](../docs/perf/2026-12-11-retrieval-and-number-check-benchmarks.md)) | 1 embedding call per question and mode |
+| `verify_benchmark.py` | How many changed numbers the number check catches | none |
 | `probe_followups.py` | Whether "and the replacement fee?" keeps the earlier product | 5 |
 | `probe_answers.py` | Whether a bad answer comes from the search or from the writing | `retrieve`: none, or 1 per question with `--classify`. `generate`: 1 or 2 per question |
 | `latency_report.py` | P50, P90 and P95 of every step for all saved replies | none |

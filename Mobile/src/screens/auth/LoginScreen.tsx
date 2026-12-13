@@ -4,7 +4,6 @@ import {
   Text,
   StyleSheet,
   KeyboardAvoidingView,
-  Platform,
   TextInput,
   TouchableOpacity,
   ScrollView,
@@ -61,7 +60,7 @@ export default function LoginScreen({ navigation }: Props) {
     <ScreenBackground>
       <KeyboardAvoidingView
         style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior="padding"
       >
         <ScrollView
           contentContainerStyle={[

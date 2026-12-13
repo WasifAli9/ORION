@@ -78,6 +78,9 @@ two turns in a row (`unresolved_turns`).
 
 **Takeover**: the operator replying in the customer's chat instead of ORION.
 
+**Live session**: an open web chat that staff can watch as it happens on the Live Sessions screen,
+whether ORION or a person is answering. A case is cancelled when its chat ends.
+
 **Answer cache**: saved answers to first questions, reused when a new chat starts with the same words.
 Kept for one day, emptied when the documents are stored again.
 
@@ -107,3 +110,9 @@ are not enough; ingest must have been run on that host.
 
 **Question set** (golden set): a fixed list of test questions with their expected answers,
 used to measure ORION the same way every time.
+
+**Hit@K / MRR**: search measures. Hit@K is the share of questions whose right document is among the
+first K passages; MRR averages 1 divided by the place of the first right passage.
+
+**ATC** (automated test case): the SDS test case ID a test carries, such as `ATC-27`, with the
+requirement it checks. Every `uv run pytest` ends with a table of them.

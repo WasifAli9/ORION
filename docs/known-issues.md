@@ -3,7 +3,7 @@
 Running log of open and recently fixed issues. Each entry: ticket id, one-line title, what
 breaks for whom, and the fix (or "nothing implemented"), linking the ticket.
 
-_Last updated: 2026-12-10 (evening)._
+_Last updated: 2026-12-13._
 
 ## Open
 
@@ -26,9 +26,9 @@ _Last updated: 2026-12-10 (evening)._
   cost; the fee table says PKR 2,700 a year.
 - **Search by words is built but switched off (F014, SRS FE-9).** `SEARCH_MODE=dense` keeps the F007 choice.
   A first comparison found it not worse and better on two questions, but with 3 tries each
-  ([report](perf/2026-12-10-word-search.md)). The owner decides whether to switch it on.
-- **The admin Knowledge page does not yet follow a load.** Uploads now answer at once with "Queued" (F014);
-  the page must refresh the list until the document is Active or Failed.
+  ([report](perf/2026-12-10-word-search.md)). The benchmark of 76 FAQ questions puts the right document
+  first 88 times in 100 with words, 84 without, for 0.06 s more
+  ([benchmark](perf/2026-12-11-retrieval-and-number-check-benchmarks.md)). The owner decides whether to switch it on.
 - **Lists of products can miss an item.** "Tell me about the debit cards" lists 5 to 7 of the 11 cards
   (4 runs on 2026-12-10, `scripts/chat_cli.py`). Signature, Freelancer FCY, UnionPay and PayPak are never
   among the 60 passages search returns, and about 27 of those 60 come from unrelated `digital` pages
@@ -47,9 +47,22 @@ _Last updated: 2026-12-10 (evening)._
   P50/P90 look better than they are. Use new questions, or run `scripts/data_ingestion.py` (which empties it) first.
 - **The staff login secret has a public default.** `STAFF_TOKEN_SECRET` is `change-me` unless set. On a
   server without its own value, anyone can forge an admin login. Set it in the live server's `.env`.
-- **Few tests for the staff side.** The document routes are tested (F011, F014); staff login, cases, metrics
-  and the operator socket are not.
-- **Settings → Staff accounts** now points to the real **Team** page (`/admin/team`). Create, role change, disable, and password reset are stored in PostgreSQL.
+- **Some staff routes have no automatic tests.** Login, tokens, roles, settings limits, the Team page and
+  Live Sessions are tested now. Accepting and resolving a case, metrics and the operator socket are not;
+  only one browser test (`e2e/`) opens a case.
+- **The number check lets about 1 in 3 changed numbers through** (16 in 100 for money and percentages).
+  A changed number passes when it appears anywhere in the 30 passages. 1 in 100 correct sentences is
+  stopped by mistake ([benchmark](perf/2026-12-11-retrieval-and-number-check-benchmarks.md)).
+- **New tests and benchmarks are not committed yet.** `tests/test_staff_api.py`, `tests/test_business_rules.py`,
+  `tests/conftest.py` (ATC test IDs), the two benchmark scripts, their results in `backend/eval/` and the
+  Playwright tests in `e2e/` exist only on one computer.
+- **No local model yet (SRS FE-4), and this laptop cannot run a useful one.** A presentation without a
+  paid key needs one. The recommended Orion-3 vLLM setup (Qwen3.6-35B-A3B) needs an NVIDIA card with about
+  24 GB; this laptop has none and about 2 GB of free RAM, so only a 3B model with a short context runs here.
+  No prototype measured the quality of any local model. See
+  [tech discovery](tech_discovery/local-language-model.md).
+- **The embed code on the Settings page is a sample.** There is no one-line script that puts the chat
+  widget on another website yet.
 - **Queued chats are not graded.** Closed chats wait in `grading_jobs` until grading is built (Module 11).
 - **`npm run dev` does not update the database.** After pulling a new migration, run
   `cd backend && uv run alembic upgrade head`. `./run.sh` does this itself.
@@ -70,6 +83,12 @@ _Last updated: 2026-12-10 (evening)._
 
 ## Recently fixed
 
+- **The admin Knowledge page did not follow a load.** It now refreshes the list every 2 seconds while a
+  document is Queued or Processing.
+- **Staff accounts were sample data.** The Team page (`/admin/team`) creates staff, changes roles, disables
+  accounts and resets passwords in PostgreSQL. The last active administrator cannot be disabled or demoted.
+- **A case stayed open after the customer's chat ended.** Waiting or accepted cases are now cancelled
+  when the chat closes, so they leave the Escalations queue.
 - **The folder indexes for spikes, product discovery, releases and tech discovery were missing** (deleted in
   `0cd3ad3`). Restored from `f59322f` on 2026-12-10, so `/dispatch spike` and the release and discovery skills
   can add their lines again.
