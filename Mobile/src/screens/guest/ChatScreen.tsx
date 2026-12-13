@@ -8,10 +8,12 @@ import {
   KeyboardAvoidingView,
   TouchableOpacity,
   Alert,
+  Image,
+  ActivityIndicator,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { MessageCircle, Moon, Sun, UserRound } from 'lucide-react-native';
+import { Moon, Sun, UserRound } from 'lucide-react-native';
 import {
   Button,
   ScreenHeader,
@@ -27,6 +29,8 @@ import { useSession } from '../../store/session';
 import { connectChat, type ChatStatus } from '../../services/chatSocket';
 import { MESSAGE_MAX } from '../../config/env';
 import type { GuestStackParamList } from '../../navigation/types';
+
+const orionMark = require('../../../assets/icon.png');
 
 type Msg = {
   id: string;
@@ -219,21 +223,47 @@ export default function ChatScreen({ navigation }: Props) {
       <FlatList
         ref={listRef}
         data={listData}
-        extraData={{ busy, showTyping, waitingHuman }}
+        extraData={{ busy, showTyping, waitingHuman, status }}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
         ListEmptyComponent={
           busy ? undefined : (
             <View style={styles.empty}>
-              <MessageCircle size={40} color={colors.brass} />
-              <Text style={[styles.emptyTitle, { color: glass.glassTextPrimary }]}>
-                {locale === 'ur' ? 'سلام — پوچھیں' : 'Ask ORION anything'}
-              </Text>
-              <Text style={{ color: glass.glassTextSecondary, textAlign: 'center' }}>
-                {locale === 'ur'
-                  ? 'جواب کاروبار کے دستاویز سے آتا ہے۔'
-                  : 'Answers come from the business knowledge base.'}
-              </Text>
+              <Image source={orionMark} style={styles.emptyLogo} accessibilityIgnoresInvertColors />
+              {status === 'ready' ? (
+                <>
+                  <Text style={[styles.emptyTitle, { color: glass.glassTextPrimary }]}>
+                    {locale === 'ur' ? 'سلام — پوچھیں' : 'Ask ORION anything'}
+                  </Text>
+                  <Text style={{ color: glass.glassTextSecondary, textAlign: 'center' }}>
+                    {locale === 'ur'
+                      ? 'جواب کاروبار کے دستاویز سے آتا ہے۔'
+                      : 'Answers come from the business knowledge base.'}
+                  </Text>
+                </>
+              ) : (
+                <>
+                  <ActivityIndicator color={colors.brass} style={styles.emptySpinner} />
+                  <Text style={[styles.emptyTitle, { color: glass.glassTextPrimary }]}>
+                    {status === 'offline'
+                      ? locale === 'ur'
+                        ? 'آف لائن'
+                        : 'Offline'
+                      : locale === 'ur'
+                        ? 'ORION سے جڑ رہا ہے…'
+                        : 'Connecting to ORION…'}
+                  </Text>
+                  <Text style={{ color: glass.glassTextSecondary, textAlign: 'center' }}>
+                    {status === 'offline'
+                      ? locale === 'ur'
+                        ? 'نیٹ ورک چیک کریں، پھر دوبارہ کوشش کریں۔'
+                        : 'Check your network, then try again.'
+                      : locale === 'ur'
+                        ? 'چیٹ جلد تیار ہو گی۔'
+                        : 'Chat will be ready in a moment.'}
+                  </Text>
+                </>
+              )}
             </View>
           )
         }
@@ -335,6 +365,13 @@ const styles = StyleSheet.create({
     padding: spacing[8],
     gap: spacing[2],
   },
+  emptyLogo: {
+    width: 88,
+    height: 88,
+    borderRadius: 22,
+    marginBottom: spacing[2],
+  },
+  emptySpinner: { marginTop: spacing[2] },
   emptyTitle: { fontSize: 18, fontWeight: '600', marginTop: spacing[2] },
   bubble: {
     maxWidth: '85%',

@@ -50,7 +50,37 @@ export default function useEscalationAlerts() {
       } catch {
         return
       }
-      if (message.type === 'new_case' || message.type === 'case_update' || message.type === 'session_closed') {
+      if (message.type === 'session_closed') {
+        const cid = message.conversation_id
+        if (cid) {
+          setItems((rows) =>
+            rows.map((item) =>
+              item.conversation_id === cid
+                ? { ...item, status: 'cancelled', phase: 'ai' }
+                : item,
+            ),
+          )
+        }
+        refresh()
+        return
+      }
+      if (message.type === 'case_update' && message.case) {
+        const next = message.case
+        setItems((rows) => {
+          const index = rows.findIndex((item) => item.id === next.id)
+          if (index < 0) return [next, ...rows]
+          return rows.map((item, i) => (i === index ? { ...item, ...next } : item))
+        })
+        refresh()
+        return
+      }
+      if (message.type === 'new_case') {
+        if (message.case) {
+          setItems((rows) => {
+            if (rows.some((item) => item.id === message.case.id)) return rows
+            return [message.case, ...rows]
+          })
+        }
         refresh()
       }
     }

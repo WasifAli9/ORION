@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Bot, Hand, MessageSquare, NotebookPen, PhoneOff, Send, ShieldAlert } from 'lucide-react'
 import { operatorSocketUrl, staffFetch } from '../api'
-import { needsAccept } from '../escalationState'
+import { inLiveQueue, needsAccept } from '../escalationState'
 import { readSession } from '../session'
 import { Drawer, EmptyState, IconButton, PageHeader, StatusPill, when } from '../ui'
 import { fill, useAdminCopy } from '../portal'
@@ -26,11 +26,7 @@ export default function OperatorChat() {
 
   async function load() {
     const body = await staffFetch('/api/escalations')
-    const rows = (body.items || []).filter((item) => {
-      const open = ['pending', 'accepted', 'in_progress', 'callback_scheduled'].includes(item.status)
-      if (!open) return false
-      return !item.owner_email || (item.owner_email === session.email && item.phase === 'operator')
-    })
+    const rows = (body.items || []).filter((item) => inLiveQueue(item, session.email))
     setChats(rows)
     setActive((current) => {
       if (current && rows.some((row) => row.id === current)) return current
@@ -64,6 +60,35 @@ export default function OperatorChat() {
     node.scrollTop = node.scrollHeight
   }, [messages, chat?.id])
 
+  function dropByConversation(conversationId) {
+    if (!conversationId) return
+    setChats((rows) => rows.filter((row) => row.conversation_id !== conversationId))
+    if (activeRef.current?.conversation_id === conversationId) {
+      setActive(null)
+      setMessages([])
+    }
+  }
+
+  function applyCase(caseRow) {
+    if (!caseRow) return
+    if (!inLiveQueue(caseRow, session.email)) {
+      setChats((rows) => rows.filter((row) => row.id !== caseRow.id))
+      setActive((current) => {
+        if (current === caseRow.id) {
+          setMessages([])
+          return null
+        }
+        return current
+      })
+      return
+    }
+    setChats((rows) => {
+      const index = rows.findIndex((row) => row.id === caseRow.id)
+      if (index < 0) return [...rows, caseRow]
+      return rows.map((row, i) => (i === index ? { ...row, ...caseRow } : row))
+    })
+  }
+
   useEffect(() => {
     const socket = new WebSocket(operatorSocketUrl())
     socketRef.current = socket
@@ -80,12 +105,24 @@ export default function OperatorChat() {
         load().catch(() => {})
         return
       }
-      if (
-        message.type === 'ok' ||
-        message.type === 'new_case' ||
-        message.type === 'case_update' ||
-        message.type === 'session_closed'
-      ) {
+      if (message.type === 'ok' && (message.action === 'end' || message.action === 'return_to_ai')) {
+        if (activeRef.current) {
+          dropByConversation(activeRef.current.conversation_id)
+        }
+        load().catch(() => {})
+        return
+      }
+      if (message.type === 'session_closed') {
+        dropByConversation(message.conversation_id)
+        load().catch(() => {})
+        return
+      }
+      if (message.type === 'case_update') {
+        applyCase(message.case)
+        load().catch(() => {})
+        return
+      }
+      if (message.type === 'ok' || message.type === 'new_case') {
         load().catch(() => {})
       }
       if (message.type === 'error') setNotice(message.message)

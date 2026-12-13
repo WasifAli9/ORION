@@ -1,5 +1,5 @@
 import { TAB_BAR_CLEARANCE } from '../../theme/layoutChrome';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -22,6 +22,7 @@ import ScreenBackground from '../../components/layout/ScreenBackground';
 import { useTheme, spacing, borderRadius, typography } from '../../theme';
 import { useSession } from '../../store/session';
 import { staffApi } from '../../services/api';
+import { connectOperator } from '../../services/operatorSocket';
 import type { EscalationsStackParamList } from '../../navigation/EscalationsStack';
 import {
   needsAccept,
@@ -66,6 +67,43 @@ export default function EscalationsScreen() {
       void load();
     }, [load]),
   );
+
+  useEffect(() => {
+    if (!staff?.token) return undefined;
+    const op = connectOperator({
+      token: staff.token,
+      onEvent: (message) => {
+        const type = String(message.type);
+        if (type === 'session_closed') {
+          const cid = String(message.conversation_id || '');
+          if (cid) {
+            setItems((rows) =>
+              rows.map((item) =>
+                String(item.conversation_id) === cid
+                  ? { ...item, status: 'cancelled', phase: 'ai' }
+                  : item,
+              ),
+            );
+          }
+          void load();
+          return;
+        }
+        if (type === 'case_update' && message.case && typeof message.case === 'object') {
+          const next = message.case as RecentCase;
+          setItems((rows) => {
+            const index = rows.findIndex((item) => item.id === next.id);
+            if (index < 0) return [next, ...rows];
+            return rows.map((item, i) => (i === index ? { ...item, ...next } : item));
+          });
+          return;
+        }
+        if (type === 'new_case') {
+          void load();
+        }
+      },
+    });
+    return () => op.close();
+  }, [staff?.token, load]);
 
   const filtered = useMemo(() => {
     const email = staff?.email?.toLowerCase();

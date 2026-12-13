@@ -1,7 +1,8 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSession } from '../store/session';
 import { staffApi } from '../services/api';
+import { connectOperator } from '../services/operatorSocket';
 
 export type ActiveSession = {
   id: string;
@@ -51,6 +52,32 @@ export function useActiveSessions(enabled = true) {
       };
     }, [load, enabled]),
   );
+
+  useEffect(() => {
+    if (!enabled || !staff?.token) return undefined;
+    const op = connectOperator({
+      token: staff.token,
+      onEvent: (message) => {
+        const type = String(message.type);
+        if (type === 'session_closed') {
+          const cid = String(message.conversation_id || '');
+          if (cid) {
+            setSessions((rows) => rows.filter((row) => row.id !== cid));
+          }
+          void load();
+          return;
+        }
+        if (
+          type === 'session_upsert' ||
+          type === 'case_update' ||
+          type === 'new_case'
+        ) {
+          void load();
+        }
+      },
+    });
+    return () => op.close();
+  }, [enabled, staff?.token, load]);
 
   return { sessions, loading, error, refresh: load };
 }

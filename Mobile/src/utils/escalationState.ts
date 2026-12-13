@@ -9,13 +9,41 @@ export function needsAccept(item: RecentCase | null | undefined): boolean {
   );
 }
 
-/** Open cases already owned by someone and in live handoff. */
+/**
+ * Owned cases that are still open (accepted / in progress / callback).
+ * Includes handoffs returned to AI — Escalations still needs these for Resolve.
+ */
 export function withStaff(item: RecentCase | null | undefined): boolean {
   return Boolean(
     item &&
       item.owner_email &&
       ['accepted', 'in_progress', 'callback_scheduled'].includes(item.status || ''),
   );
+}
+
+/** Owned case where a person is actively in the customer chat. */
+export function isLiveHandoff(item: RecentCase | null | undefined): boolean {
+  return withStaff(item) && item?.phase === 'operator';
+}
+
+/**
+ * Action required on Dashboard / Live: waiting to accept, or live operator chat.
+ * Does not include accepted cases already returned to AI (phase ai).
+ */
+export function actionRequired(item: RecentCase | null | undefined): boolean {
+  return needsAccept(item) || isLiveHandoff(item);
+}
+
+/** Inbox rows for Live chat for this staff email. */
+export function inLiveQueue(
+  item: RecentCase | null | undefined,
+  email?: string | null,
+): boolean {
+  if (!item) return false;
+  if (needsAccept(item)) return true;
+  if (!isLiveHandoff(item)) return false;
+  if (!email) return true;
+  return String(item.owner_email || '').toLowerCase() === String(email).toLowerCase();
 }
 
 export function isClosed(item: RecentCase | null | undefined): boolean {
@@ -30,7 +58,7 @@ export function caseStage(
   if (!item) return 'unknown';
   if (needsAccept(item)) return 'needs_accept';
   if (isClosed(item)) return 'closed';
-  if (withStaff(item) || item.phase === 'operator') return 'with_staff';
+  if (isLiveHandoff(item) || withStaff(item)) return 'with_staff';
   if (item.phase === 'waiting' || item.status === 'pending') return 'waiting';
   return 'unknown';
 }

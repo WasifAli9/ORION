@@ -1,8 +1,9 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSession } from '../store/session';
 import { staffApi } from '../services/api';
-import type { MetricsPeriod, StaffMetrics } from '../types/metrics';
+import { connectOperator } from '../services/operatorSocket';
+import type { MetricsPeriod, RecentCase, StaffMetrics } from '../types/metrics';
 import { periodRange } from '../utils/periodRange';
 
 function normalizeMetrics(raw: Partial<StaffMetrics> & Record<string, unknown>): StaffMetrics {
@@ -83,6 +84,52 @@ export function useStaffMetrics(period: MetricsPeriod) {
       void load();
     }, [load]),
   );
+
+  useEffect(() => {
+    if (!staff?.token) return undefined;
+    const op = connectOperator({
+      token: staff.token,
+      onEvent: (message) => {
+        const type = String(message.type);
+        if (type === 'session_closed') {
+          const cid = String(message.conversation_id || '');
+          if (cid) {
+            setMetrics((current) => {
+              if (!current) return current;
+              return {
+                ...current,
+                recent: current.recent.map((item) =>
+                  String(item.conversation_id) === cid
+                    ? { ...item, status: 'cancelled', phase: 'ai' }
+                    : item,
+                ),
+                open_sessions: Math.max(0, (current.open_sessions || 0) - 1),
+              };
+            });
+          }
+          void load();
+          return;
+        }
+        if (type === 'case_update' && message.case && typeof message.case === 'object') {
+          const next = message.case as RecentCase;
+          setMetrics((current) => {
+            if (!current) return current;
+            const index = current.recent.findIndex((item) => item.id === next.id);
+            const recent =
+              index < 0
+                ? [next, ...current.recent]
+                : current.recent.map((item, i) => (i === index ? { ...item, ...next } : item));
+            return { ...current, recent };
+          });
+          return;
+        }
+        if (type === 'new_case') {
+          void load();
+        }
+      },
+    });
+    return () => op.close();
+  }, [staff?.token, load]);
 
   const refresh = useCallback(() => void load(true), [load]);
 

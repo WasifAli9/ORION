@@ -22,18 +22,18 @@ TURN_FAILED = {"type": "error", "message": "ORION could not answer just now. Ple
 _locks: dict[str, asyncio.Lock] = {}
 
 
-def close_quiet(db_factory, settings: Settings) -> int:
-    """Close chats with no message for the session lifetime. Returns how many."""
+def close_quiet(db_factory, settings: Settings) -> list[str]:
+    """Close chats with no message for the session lifetime. Returns closed conversation ids."""
     try:
         with db_factory() as db:
             minutes = current_settings(db).idle_minutes
             cutoff = datetime.now(UTC) - timedelta(minutes=minutes)
-            count = close_inactive(db, settings.BUSINESS_ID, cutoff)
+            closed = close_inactive(db, settings.BUSINESS_ID, cutoff)
             db.commit()
-            return count
+            return [str(cid) for cid in closed]
     except SQLAlchemyError as e:
         logger.error("Could not close quiet chats: %s", type(e).__name__)
-        return 0
+        return []
 
 
 def _allowed(origin: str | None, settings: Settings) -> bool:
@@ -53,12 +53,27 @@ def _record(db_factory, settings: Settings, session_id: str, role: str, text: st
         return message.id
 
 
-def _finish(db_factory, session_id: str, outcome: str) -> None:
+def _finish(db_factory, session_id: str, outcome: str) -> list[dict]:
+    """Close the chat and return cancelled handoff case payloads for operator push."""
+    from orion.cases import OPEN, case_payload
+    from orion.db import EscalationCase, StaffUser
+
     with db_factory() as db:
         conversation = db.get(Conversation, uuid.UUID(session_id))
-        if conversation is not None and conversation.status == "open":
-            close_conversation(conversation, outcome)
-            db.commit()
+        if conversation is None or conversation.status != "open":
+            return []
+        open_cases = (
+            db.query(EscalationCase)
+            .filter(EscalationCase.conversation_id == conversation.id, EscalationCase.status.in_(OPEN))
+            .all()
+        )
+        close_conversation(conversation, outcome)
+        views = []
+        for case in open_cases:
+            owner = db.get(StaffUser, case.owner_id) if case.owner_id else None
+            views.append(case_payload(case, owner))
+        db.commit()
+        return views
 
 
 async def serve_chat(
@@ -183,8 +198,10 @@ async def _handle(websocket, incoming, session_id, pipeline, sessions, db_factor
     kind = incoming.get("type") if isinstance(incoming, dict) else None
     if kind == "end":
         await sessions.end(session_id)
-        await asyncio.to_thread(_finish, db_factory, session_id, "customer_ended")
+        case_views = await asyncio.to_thread(_finish, db_factory, session_id, "customer_ended")
         await websocket.send_json({"type": "closed"})
+        for view in case_views:
+            await _notify_operators(hub, {"type": "case_update", "case": view})
         await _notify_operators(hub, {"type": "session_closed", "conversation_id": session_id})
         _locks.pop(session_id, None)
         return
