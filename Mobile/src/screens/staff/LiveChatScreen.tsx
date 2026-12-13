@@ -29,7 +29,7 @@ import { connectOperator } from '../../services/operatorSocket';
 import { staffApi } from '../../services/api';
 import type { StaffTabParamList } from '../../navigation/types';
 import type { RecentCase } from '../../types/metrics';
-import { needsAccept, withStaff } from '../../utils/escalationState';
+import { inLiveQueue, isClosed } from '../../utils/escalationState';
 
 type LiveMsg = { id: string; role: string; text: string };
 type InboxItem = {
@@ -37,6 +37,8 @@ type InboxItem = {
   preview?: string;
   escalation_id?: string;
   status?: string;
+  phase?: string;
+  owner_email?: string | null;
 };
 
 export default function LiveChatScreen() {
@@ -59,16 +61,40 @@ export default function LiveChatScreen() {
     activeIdRef.current = activeId;
   }, [activeId]);
 
-  const mergeInbox = useCallback((rows: InboxItem[]) => {
-    setInbox((prev) => {
-      const map = new Map<string, InboxItem>();
-      [...rows, ...prev].forEach((row) => {
-        if (!row.conversation_id) return;
-        map.set(row.conversation_id, { ...map.get(row.conversation_id), ...row });
-      });
-      return Array.from(map.values());
-    });
+  const removeFromInbox = useCallback((conversationId: string) => {
+    if (!conversationId) return;
+    setInbox((prev) => prev.filter((row) => row.conversation_id !== conversationId));
+    if (activeIdRef.current === conversationId) {
+      setActiveId(null);
+      setActiveCaseId(null);
+      setMessages([]);
+      setDraft('');
+      setLoadError('');
+    }
   }, []);
+
+  const upsertInbox = useCallback(
+    (row: InboxItem) => {
+      if (!row.conversation_id) return;
+      const email = staff?.email?.toLowerCase();
+      const asCase = {
+        conversation_id: row.conversation_id,
+        status: row.status,
+        phase: row.phase,
+        owner_email: row.owner_email,
+      } as RecentCase;
+      if (isClosed(asCase) || !inLiveQueue(asCase, email)) {
+        removeFromInbox(row.conversation_id);
+        return;
+      }
+      setInbox((prev) => {
+        const index = prev.findIndex((item) => item.conversation_id === row.conversation_id);
+        if (index < 0) return [row, ...prev];
+        return prev.map((item, i) => (i === index ? { ...item, ...row } : item));
+      });
+    },
+    [removeFromInbox, staff?.email],
+  );
 
   const bootstrapInbox = useCallback(async () => {
     if (!staff?.token) return;
@@ -78,24 +104,21 @@ export default function LiveChatScreen() {
       );
       const email = staff.email?.toLowerCase();
       const rows = (data.items || [])
-        .filter((item) => needsAccept(item) || withStaff(item))
-        .filter(
-          (item) =>
-            needsAccept(item) ||
-            String(item.owner_email || '').toLowerCase() === email,
-        )
+        .filter((item) => inLiveQueue(item, email))
         .map((item) => ({
           conversation_id: String(item.conversation_id || ''),
           preview: item.summary || item.trigger || '',
           escalation_id: String(item.id),
           status: item.status,
+          phase: item.phase,
+          owner_email: item.owner_email,
         }))
         .filter((row) => row.conversation_id);
-      mergeInbox(rows);
+      setInbox(rows);
     } catch {
       // keep WS-driven inbox
     }
-  }, [staff?.token, staff?.email, mergeInbox]);
+  }, [staff?.token, staff?.email]);
 
   const closeThread = useCallback(() => {
     setActiveId(null);
@@ -158,7 +181,23 @@ export default function LiveChatScreen() {
       onStatus: setSocketStatus,
       onEvent: (message) => {
         const type = String(message.type);
-        const cid = String(message.conversation_id || '');
+        const casePayload =
+          message.case && typeof message.case === 'object'
+            ? (message.case as Record<string, unknown>)
+            : null;
+        const cid = String(
+          casePayload?.conversation_id || message.conversation_id || '',
+        );
+        if (type === 'session_closed') {
+          removeFromInbox(cid || String(message.conversation_id || ''));
+          void bootstrapInbox();
+          return;
+        }
+        if (type === 'ok' && (message.action === 'end' || message.action === 'return_to_ai')) {
+          if (activeIdRef.current) removeFromInbox(activeIdRef.current);
+          void bootstrapInbox();
+          return;
+        }
         if (
           type === 'operator_inbox' ||
           type === 'escalation' ||
@@ -166,18 +205,33 @@ export default function LiveChatScreen() {
           type === 'case_update'
         ) {
           if (cid) {
-            mergeInbox([
-              {
-                conversation_id: cid,
-                preview: String(message.preview || message.summary || ''),
-                escalation_id: message.escalation_id
+            upsertInbox({
+              conversation_id: cid,
+              preview: String(
+                casePayload?.summary ||
+                  message.preview ||
+                  message.summary ||
+                  '',
+              ),
+              escalation_id: casePayload?.id
+                ? String(casePayload.id)
+                : message.escalation_id
                   ? String(message.escalation_id)
                   : message.case_id
                     ? String(message.case_id)
                     : undefined,
-                status: message.status ? String(message.status) : undefined,
-              },
-            ]);
+              status: casePayload?.status
+                ? String(casePayload.status)
+                : message.status
+                  ? String(message.status)
+                  : undefined,
+              phase: casePayload?.phase ? String(casePayload.phase) : undefined,
+              owner_email: casePayload?.owner_email
+                ? String(casePayload.owner_email)
+                : null,
+            });
+          } else {
+            void bootstrapInbox();
           }
         }
         if (type === 'ok' && message.action === 'reply') {
@@ -204,7 +258,7 @@ export default function LiveChatScreen() {
     });
     opRef.current = op;
     return () => op.close();
-  }, [staff?.token, mergeInbox]);
+  }, [staff?.token, removeFromInbox, upsertInbox, bootstrapInbox]);
 
   function send() {
     const text = draft.trim();

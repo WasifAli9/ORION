@@ -207,8 +207,8 @@ class KnowledgeDocumentVersion(Base):
     document: Mapped[KnowledgeDocument] = relationship(back_populates="versions")
 
 
-def close_inactive(db: Session, business_id: str, cutoff: datetime) -> int:
-    """Close open conversations with no message since cutoff. Returns how many."""
+def close_inactive(db: Session, business_id: str, cutoff: datetime) -> list[uuid.UUID]:
+    """Close open conversations with no message since cutoff. Returns closed ids."""
     from orion.cases import cancel_open_cases_for_conversation
 
     stale = (
@@ -222,8 +222,8 @@ def close_inactive(db: Session, business_id: str, cutoff: datetime) -> int:
     )
     ids = [row.id for row in stale]
     if not ids:
-        return 0
-    result = db.execute(
+        return []
+    db.execute(
         update(Conversation)
         .where(Conversation.id.in_(ids))
         .values(status="closed", outcome="inactive", ended_at=_now())
@@ -231,4 +231,4 @@ def close_inactive(db: Session, business_id: str, cutoff: datetime) -> int:
     )
     for cid in ids:
         cancel_open_cases_for_conversation(db, cid, "chat_ended")
-    return result.rowcount
+    return ids

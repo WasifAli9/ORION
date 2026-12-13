@@ -346,7 +346,8 @@ def test_quiet_chats_are_closed(world):
         row = start_conversation(db, "orion", str(uuid.uuid4()))
         row.last_active_at = datetime.now(UTC) - timedelta(hours=2)
         db.commit()
-    assert close_quiet(world["db"], world["settings"]) == 1
+    closed = close_quiet(world["db"], world["settings"])
+    assert len(closed) == 1
     with world["db"]() as db:
         assert db.query(Conversation).one().outcome == "inactive"
 
@@ -418,7 +419,7 @@ def test_a_database_failure_sends_an_error_and_the_next_question_works(world):
 
 
 def test_closing_quiet_chats_survives_a_database_failure(world):
-    assert close_quiet(down_db, world["settings"]) == 0
+    assert close_quiet(down_db, world["settings"]) == []
 
 
 def test_one_case_for_two_requests(world):
@@ -731,3 +732,58 @@ def test_end_chat_pushes_session_closed_to_operators(world):
     conversation_id, events = asyncio.run(go())
     closed = [item for item in events if item["type"] == "session_closed"]
     assert closed and closed[-1]["conversation_id"] == conversation_id
+
+
+def test_operator_end_pushes_session_closed_and_case_update(world):
+    from types import SimpleNamespace
+
+    from orion.auth import hash_password
+    from orion.cases import accept_case
+    from orion.db import EscalationCase, StaffUser
+    from orion.live import LiveHub
+    from orion.staff_api import _operator_event
+
+    async def go():
+        hub = LiveHub()
+        inbox = OperatorInbox()
+        hub.operators.add(inbox)
+        socket, task = open_chat(world, hub=hub)
+        await wait_for(socket, 1)
+        socket.push({"type": "human_request"})
+        await wait_for(socket, 2)
+        db = world["db"]()
+        staff = StaffUser(
+            email="ender@test",
+            password_hash=hash_password("secret-pass", "ender@test"),
+            role="operator",
+            name="Op",
+        )
+        db.add(staff)
+        db.commit()
+        case = db.query(EscalationCase).order_by(EscalationCase.id.desc()).first()
+        accept_case(db, case.id, staff.id)
+        db.commit()
+        conversation_id = str(case.conversation_id)
+        case_id = case.id
+        app = SimpleNamespace(
+            state=SimpleNamespace(
+                db_factory=world["db"], hub=hub, sessions=world["store"], settings=world["settings"]
+            )
+        )
+
+        class OperatorSocket:
+            async def send_json(self, payload):
+                return None
+
+        operator = OperatorSocket()
+        operator.app = app
+        await _operator_event(operator, {"type": "end", "case_id": case_id}, staff.id, "Op")
+        task.cancel()
+        db.close()
+        return conversation_id, list(inbox.sent)
+
+    conversation_id, events = asyncio.run(go())
+    assert any(
+        item["type"] == "session_closed" and item["conversation_id"] == conversation_id for item in events
+    )
+    assert any(item["type"] == "case_update" and item["case"]["status"] == "resolved" for item in events)

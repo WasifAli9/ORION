@@ -29,9 +29,9 @@ const TREND_COLORS = {
   verified: '#14B8A6',
   escalations: '#EF4444',
 }
-import { staffFetch } from '../api'
+import { operatorSocketUrl, staffFetch } from '../api'
 import FilterBar from '../FilterBar'
-import { caseStage, needsAccept, stageTone, withStaff } from '../escalationState'
+import { actionRequired, caseStage, needsAccept, stageTone } from '../escalationState'
 import { Drawer, IconButton, StatusPill, when } from '../ui'
 import { fill, formatDuration, percent, useAdminCopy, useChartTheme, usePortal } from '../portal'
 
@@ -204,6 +204,42 @@ export default function Dashboard() {
     }
   }, [tick])
 
+  useEffect(() => {
+    let socket
+    try {
+      socket = new WebSocket(operatorSocketUrl())
+    } catch {
+      return undefined
+    }
+    socket.onmessage = (event) => {
+      let message
+      try {
+        message = JSON.parse(event.data)
+      } catch {
+        return
+      }
+      if (message.type === 'session_closed') {
+        const cid = message.conversation_id
+        if (cid) {
+          setActiveSessions((rows) => rows.filter((row) => row.id !== cid))
+        }
+        setTick((value) => value + 1)
+        return
+      }
+      if (
+        message.type === 'session_upsert' ||
+        message.type === 'case_update' ||
+        message.type === 'new_case'
+      ) {
+        staffFetch('/api/sessions/active')
+          .then((body) => setActiveSessions(body.items || []))
+          .catch(() => {})
+        setTick((value) => value + 1)
+      }
+    }
+    return () => socket.close()
+  }, [])
+
   const conversations = metrics?.conversations || 0
   const escalations = metrics?.escalations || 0
   const openSessions = metrics?.open_sessions ?? 0
@@ -214,18 +250,11 @@ export default function Dashboard() {
   const latencyN = metrics?.latency?.n || 0
   const recent = metrics?.recent || []
   const pendingQueue = recent.filter(needsAccept)
-  const openQueue = recent.filter((item) => needsAccept(item) || withStaff(item))
-  const high = pendingQueue.filter((item) => item.priority === 'high')
+  const openQueue = recent.filter(actionRequired)
+  const high = openQueue.filter((item) => item.priority === 'high')
   const queue = queueTab === 'high' ? high : queueTab === 'all' ? openQueue : pendingQueue
   const attentionCount = pendingQueue.length
   const attentionHigh = high.length
-
-  useEffect(() => {
-    if (metrics == null) return
-    if (pendingQueue.length === 0 && queueTab === 'needs') {
-      setQueueTab('all')
-    }
-  }, [metrics, pendingQueue.length, queueTab])
 
   async function acceptCase(id) {
     setAcceptingId(id)

@@ -77,7 +77,8 @@ def test_only_open_old_conversations_are_closed_as_inactive(engine):
         close_conversation(ended, "completed")
         old.last_active_at = ended.last_active_at = other.last_active_at = now - timedelta(minutes=31)
         db.flush()
-        assert close_inactive(db, "orion", now - timedelta(minutes=30)) == 1
+        closed_ids = close_inactive(db, "orion", now - timedelta(minutes=30))
+        assert closed_ids == [old.id]
         db.commit()
         assert (old.status, old.outcome) == ("closed", "inactive")
         assert old.ended_at is not None
@@ -107,7 +108,8 @@ def test_idle_close_cancels_open_handoff_cases(engine):
         case = open_case(db, chat_id, "explicit_request", "waiting")
         chat.last_active_at = now - timedelta(minutes=31)
         db.flush()
-        assert close_inactive(db, "orion", now - timedelta(minutes=30)) == 1
+        closed_ids = close_inactive(db, "orion", now - timedelta(minutes=30))
+        assert closed_ids == [chat.id]
         db.commit()
         closed = db.get(EscalationCase, case.id)
         assert closed.status == "cancelled"
