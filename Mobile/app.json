@@ -12,7 +12,8 @@
       "bundleIdentifier": "com.orion.mobile"
     },
     "android": {
-      "versionCode": 1,
+      "versionCode": 3,
+      "icon": "./assets/icon.png",
       "adaptiveIcon": {
         "backgroundColor": "#17263D",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -54,6 +55,12 @@
       "eas": {
         "projectId": "ac2c884c-bb11-4ec6-930f-282c98d7bb2c"
       }
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/ac2c884c-bb11-4ec6-930f-282c98d7bb2c"
     }
   }
 }

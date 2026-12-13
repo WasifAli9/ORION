@@ -10,7 +10,7 @@ import {
   ShieldAlert,
   UserCheck,
 } from 'lucide-react'
-import { staffFetch } from '../api'
+import { operatorSocketUrl, staffFetch } from '../api'
 import FilterBar from '../FilterBar'
 import { caseStage, isClosed, needsAccept, stageTone, withStaff } from '../escalationState'
 import { readSession } from '../session'
@@ -38,6 +38,50 @@ export default function Escalations() {
 
   useEffect(() => {
     load().catch((error) => setNotice(error.message))
+  }, [])
+
+  useEffect(() => {
+    let socket
+    try {
+      socket = new WebSocket(operatorSocketUrl())
+    } catch {
+      return undefined
+    }
+    socket.onmessage = (event) => {
+      let message
+      try {
+        message = JSON.parse(event.data)
+      } catch {
+        return
+      }
+      if (message.type === 'session_closed') {
+        const cid = message.conversation_id
+        if (cid) {
+          setCases((rows) =>
+            rows.map((item) =>
+              item.conversation_id === cid
+                ? { ...item, status: 'cancelled', phase: 'ai' }
+                : item,
+            ),
+          )
+        }
+        load().catch(() => {})
+        return
+      }
+      if (message.type === 'case_update' && message.case) {
+        const next = message.case
+        setCases((rows) => {
+          const index = rows.findIndex((item) => item.id === next.id)
+          if (index < 0) return [next, ...rows]
+          return rows.map((item, i) => (i === index ? { ...item, ...next } : item))
+        })
+        return
+      }
+      if (message.type === 'new_case') {
+        load().catch(() => {})
+      }
+    }
+    return () => socket.close()
   }, [])
 
   const counts = useMemo(() => {
@@ -128,33 +172,6 @@ export default function Escalations() {
           </p>
         ) : null}
       </PageHeader>
-
-      <section className="admin-card esc-flow" aria-label={t.escFlowTitle}>
-        <h2 className="admin-card-title">{t.escFlowTitle}</h2>
-        <ol className="esc-flow-steps">
-          <li>
-            <span>1</span>
-            <div>
-              <strong>{t.nextAccept}</strong>
-              <p className="admin-muted">{t.opsTabNeedsAccept}</p>
-            </div>
-          </li>
-          <li>
-            <span>2</span>
-            <div>
-              <strong>{t.nextChat}</strong>
-              <p className="admin-muted">{t.openLiveForCase}</p>
-            </div>
-          </li>
-          <li>
-            <span>3</span>
-            <div>
-              <strong>{t.nextResolve}</strong>
-              <p className="admin-muted">{t.resolve}</p>
-            </div>
-          </li>
-        </ol>
-      </section>
 
       <div className="esc-filters admin-card">
         <FilterBar

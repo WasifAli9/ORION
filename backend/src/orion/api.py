@@ -67,7 +67,11 @@ async def lifespan(app: FastAPI):
                 await asyncio.sleep(60)
             except asyncio.CancelledError:
                 return
-            await asyncio.to_thread(close_quiet, app.state.db_factory, settings)
+            closed_ids = await asyncio.to_thread(close_quiet, app.state.db_factory, settings)
+            for conversation_id in closed_ids:
+                await app.state.hub.push_operators(
+                    {"type": "session_closed", "conversation_id": conversation_id}
+                )
             expired = await asyncio.to_thread(_expired_waits, app.state.db_factory)
             for conversation_id in expired:
                 await app.state.hub.push_customer(conversation_id, {"type": "wait_expired"})

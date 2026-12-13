@@ -41,8 +41,8 @@ import type { MetricsPeriod, RecentCase } from '../../types/metrics';
 import type { StaffTabParamList } from '../../navigation/types';
 import { canAccess } from '../../navigation/navRoles';
 import {
+  actionRequired,
   needsAccept,
-  withStaff,
   relativeTime,
 } from '../../utils/escalationState';
 
@@ -68,13 +68,10 @@ export default function DashboardScreen() {
 
   const recent = metrics?.recent || [];
   const pendingQueue = useMemo(() => recent.filter(needsAccept), [recent]);
-  const openQueue = useMemo(
-    () => recent.filter((item) => needsAccept(item) || withStaff(item)),
-    [recent],
-  );
+  const openQueue = useMemo(() => recent.filter(actionRequired), [recent]);
   const highQueue = useMemo(
-    () => pendingQueue.filter((item) => item.priority === 'high'),
-    [pendingQueue],
+    () => openQueue.filter((item) => item.priority === 'high'),
+    [openQueue],
   );
 
   const queue =

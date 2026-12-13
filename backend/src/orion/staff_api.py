@@ -371,7 +371,9 @@ async def resolve(case_id: int, body: ResolveBody, request: Request) -> dict:
         if case is None:
             raise HTTPException(status_code=409, detail="You cannot resolve this case.")
         db.commit()
-        return _view(db, case)
+        view = _view(db, case)
+        await request.app.state.hub.push_operators({"type": "case_update", "case": view})
+        return view
     finally:
         db.close()
 
@@ -744,8 +746,11 @@ async def _operator_event(websocket: WebSocket, incoming: dict, staff_id: int, s
                 await websocket.send_json({"type": "error", "message": "This case is not with you."})
                 return
             db.commit()
-            await sessions.set_escalated(str(case.conversation_id), False)
-            await hub.push_customer(str(case.conversation_id), {"type": "operator_left"})
+            conversation_id = str(case.conversation_id)
+            await sessions.set_escalated(conversation_id, False)
+            await hub.push_customer(conversation_id, {"type": "operator_left"})
+            await hub.push_operators({"type": "case_update", "case": _view(db, returned)})
+            await hub.push_operators({"type": "session_upsert", "conversation_id": conversation_id})
             await websocket.send_json({"type": "ok", "action": "return_to_ai"})
             return
         if kind == "end":
@@ -759,9 +764,12 @@ async def _operator_event(websocket: WebSocket, incoming: dict, staff_id: int, s
 
                 close_conversation(conversation, "operator_ended")
             db.commit()
-            await sessions.end(str(case.conversation_id))
-            await hub.push_customer(str(case.conversation_id), {"type": "operator_left"})
-            await hub.push_customer(str(case.conversation_id), {"type": "closed"})
+            conversation_id = str(case.conversation_id)
+            await sessions.end(conversation_id)
+            await hub.push_customer(conversation_id, {"type": "operator_left"})
+            await hub.push_customer(conversation_id, {"type": "closed"})
+            await hub.push_operators({"type": "case_update", "case": _view(db, ended)})
+            await hub.push_operators({"type": "session_closed", "conversation_id": conversation_id})
             await websocket.send_json({"type": "ok", "action": "end"})
             return
         await websocket.send_json({"type": "error", "message": "ORION did not understand that message."})
