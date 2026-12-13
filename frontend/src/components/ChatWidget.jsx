@@ -171,22 +171,34 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
         setServerId(id)
       },
       onEvent: (event) => {
-        if (event.type === 'operator_joined') {
+        if (event.type === 'typing') {
+          setPending(true)
+          setWaitKind((current) => current || 'ai')
+        } else if (event.type === 'operator_joined') {
           push({ id: uid(), role: 'system', text: t.joined })
           setPhase('operator')
+          setPending(false)
+          setWaitKind(null)
         } else if (event.type === 'operator_message') {
           push({ id: uid(), role: 'operator', text: event.text })
           setPhase('operator')
+          setPending(false)
+          setWaitKind(null)
         } else if (event.type === 'operator_left') {
           push({ id: uid(), role: 'system', text: t.left })
           setPhase((current) => (current === 'done' || current === 'rating' ? current : 'chat'))
         } else if (event.type === 'partial') {
+          setPending(true)
           const draft = { id: 'streaming', role: 'ai', text: event.text }
           setMessages((current) => [...current.filter((m) => m.id !== 'streaming'), draft])
         } else if (event.type === 'wait_expired') {
           setPhase('timeout')
+          setPending(false)
+          setWaitKind(null)
         } else if (event.type === 'closed') {
           setPhase((current) => (current === 'done' ? current : 'rating'))
+          setPending(false)
+          setWaitKind(null)
         }
       },
     })
@@ -493,8 +505,8 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
             </div>
           ) : null}
 
-          {pending && waitKind === 'ai' && messages.at(-1)?.id !== 'streaming' ? (
-            <div className="chat-typing" role="status">
+          {pending && messages.at(-1)?.id !== 'streaming' ? (
+            <div className="chat-typing is-active" role="status" aria-live="polite" data-testid="chat-typing">
               <span className="chat-avatar" aria-hidden="true">
                 <img src="/logo.webp" alt="" />
               </span>
@@ -504,7 +516,7 @@ export default function ChatWidget({ locale, onLocale, open, onOpenChange, prese
                   <i />
                   <i />
                 </span>
-                <span>{t.preparing}</span>
+                <span>{waitKind === 'human' ? t.waiting : t.preparing}</span>
               </p>
             </div>
           ) : null}
