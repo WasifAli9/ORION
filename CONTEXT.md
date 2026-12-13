@@ -81,6 +81,9 @@ two turns in a row (`unresolved_turns`).
 **Live session**: an open web chat that staff can watch as it happens on the Live Sessions screen,
 whether ORION or a person is answering. A case is cancelled when its chat ends.
 
+**Mobile app**: ORION's Android and iOS app in `Mobile/`. A customer chats in it; staff sign in and use
+the same screens as the admin page. It talks to the same server.
+
 **Answer cache**: saved answers to first questions, reused when a new chat starts with the same words.
 Kept for one day, emptied when the documents are stored again.
 

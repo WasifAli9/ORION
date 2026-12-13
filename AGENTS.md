@@ -32,6 +32,7 @@ flowchart LR
 | Folder or file | What is in it |
 |---|---|
 | `frontend/` | The landing page and chat widget the customer sees, and the admin page (React) |
+| `Mobile/` | The mobile app for customers and staff (Expo, React Native); see `Mobile/README.md` |
 | `backend/` | The server: chat, search, AI calls, checks (Python, FastAPI) |
 | `backend/src/orion/pipeline.py` | One customer question from start to finish (the flowchart above) |
 | `backend/tests/` | Automatic tests |
@@ -53,7 +54,7 @@ cd .. && ./build_image.sh                  # build the Docker image
 uvx pre-commit install                     # once per clone: run the checks before every commit
 ```
 
-The frontend, once: `cd frontend && npm install`.
+The frontend, once: `cd frontend && npm install`. The mobile app: `cd Mobile && npm install && npm start`, check it with `npx tsc --noEmit`.
 
 `./run.sh` from the repo folder starts everything, including PostgreSQL. All commands are in `commands.txt`.
 `npm run dev` starts Redis, Qdrant, the API, and the website. The website opens after the API health check.

@@ -1,7 +1,7 @@
 # ORION Glassmorphism — Design Audit
 
 **Date:** 13 December 2026  
-**App root:** [`Mobile/`](Mobile/)  
+**App root:** [`Mobile/`](../../Mobile/)  
 **Scope:** Visual design system only. No API, auth, WebSocket, or navigation destination changes. No commit/push.
 
 ---

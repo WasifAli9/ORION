@@ -4,6 +4,8 @@ Unified customer chat + staff admin app. Design patterns from the Inspect360 Mob
 
 The Expo app root is this folder (`Mobile/`). `Inspect360-Mobile-Design-Blueprint/` is the design reference kit only.
 
+Audit, progress and test notes: [`docs/mobile/`](../docs/mobile/).
+
 ## Run
 
 ```bash

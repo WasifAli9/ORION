@@ -61,6 +61,10 @@ _Last updated: 2026-12-13._
   24 GB; this laptop has none and about 2 GB of free RAM, so only a 3B model with a short context runs here.
   No prototype measured the quality of any local model. See
   [tech discovery](tech_discovery/local-language-model.md).
+- **The mobile app has no automatic tests.** `Mobile/` type-checks (`npx tsc --noEmit`), but no screen
+  has been tested on a device except the keyboard fix. Voice is a disabled screen. The app folder still holds
+  the default `LICENSE` from the Expo template. Its audit, progress and test notes are in [`mobile/`](mobile/).
+- **`main` is behind `develop`.** The mobile keyboard fix (`9ef6fa9`) is not released.
 - **The embed code on the Settings page is a sample.** There is no one-line script that puts the chat
   widget on another website yet.
 - **Queued chats are not graded.** Closed chats wait in `grading_jobs` until grading is built (Module 11).
@@ -83,6 +87,11 @@ _Last updated: 2026-12-13._
 
 ## Recently fixed
 
+- **The phone keyboard covered the message box on Android** (mobile app). Login, customer chat and Live chat
+  now move the screen up on Android as well as iOS (`9ef6fa9`).
+- **Staff screens went stale after a case changed.** Resolving, handing back to ORION, ending a chat and
+  closing a quiet chat now reach every staff screen at once, and a case handed back to ORION no longer
+  shows as Action required (`29ed416`).
 - **The admin Knowledge page did not follow a load.** It now refreshes the list every 2 seconds while a
   document is Queued or Processing.
 - **Staff accounts were sample data.** The Team page (`/admin/team`) creates staff, changes roles, disables

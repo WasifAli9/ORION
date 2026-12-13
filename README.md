@@ -245,6 +245,7 @@ Never commit `backend/.env`. It holds passwords and keys.
 | Place | What is there |
 |---|---|
 | [`frontend/`](frontend/) | The landing page, chat widget and admin page |
+| [`Mobile/`](Mobile/) | The mobile app (Expo): customer chat and the staff screens |
 | [`backend/`](backend/) | The server and answer engine |
 | [`CONTEXT.md`](CONTEXT.md) | What each ORION word means |
 | [`docs/adr/`](docs/adr/) | Important decisions and the reasons for them |

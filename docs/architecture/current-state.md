@@ -2,8 +2,9 @@
 
 _Last updated: 2026-12-13. F001 to F003 are done; F004 to F014, B003 and B004 are on `develop` and in
 review; nothing has been merged to `main` since. Since then `develop` gained Live Sessions, the Team page,
-the shared filter bar and Selenium browser tests (`0ad1073`, `d500c69`, `9c5e5f3`). Staff API tests, ATC
-test IDs, two benchmarks and Playwright tests exist but are not committed. The chat demo was on
+the shared filter bar and Selenium browser tests (`0ad1073`, `d500c69`, `9c5e5f3`), then the mobile app
+(`86d0d24`, `29ed416`, keyboard fix `9ef6fa9`). `main` is two commits behind `develop` (the keyboard fix).
+Staff API tests, ATC test IDs, two benchmarks and Playwright tests exist but are not committed. The chat demo was on
 2026-12-10; voice comes after it (ADR-0004). Live demo also
 on Amazon Lightsail (`http://3.110.215.59`); deploy guides in [infrastructure.md](infrastructure.md) and
 [ORION_Lightsail_Deploy_Guide.md](ORION_Lightsail_Deploy_Guide.md)._
@@ -41,6 +42,19 @@ leaves the answers at once (F011, F014). The page refreshes itself until a load 
 Telephony, Evaluation, Confidence Report and Scorecard Review still show sample data, as does the embed
 code on Settings. Staff accounts are real on the Team page (`/admin/team`).
 
+Staff screens now stay in step without a refresh (2026-12-13). Resolving a case, handing a chat back to
+ORION, an operator ending a chat, a customer ending a chat and a quiet chat being closed each tell every
+signed-in staff member at once. **Action required** and the Live chat list show only cases waiting to be
+accepted and chats a person is answering right now; a case handed back to ORION stays on Escalations
+until someone resolves it.
+
+**Mobile app** (`Mobile/`, Expo for Android and iOS, 2026-12-13): one app for customers and staff. A
+customer can chat with ORION; staff sign in and get the same screens as the admin page (Dashboard,
+Escalations, Live chat, Live Sessions, Conversations, Knowledge, Team, Analytics, Settings) against the
+same server. Voice is a disabled screen only. An Android APK is built with EAS, and small changes reach
+installed phones as over-the-air updates ([`Mobile/README.md`](../../Mobile/README.md)). It type-checks; it
+has no automatic tests and has been tried on a phone only for the keyboard fix.
+
 ORION can also search by exact words as well as by meaning, but this is switched off until the owner decides
 ([comparison](../perf/2026-12-10-word-search.md)). On 76 FAQ questions it puts the right document first 88
 times in 100, against 84 without it; the number check catches 84 in 100 changed fees and percentages
@@ -52,6 +66,7 @@ through GitHub Actions once the repository secrets are set.
 ```mermaid
 flowchart LR
     W[Chat widget] <-- WebSocket --> API[Server]
+    MO[Mobile app<br/>customer chat and staff] <-- WebSocket and REST --> API
     AD[Admin page<br/>part real, part sample] <--> API
     API --> P[Answer engine]
     API --> R[(Redis<br/>active chats)]
@@ -122,7 +137,7 @@ how many of the module's features in the SRS work today. Screens with sample dat
 
 | Module | Done | Works | Missing |
 |---|---|---|---|
-| 1. Web chat widget | 65% | Live chat, reconnecting, saved after a refresh, operator messages, AI disclosure, browser tests | One-line embed script, brand settings |
+| 1. Web chat widget | 65% | Live chat, reconnecting, saved after a refresh, operator messages, AI disclosure, browser tests; the same chat in the mobile app | One-line embed script, brand settings |
 | 2. Phone channel | 0% | Only a screen with sample data | Everything |
 | 3. Voice activation | 0% | | Everything |
 | 4. Speech (STT and TTS) | 0% | | Everything, including the Urdu recordings |
@@ -132,7 +147,7 @@ how many of the module's features in the SRS work today. Screens with sample dat
 | 8. RAG and knowledge base | 70% | Loading, search, sources, number check; upload then Inject, Pause, versions, rollback, delete, chunk preview, page follows a load (F011, F014); search by words built, off by default; retrieval benchmark (Hit@K, MRR) | Search scores kept per answer, checking more than numbers, local embedding model, switching on search by words |
 | 9. Session and memory | 95% | Active and saved chats, summaries, grading queue, anonymising old chats | Linking records to evaluation runs (FE-6), which needs the evaluation runs of Module 11 |
 | 10. Escalation engine | 75% | Rules (decision-table tests, BR-05), cases, alerts, operator takeover, callbacks, cases cancelled when the chat ends; staff badges, Action required queue, Live Sessions | Sentiment trigger, reject/dismiss without accept, tests for accept/resolve and the operator socket |
-| 11. Admin dashboard | 75% | Real logins and roles; real data on 9 of 13 screens, including Team (staff accounts), Live Sessions, document upload, versions and rollback; shared filter bar; Selenium tests of every screen | Grading, evaluation, confidence report, scorecards, retention setting, telephony |
+| 11. Admin dashboard | 75% | Real logins and roles; real data on 9 of 13 screens, including Team (staff accounts), Live Sessions, document upload, versions and rollback; shared filter bar; Selenium tests of every screen; screens update live; the same screens in the mobile app | Grading, evaluation, confidence report, scorecards, retention setting, telephony |
 
 ## What is built
 
@@ -148,6 +163,8 @@ how many of the module's features in the SRS work today. Screens with sample dat
 | Document upload, inject, pause, versions, rollback, delete, chunk preview (F011, F014) | Built and tested with an in-memory store; Inject loads in the background; Pause drops Qdrant points | `backend/src/orion/documents.py` |
 | Staff sign-in, cases and operator socket | Built; login, roles, settings, team and sessions are tested; accept, resolve and the socket are not | `backend/src/orion/staff_api.py`, `backend/src/orion/cases.py` |
 | Staff escalation and live-chat UI | Built on `develop`: badges, Action required, Escalations cards, Live chat workspace | `frontend/src/admin/` (`Escalations.jsx`, `OperatorChat.jsx`, `Dashboard.jsx`, `useEscalationAlerts.js`) |
+| Live staff updates: resolve, return to ORION, end and idle close reach every staff screen | Built and tested (`test_chat.py`) | `backend/src/orion/chat.py`, `staff_api.py`, `frontend/src/admin/escalationState.js` |
+| Mobile app (Expo): customer chat and all staff screens with real data | Built, type-checks; no automatic tests; APK via EAS, over-the-air updates | `Mobile/`, [`Mobile/README.md`](../../Mobile/README.md) |
 | Lightsail deploy | Live demo host; Action on `main` | [infrastructure.md](infrastructure.md), [ORION_Lightsail_Deploy_Guide.md](ORION_Lightsail_Deploy_Guide.md) |
 | Answer cache: a repeated first question is answered at once (F010) | Built, tested with the real AI | `backend/src/orion/cache.py` |
 | Grading queue and 90-day anonymising (F009) | Built, tested; nothing grades the queued chats yet | `backend/src/orion/retention.py` |
@@ -172,7 +189,7 @@ how many of the module's features in the SRS work today. Screens with sample dat
 
 ## Tests
 
-`cd backend && uv run pytest`: all 287 pass (2026-12-13, 17 s). 122 runs carry an SDS test case ID
+`cd backend && uv run pytest`: all 288 pass (2026-12-13, 18 s). Mobile: `cd Mobile && npx tsc --noEmit` passes. 122 runs carry an SDS test case ID
 (`@pytest.mark.atc`), and every run ends with a table of ATC results. Browser tests:
 [Selenium report](../testing/selenium/ORION_SELENIUM_TEST_REPORT.md) (25 passed, 2026-12-12) and the
 Playwright checks in `e2e/` (need a running ORION and the real AI).
