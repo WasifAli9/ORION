@@ -1,2 +1,15 @@
-# Ports are set in docker-compose.yml and stay on this machine.
-services: {}
+# Ports are set in docker-compose.yml and stay on this machine. Caddy is the only public service.
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    network_mode: host # reaches the API on 127.0.0.1:8000
+    environment:
+      ORION_DOMAIN: ${ORION_DOMAIN:?set ORION_DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../frontend/dist:/srv:ro
+      - caddy_data:/data
+
+volumes:
+  caddy_data:

@@ -95,3 +95,4 @@ Links to GitHub issues, parent features, related PRs.
 | [B002](B002-some-private-data-not-hidden.md) | Some ways of writing a PIN, OTP or CVV are not hidden from the AI | done | P0 |
 | [B003](B003-live-chat-hangs.md) | The website chat can stop responding or lose messages | review | P0 |
 | [B004](B004-table-titles-lost.md) | ORION can give the fee of the wrong card | review | P0 |
+| [B005](B005-chats-fail-at-200-users.md) | Chats fail when about 200 customers chat at the same time | draft | P1 |

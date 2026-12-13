@@ -57,7 +57,10 @@ last; the `answer` or `escalated` event that follows replaces them all. Cached a
 
 The token comes from `POST /api/staff/login`. A missing or bad token closes the socket.
 
-Server → operator: `{ "type": "new_case", "case": { "id", "conversation_id", "trigger" } }`, `{ "type": "customer_message", "conversation_id", "text" }` (escalated handoff), `{ "type": "session_message", "conversation_id", "role", "text" }` (live AI or handoff turns), `{ "type": "session_upsert", "conversation_id" }`, `{ "type": "session_closed", "conversation_id" }`
+Server → operator: `{ "type": "new_case", "case": { "id", "conversation_id", "trigger" } }`, `{ "type": "customer_message", "conversation_id", "text" }` (escalated handoff), `{ "type": "session_message", "conversation_id", "role", "text" }` (live AI or handoff turns), `{ "type": "session_upsert", "conversation_id" }`, `{ "type": "session_closed", "conversation_id" }`, `{ "type": "case_update", "case" }` (a case was resolved, handed back to ORION, ended or cancelled because the customer left; `case` has the same fields as in `GET /api/cases`)
+
+`session_closed` is also sent when a quiet chat is closed, an operator ends a chat, or the customer ends it. After `return_to_ai` the server sends `case_update` and `session_upsert`.
+
 Operator → server: `{ "type": "reply", "case_id", "text" }`, `{ "type": "return_to_ai", "case_id" }`, `{ "type": "end", "case_id" }`
 
 ## Staff REST

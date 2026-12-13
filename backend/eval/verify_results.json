@@ -1,0 +1,23 @@
+{
+  "sentences": 2000,
+  "seed": 11,
+  "confusion": {
+    "true_positive": 1345,
+    "false_negative": 638,
+    "true_negative": 1983,
+    "false_positive": 17
+  },
+  "precision": 0.988,
+  "recall": 0.678,
+  "f1": 0.804,
+  "accuracy": 0.836,
+  "money_and_percent_recall": 0.84,
+  "money_and_percent_sentences": 144,
+  "missed_examples": [
+    "MURBA#2890/608,KHSR#2890/608,KHW#931,KHT UNI#1288,MOZACIVL LN STATN 3B,KTCHRY RD",
+    "PLOT#42BLOCK CCA,PHASE VI-C, DHA LAHORE",
+    "82-A/B, ALLAMA IQBAL ROAD, SECTOR B-5 MIRPUR (A",
+    "G/916/18CLOTH MARKET DOOMANWAH ROAD,TANK NO",
+    "PLOT # 285 BLK #2 SECTOR B2 MAIN BAZAR QUAID E AZAM,TOWNSHIP,LAHORE"
+  ]
+}

@@ -30,6 +30,7 @@ jobs:
           LIGHTSAIL_HOST: ${{ secrets.LIGHTSAIL_HOST }}
           LIGHTSAIL_SSH_KEY: ${{ secrets.LIGHTSAIL_SSH_KEY }}
           ORION_ENV: ${{ secrets.ORION_ENV }}
+          ORION_DOMAIN: ${{ secrets.ORION_DOMAIN }}
         run: |
           if [ -z "$LIGHTSAIL_HOST" ] || [ -z "$LIGHTSAIL_SSH_KEY" ] || [ -z "$ORION_ENV" ]; then
             echo "Add LIGHTSAIL_HOST, LIGHTSAIL_SSH_KEY, and ORION_ENV in the repository secrets."
@@ -58,4 +59,4 @@ jobs:
           printf '%s\n' "$ORION_ENV" > /tmp/orion.env
           scp -i ~/.ssh/orion -o StrictHostKeyChecking=accept-new /tmp/orion.env "ubuntu@${LIGHTSAIL_HOST}:/opt/orion/backend/.env"
           rm -f /tmp/orion.env
-          "${SSH[@]}" "chmod 600 /opt/orion/backend/.env && sed -i 's/\r$//' /opt/orion/scripts/lightsail-remote.sh && bash /opt/orion/scripts/lightsail-remote.sh"
+          "${SSH[@]}" "chmod 600 /opt/orion/backend/.env && sed -i 's/\r$//' /opt/orion/scripts/lightsail-remote.sh && LIGHTSAIL_HOST='${LIGHTSAIL_HOST}' ORION_DOMAIN='${ORION_DOMAIN}' bash /opt/orion/scripts/lightsail-remote.sh"

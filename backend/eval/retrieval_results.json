@@ -1,0 +1,79 @@
+{
+  "questions": 76,
+  "seed": 3,
+  "documents": 29,
+  "modes": {
+    "dense": {
+      "hit@1": 0.842,
+      "hit@3": 0.947,
+      "hit@5": 0.961,
+      "hit@30": 1.0,
+      "mrr@30": 0.891,
+      "precision@5": 0.676,
+      "latency_p50_s": 0.58,
+      "latency_p95_s": 1.032
+    },
+    "hybrid": {
+      "hit@1": 0.882,
+      "hit@3": 0.961,
+      "hit@5": 0.987,
+      "hit@30": 1.0,
+      "mrr@30": 0.924,
+      "precision@5": 0.692,
+      "latency_p50_s": 0.637,
+      "latency_p95_s": 0.956
+    }
+  },
+  "sample": [
+    {
+      "question": "Can more than one AL Habib Remit be opened by a customer?",
+      "topic": "al_habib_islamic_banking",
+      "title": "AL Habib Islamic Digital Account"
+    },
+    {
+      "question": "What is ESFCA and what is its purpose?",
+      "topic": "deposit",
+      "title": "AL Habib Digital Accounts"
+    },
+    {
+      "question": "How should I apply for a position at Bank AL Habib?",
+      "topic": "al_habib_islamic_banking",
+      "title": "Careers"
+    },
+    {
+      "question": "What Can Home Remittance Division Do for You?",
+      "topic": "remittance_services",
+      "title": "Home Remittance - Bank AL Habib (AL Habib Remit)"
+    },
+    {
+      "question": "What is the markup rate of Bank AL Habib Home Mortgages?",
+      "topic": "women_banking",
+      "title": "Consumer Loans for Women"
+    },
+    {
+      "question": "Are new-to-bank or existing customers (with a Regular or Asaan Account) able to open AL Habib Woman Account?",
+      "topic": "deposit",
+      "title": "AL Habib Digital Accounts"
+    },
+    {
+      "question": "How are Pension Funds different from other open-end mutual funds?",
+      "topic": "remittance_services",
+      "title": "Roshan Pension Plan"
+    },
+    {
+      "question": "What is the purpose of Ijarah?",
+      "topic": "al_habib_islamic_banking",
+      "title": "Islamic Banking FAQs"
+    },
+    {
+      "question": "What will be the Repayment method for the loan?",
+      "topic": "consumer_banking",
+      "title": "Individual financing laptop financing"
+    },
+    {
+      "question": "How to Open a Roshan Equity Investment Account?",
+      "topic": "remittance_services",
+      "title": "Roshan Equity Investment Account"
+    }
+  ]
+}

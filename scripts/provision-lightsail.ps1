@@ -52,6 +52,6 @@ if ($names -contains $Name) {
   } while ($state -ne 'running')
 }
 
-aws lightsail put-instance-public-ports --region $Region --instance-name $Name --port-infos "fromPort=22,toPort=22,protocol=tcp" "fromPort=80,toPort=80,protocol=tcp" | Out-Null
+aws lightsail put-instance-public-ports --region $Region --instance-name $Name --port-infos "fromPort=22,toPort=22,protocol=tcp" "fromPort=80,toPort=80,protocol=tcp" "fromPort=443,toPort=443,protocol=tcp" | Out-Null
 $ip = aws lightsail get-instance --region $Region --instance-name $Name --query 'instance.publicIpAddress' --output text
 Write-Host "Public IP: $ip"

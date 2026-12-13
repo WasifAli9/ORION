@@ -17,12 +17,12 @@ Shorter living summary: [infrastructure.md](infrastructure.md). Rebuild the PDF 
 
 One Ubuntu 24.04 machine hosts everything for the demo:
 
-- Nginx on port 80 — serves the React site and proxies `/api`, `/health`, and `/ws` to the API
+- Caddy (Docker) on ports 80 and 443 — serves the React site, proxies `/api`, `/health`, and `/ws` to the API, and gets the HTTPS certificate
 - ORION API (FastAPI via uvicorn) on `127.0.0.1:8000`
 - PostgreSQL 16, Redis 7, and Qdrant in Docker (bound to localhost only)
 - Bank knowledge files under `/opt/orion/backend/data`, indexed into Qdrant collections named `bahl__*`
 
-Only ports **22** (SSH) and **80** (HTTP) are open to the internet. Database ports stay on the machine.
+Only ports **22** (SSH), **80** (HTTP) and **443** (HTTPS) are open to the internet. Database ports stay on the machine.
 
 ## 2. Open Lightsail from the terminal (SSH)
 
@@ -102,7 +102,7 @@ aws lightsail start-instance --region ap-south-1 --instance-name orion
 .\scripts\deploy-lightsail.ps1 -HostName 3.110.215.59
 ```
 
-This builds the frontend, copies the project to `/opt/orion`, uploads `backend/.env` (with `ALLOWED_ORIGINS` set to the public IP), starts Docker services, runs Alembic, and enables the `orion-api` systemd unit plus Nginx.
+This builds the frontend, copies the project to `/opt/orion`, uploads `backend/.env` (with `ALLOWED_ORIGINS` set to the public IP), starts Docker services, runs Alembic, and enables the `orion-api` systemd unit plus Caddy.
 
 ### 4.3 Load the knowledge base into Qdrant (required once)
 
@@ -133,6 +133,14 @@ The Action builds the site, rsyncs the tree to `/opt/orion`, writes `.env`, and 
 
 ## 6. Problems we already hit and the fixes
 
+### HTTPS works on the server but not from outside
+
+Cause: the Lightsail firewall had no rule for port 443. Fix: Lightsail console, instance `orion`, Networking, add HTTPS (TCP 443), or `aws lightsail open-instance-public-ports --region ap-south-1 --instance-name orion --port-info fromPort=443,toPort=443,protocol=tcp`.
+
+### Caddy does not start: "required variable ORION_DOMAIN is missing"
+
+Cause: `sudo` drops environment variables. Fix: `lightsail-remote.sh` passes `ORION_DOMAIN` to `sudo docker compose` itself.
+
 ### Blank dark page
 
 Cause: `crypto.randomUUID` is unavailable on plain HTTP. Chat created an id at startup and crashed React. Fix: `frontend/src/id.js` (`newId`) used from ChatWidget and chatSocket. Hard-refresh after deploy (Ctrl+F5).
@@ -153,10 +161,10 @@ Cause: AmazonLightsailFullAccess did not appear in the policy search. Fix: creat
 
 ```text
 /opt/orion/                 # application root
-/opt/orion/frontend/dist/   # Nginx document root
+/opt/orion/frontend/dist/   # website files Caddy serves
 /opt/orion/backend/.env     # secrets (chmod 600)
 /opt/orion/backend/data/    # KB + query engine
-/etc/nginx/sites-available/orion
+/opt/orion/backend/Caddyfile  # Caddy routes; certificates live in the caddy_data Docker volume
 /etc/systemd/system/orion-api.service
 /tmp/orion-ingest.log       # last ingest log (if kept)
 ```
@@ -174,11 +182,11 @@ Cause: AmazonLightsailFullAccess did not appear in the policy search. Fix: creat
 
 ```powershell
 # From your PC
-curl http://3.110.215.59/health
+curl https://3-110-215-59.sslip.io/health
 # Expect: {"status":"ok","app":"ORION"}
 
 # Open the site
-start http://3.110.215.59
+start https://3-110-215-59.sslip.io
 ```
 
 ```bash
